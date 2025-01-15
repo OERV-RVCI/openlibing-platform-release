@@ -1,0 +1,5 @@
+apollo:
+  meta: http://1.95.81.102:8081
+  bootstrap:
+    namespaces: application,platform-release
+    enabled: true

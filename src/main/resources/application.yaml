@@ -1,0 +1,17 @@
+APPLICATION_ID: openlibing-platform-release
+
+server:
+  port: 8085
+
+spring:
+  profiles:
+    active: local
+
+app:
+  id: openlibing
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.openlibing.business.dto
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
