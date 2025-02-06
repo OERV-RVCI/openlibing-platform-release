@@ -72,9 +72,16 @@ RUN find / -path /sys -prune -o \( -iname "*jdk*" -o -iname "*JDK*" \) -exec rm 
 
 # 安装jre
 RUN dnf install -y wget \
-    && wget https://mirrors.tuna.tsinghua.edu.cn/Adoptium/8/jre/x64/linux/OpenJDK8U-jre_x64_linux_hotspot_8u432b06.tar.gz \
-    && tar -zxvf OpenJDK8U-jre_x64_linux_hotspot_8u432b06.tar.gz \
-    && rm OpenJDK8U-jre_x64_linux_hotspot_8u432b06.tar.gz
+    && FILENAME=$(wget -qO- https://mirrors.tuna.tsinghua.edu.cn/Adoptium/8/jre/x64/linux/ | grep -oP 'href="\KOpenJDK8U-jre_x64_linux_hotspot_8u\d+b\d+\.tar\.gz(?=")' | sort -V | tail -1) \
+    && wget https://mirrors.tuna.tsinghua.edu.cn/Adoptium/8/jre/x64/linux/"${FILENAME}" \
+    # 提取压缩包内顶层目录名
+    && DIR_NAME=$(tar -tzf "${FILENAME}" | head -1 | cut -d'/' -f1) \
+    # 解压并重命名目录至固定路径
+    && tar -zxvf "${FILENAME}" \
+    && mkdir jre \
+    && mv "${DIR_NAME}"/* jre \
+    && rm "${FILENAME}" \
+    && rm -rf "${DIR_NAME}"
 
 # 删除非必要的调试工具
 RUN rm -rf /usr/bin/gdb* \

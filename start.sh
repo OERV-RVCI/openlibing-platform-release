@@ -35,7 +35,7 @@ start(){
     # start app
     echo -e "Starting spring4$model"
     # 检查设置是否成功
-    /opt/app/openlibing/jdk8u432-b06-jre/bin/java $RASP_OPTS \
+    /opt/app/openlibing/jre/bin/java $RASP_OPTS \
     -Dfile.encoding=UTF-8 \
     -Duser.timezone=Asia/Shanghai \
     -Dorg.apache.commons.jelly.tags.fmt.timeZone=Asia/Shanghai \
