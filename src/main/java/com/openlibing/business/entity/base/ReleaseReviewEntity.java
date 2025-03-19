@@ -1,0 +1,87 @@
+package com.openlibing.business.entity.base;
+
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.openlibing.common.domain.BaseEntity;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+
+/**
+ * 发布评审单表
+ *
+ * @author lzl
+ * @since 1.0.0 2025-03-18
+ */
+@Data
+@EqualsAndHashCode(callSuper=false)
+@TableName("release_review")
+public class ReleaseReviewEntity extends BaseEntity {
+	
+    /**
+     * 模板ID
+     */
+	private Integer templateId;
+    /**
+     * 仓库ID
+     */
+	private Integer repoId;
+    /**
+     * 仓库名称
+     */
+	private String repoName;
+    /**
+     * 流水线编号
+     */
+	private Integer runNumber;
+    /**
+     * 分支
+     */
+	private String targetBranch;
+    /**
+     * 状态（0：评审中，1：完成）
+     */
+	private Integer reviewStatus;
+    /**
+     * 发布决策状态（0：未决策，1：已决策）
+     */
+	private Integer decisionStatus;
+    /**
+     * 发布决策内容
+     */
+	private String decisionContent;
+    /**
+     * 发布决策人ID
+     */
+	private String decisionUserId;
+    /**
+     * 发布决策人名称
+     */
+	private String decisionUserName;
+    /**
+     * 是否执行病毒扫描（0：否，1：是）
+     */
+	private Integer haveVirusScan;
+    /**
+     * 是否执行多人评审（0：否，1：是）
+     */
+	private Integer haveReview;
+    /**
+     * 软件包下载途径（1：华为云OBS）
+     */
+    private String softwareDownloadType;
+    /**
+     * obs公钥
+     */
+    private String obsAk;
+    /**
+     * obs公钥
+     */
+    private String obsSk;
+    /**
+     * obs终端节点
+     */
+    private String obsEndpoint;
+    /**
+     * obs桶名称
+     */
+    private String obsBucketName;
+}
