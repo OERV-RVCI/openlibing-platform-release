@@ -3,3 +3,7 @@ apollo:
   bootstrap:
     namespaces: application-local,platform-release
     enabled: true
+
+mybatis:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
