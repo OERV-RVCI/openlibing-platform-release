@@ -4,5 +4,26 @@
 <mapper namespace="com.openlibing.business.mapper.base.ReleaseReviewDao">
 
 
-
+    <select id="queryReleaseTemplatePage" resultType="com.openlibing.business.vo.config.ReleaseTemplateVo">
+        select
+        id,
+        project_id,
+        group_id,
+        template_name,
+        decision_user_id,
+        decision_user_name,
+        have_virus_scan,
+        have_review,
+        software_download_type,
+        obs_ak,
+        obs_sk,
+        obs_endpoint,
+        obs_bucket_name
+        from release_template
+        where del_flag = 0 and project_id = #{projectId}
+        <if test="query !=null and query.templateName !=null and query.templateName.trim() !=''">
+            and template_name like CONCAT('%', #{query.templateName}, '%')
+        </if>
+        order by create_time desc
+    </select>
 </mapper>

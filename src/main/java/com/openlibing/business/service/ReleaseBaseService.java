@@ -1,5 +1,8 @@
 package com.openlibing.business.service;
 
+import com.openlibing.business.query.TemplatePageQuery;
+import com.openlibing.common.domain.DataResult;
+
 /**
  * Description: 发布基础功能
  *
@@ -8,4 +11,7 @@ package com.openlibing.business.service;
  */
 public interface ReleaseBaseService {
 
+    DataResult queryReleaseGroupTree(String userId, String projectId);
+
+    DataResult queryReleaseTemplatePage(String userId, String projectId, TemplatePageQuery query);
 }
