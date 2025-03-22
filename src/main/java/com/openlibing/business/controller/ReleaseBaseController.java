@@ -1,8 +1,11 @@
 package com.openlibing.business.controller;
 
 
+import com.openlibing.business.dto.base.ReleaseReviewDTO;
+import com.openlibing.business.query.RepoPageQuery;
 import com.openlibing.business.query.TemplatePageQuery;
 import com.openlibing.business.service.ReleaseBaseService;
+import com.openlibing.business.validatedGroup.CommonGroups;
 import com.openlibing.common.domain.DataResult;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
@@ -46,6 +49,47 @@ public class ReleaseBaseController {
                                                @RequestParam(value = "projectId") String projectId,
                                                @RequestBody @Validated TemplatePageQuery query) {
         return releaseBaseService.queryReleaseTemplatePage(userId, projectId, query);
+    }
+
+    /**
+     * 查询模板配置仓库分页
+     * @param userId
+     * @param projectId
+     * @param templateId
+     * @param query
+     * @return
+     */
+    @PostMapping("/queryTemplateRepoList")
+    public DataResult queryTemplateRepoList(@RequestParam(value = "userId") String userId,
+                                            @RequestParam(value = "projectId") String projectId,
+                                            @RequestBody @Validated RepoPageQuery query) {
+        return releaseBaseService.queryTemplateRepoList(userId, projectId, query);
+    }
+
+    /**
+     * 查询项目下仓库分页
+     * @param userId
+     * @param projectId
+     * @param query
+     * @return
+     */
+    @PostMapping("/queryRepoList")
+    public DataResult queryRepoList(@RequestParam(value = "userId") String userId,
+                                       @RequestParam(value = "projectId") String projectId,
+                                       @RequestBody @Validated RepoPageQuery query) {
+        return releaseBaseService.queryRepoList(userId, projectId, query);
+    }
+
+    /**
+     * 手动添加发布评审单
+     * @param dto
+     * @return
+     */
+    @PostMapping("/addReleaseReview")
+    public DataResult addReleaseReview(@RequestParam(value = "userId") String userId,
+                                       @RequestParam(value = "projectId") String projectId,
+                                       @RequestBody @Validated(CommonGroups.addReleaseReviewByUser.class) ReleaseReviewDTO dto) {
+        return releaseBaseService.addReleaseReview(userId, projectId, dto);
     }
 
 }

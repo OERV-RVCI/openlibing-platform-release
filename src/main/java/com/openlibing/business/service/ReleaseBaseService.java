@@ -1,5 +1,7 @@
 package com.openlibing.business.service;
 
+import com.openlibing.business.dto.base.ReleaseReviewDTO;
+import com.openlibing.business.query.RepoPageQuery;
 import com.openlibing.business.query.TemplatePageQuery;
 import com.openlibing.common.domain.DataResult;
 
@@ -14,4 +16,10 @@ public interface ReleaseBaseService {
     DataResult queryReleaseGroupTree(String userId, String projectId);
 
     DataResult queryReleaseTemplatePage(String userId, String projectId, TemplatePageQuery query);
+
+    DataResult queryTemplateRepoList(String userId, String projectId, RepoPageQuery query);
+
+    DataResult queryRepoList(String userId, String projectId, RepoPageQuery query);
+
+    DataResult addReleaseReview(String userId, String projectId, ReleaseReviewDTO dto);
 }

@@ -26,4 +26,36 @@
         </if>
         order by create_time desc
     </select>
+
+    <select id="queryUserName" resultType="java.lang.String" parameterType="java.lang.String">
+        select
+        user_name
+        from user_basic_info
+        where user_id = #{userId}
+    </select>
+
+    <select id="queryTemplateRepoList" resultType="com.openlibing.business.vo.base.RepoVo">
+        select
+        t.repo_id,
+        a.repo_name
+        from release_template_repo t
+        inner join repo_info a on t.repo_id = a.repo_id
+        where t.del_flag = 0 and t.template_id = #{query.templateId}
+        <if test="query !=null and query.repoName !=null and query.repoName.trim() !=''">
+            and a.repo_name like CONCAT('%', #{query.repoName}, '%')
+        </if>
+        order by t.create_time desc
+    </select>
+
+    <select id="queryRepoListByProjectId" resultType="com.openlibing.business.vo.base.RepoVo">
+        select
+        repo_id,
+        repo_name
+        from repo_info
+        where project_id = #{projectId}
+        <if test="query !=null and query.repoName !=null and query.repoName.trim() !=''">
+            and repo_name like CONCAT('%', #{query.repoName}, '%')
+        </if>
+        order by create_time desc
+    </select>
 </mapper>

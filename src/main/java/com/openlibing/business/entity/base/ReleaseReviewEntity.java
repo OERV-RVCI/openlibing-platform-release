@@ -15,7 +15,7 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper=false)
 @TableName("release_review")
 public class ReleaseReviewEntity extends BaseEntity {
-	
+
     /**
      * 模板ID
      */
@@ -48,6 +48,9 @@ public class ReleaseReviewEntity extends BaseEntity {
      * 发布决策内容
      */
 	private String decisionContent;
+
+
+
     /**
      * 发布决策人ID
      */

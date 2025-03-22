@@ -3,23 +3,29 @@ package com.openlibing.business.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.openlibing.business.dto.base.ReleaseReviewDTO;
 import com.openlibing.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.business.entity.config.ReleaseGroupEntity;
+import com.openlibing.business.entity.config.ReleaseTemplateEntity;
 import com.openlibing.business.enums.DelFlagEnum;
 import com.openlibing.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.business.mapper.config.ReleaseGroupDao;
 import com.openlibing.business.mapper.config.ReleaseTemplateDao;
 import com.openlibing.business.mapper.config.ReleaseTemplateRepoDao;
+import com.openlibing.business.query.RepoPageQuery;
 import com.openlibing.business.query.TemplatePageQuery;
 import com.openlibing.business.service.ReleaseBaseService;
 import com.openlibing.business.vo.base.ReleaseReviewVo;
+import com.openlibing.business.vo.base.RepoVo;
 import com.openlibing.business.vo.config.ReleaseGroupVo;
 import com.openlibing.business.vo.config.ReleaseTemplateVo;
 import com.openlibing.common.domain.DataResult;
 import com.openlibing.common.page.PageData;
 import com.openlibing.common.utils.ConvertUtils;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
@@ -33,6 +39,7 @@ import java.util.Optional;
  * @author lzl
  * @since 2025-03-18 15:36
  */
+@Slf4j
 @Service
 public class ReleaseBaseServiceImpl implements ReleaseBaseService {
 
@@ -46,6 +53,9 @@ public class ReleaseBaseServiceImpl implements ReleaseBaseService {
     private ReleaseTemplateRepoDao releaseTemplateRepoDao; // 发布模板仓库关联
     @Resource
     private ReleaseReviewVirusScanDao releaseReviewVirusScanDao; // 发布评审单病毒扫描详情
+
+    @Autowired
+    private ExternalInterfaceServiceImpl externalInterfaceServiceImpl;
 
     /**
      * 查询发布分组树
@@ -90,6 +100,7 @@ public class ReleaseBaseServiceImpl implements ReleaseBaseService {
         // 查询模板对应的最新一条评审单
         for (ReleaseTemplateVo templateVo : templateVoPage) {
             ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(new LambdaQueryWrapper<ReleaseReviewEntity>()
+                    .eq(ReleaseReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
                     .eq(ReleaseReviewEntity::getTemplateId, templateVo.getId())
                     .orderByDesc(ReleaseReviewEntity::getCreateTime) // 按创建时间倒序排列
                     .last("LIMIT 1")); // 限制查询结果为一条
@@ -99,5 +110,69 @@ public class ReleaseBaseServiceImpl implements ReleaseBaseService {
         }
 
         return DataResult.success(new PageData<>(templateVoPage, page.getTotal()));
+    }
+
+    /**
+     * 查询模板配置仓库分页
+     * @param userId
+     * @param projectId
+     * @param query
+     * @return
+     */
+    @Override
+    public DataResult queryTemplateRepoList(String userId, String projectId, RepoPageQuery query) {
+        Page<Object> page = query.toPageRequest();
+        List<RepoVo> repoList = releaseReviewDao.queryTemplateRepoList(page, query);
+        return DataResult.success(new PageData<>(repoList, page.getTotal()));
+    }
+
+    /**
+     * 查询项目下仓库分页
+     * @param userId
+     * @param projectId
+     * @param query
+     * @return
+     */
+    @Override
+    public DataResult queryRepoList(String userId, String projectId, RepoPageQuery query) {
+        Page<Object> page = query.toPageRequest();
+        List<RepoVo> repoList = releaseReviewDao.queryRepoListByProjectId(page, projectId, query);
+        return DataResult.success(new PageData<>(repoList, page.getTotal()));
+    }
+
+    /**
+     * 手动添加发布评审单
+     * @param userId
+     * @param projectId
+     * @param dto
+     * @return
+     */
+    @Override
+    public DataResult addReleaseReview(String userId, String projectId, ReleaseReviewDTO dto) {
+        try {
+            // 查询该流水线是否已存在该仓库发布评审单
+            ReleaseReviewEntity reviewEntityOld = releaseReviewDao.selectOne(new LambdaQueryWrapper<ReleaseReviewEntity>()
+                    .eq(ReleaseReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                    .eq(ReleaseReviewEntity::getRepoId, dto.getRepoId())
+                    .eq(ReleaseReviewEntity::getRunNumber, dto.getRunNumber())
+                    .last("LIMIT 1"));
+            if (reviewEntityOld != null) {
+                return DataResult.failure("该流水线已存在该仓库发布评审单");
+            }
+            ReleaseReviewEntity reviewEntity = ConvertUtils.sourceToTarget(dto, ReleaseReviewEntity.class);
+            // 查询模板
+            ReleaseTemplateEntity templateEntity = releaseTemplateDao.selectById(reviewEntity.getTemplateId());
+            if (templateEntity == null) {
+                return DataResult.failure("未找到对应的模板记录");
+            }
+
+            // 新增发布评审单
+            externalInterfaceServiceImpl.insertReviewEntity(reviewEntity, templateEntity);
+
+            return DataResult.success(reviewEntity.getId());
+        } catch (Exception e) {
+            log.error("添加发布评审失败", e);
+            return DataResult.failure("添加发布评审失败");
+        }
     }
 }

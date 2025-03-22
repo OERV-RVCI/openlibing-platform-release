@@ -36,16 +36,9 @@ public class ReleaseTemplateRepoDTO implements Serializable {
 	// 更新时间
 	private LocalDateTime updateTime;
 
-	// 评审单ID
-	private Integer reviewId;
+	// 模板ID
+	private Integer templateId;
 
-	// 扫描详情
-	private String scanDetails;
-
-	// 扫描结果
-	private String scanResult;
-
-	// 文件名称
-	private String fileName;
-
+	// 仓库ID
+	private Integer repoId;
 }
