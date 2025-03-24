@@ -187,6 +187,7 @@ public class ReleaseBaseServiceImpl implements ReleaseBaseService {
     @Override
     public DataResult queryReleaseReviewPage(String userId, String projectId, ReviewPageQuery query) {
         Page<Object> page = query.toPageRequest();
+        query.addOneDayToCreateTimeEnd();
         List<ReleaseReviewVo> repoList = releaseReviewDao.queryReleaseReviewPage(page, query);
         return DataResult.success(new PageData<>(repoList, page.getTotal()));
     }

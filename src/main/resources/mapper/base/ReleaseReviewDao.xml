@@ -85,10 +85,10 @@
             and repo_id = #{query.repoId}
         </if>
         <if test="query != null and query.createTimeStart != null">
-            and DATE(create_time) &gt;= #{query.createTimeStart}
+            and create_time &gt;= #{query.createTimeStart}
         </if>
         <if test="query != null and query.createTimeEnd != null">
-            and DATE(create_time) &lt;= #{query.createTimeEnd}
+            and create_time &lt;= #{query.createTimeEnd}
         </if>
         order by create_time desc
     </select>
