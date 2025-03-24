@@ -1,9 +1,11 @@
 package com.openlibing.business.dto.base;
 
+import com.openlibing.business.validatedGroup.CommonGroups;
 import lombok.Data;
 
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
 import java.io.Serializable;
-import java.time.LocalDateTime;
 
 
 /**
@@ -15,76 +17,28 @@ import java.time.LocalDateTime;
 @Data
 public class ReleaseReviewDTO implements Serializable {
 
-	// 主键ID
-	private Integer id;
-
-	// 创建人ID
-	private String creatorId;
-
-	// 创建人名称
-	private String creatorName;
-
-	// 更新人ID
-	private String updaterId;
-
-	// 更新人名称
-	private String updaterName;
-
-	// 创建时间
-	private LocalDateTime createTime;
-
-	// 更新时间
-	private LocalDateTime updateTime;
-
 	// 模板ID
+	@NotNull(message = "模板ID不能为空", groups = {CommonGroups.addReleaseReviewByUser.class})
 	private Integer templateId;
 
+	// 创建人ID
+	@NotBlank(message = "创建人ID不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
+	private String creatorId;
+
 	// 仓库ID
+	@NotNull(message = "仓库ID不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
 	private Integer repoId;
 
 	// 仓库名称
+	@NotBlank(message = "仓库名称不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
 	private String repoName;
 
 	// 流水线编号
+	@NotNull(message = "流水线编号不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
 	private Integer runNumber;
 
 	// 分支
+	@NotBlank(message = "分支不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
 	private String targetBranch;
-
-	// 状态（0：评审中，1：完成）
-	private Integer reviewStatus;
-
-	// 决策状态（0：未决策，1：已决策）
-	private Integer decisionStatus;
-
-	// 发布决策内容
-	private String decisionContent;
-
-	// 发布决策人ID
-	private String decisionUserId;
-
-	// 发布决策人名称
-	private String decisionUserName;
-
-	// 是否执行病毒扫描（0：否，1：是）
-	private Integer haveVirusScan;
-
-	// 是否执行多人评审（0：否，1：是）
-	private Integer haveReview;
-
-	// 软件包下载途径（1：华为云OBS）
-	private String softwareDownloadType;
-
-	// obs公钥
-	private String obsAk;
-
-	// obs私钥
-	private String obsSk;
-
-	// obs终端节点
-	private String obsEndpoint;
-
-	// obs桶名称
-	private String obsBucketName;
 
 }

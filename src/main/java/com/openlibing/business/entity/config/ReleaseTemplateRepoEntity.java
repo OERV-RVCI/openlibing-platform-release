@@ -17,19 +17,11 @@ import lombok.EqualsAndHashCode;
 public class ReleaseTemplateRepoEntity extends BaseEntity {
 
     /**
-     * 评审单ID
+     * 模板ID
      */
-	private Integer reviewId;
+    private Integer templateId;
     /**
-     * 扫描详情
+     * 仓库ID
      */
-	private String scanDetails;
-    /**
-     * 扫描结果
-     */
-	private String scanResult;
-    /**
-     * 文件名称
-     */
-	private String fileName;
+    private Integer repoId;
 }

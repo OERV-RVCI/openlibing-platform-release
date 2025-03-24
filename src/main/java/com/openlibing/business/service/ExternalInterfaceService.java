@@ -1,5 +1,8 @@
 package com.openlibing.business.service;
 
+import com.openlibing.business.dto.base.ReleaseReviewDTO;
+import com.openlibing.common.domain.DataResult;
+
 /**
  * Description: 外部接口
  *
@@ -8,4 +11,5 @@ package com.openlibing.business.service;
  */
 public interface ExternalInterfaceService {
 
+    DataResult addReleaseReview(ReleaseReviewDTO dto);
 }

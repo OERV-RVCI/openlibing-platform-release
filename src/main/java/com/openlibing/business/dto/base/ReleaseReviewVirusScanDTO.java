@@ -36,10 +36,16 @@ public class ReleaseReviewVirusScanDTO implements Serializable {
 	// 更新时间
 	private LocalDateTime updateTime;
 
-	// 模板ID
-	private Integer templateId;
+	// 评审单ID
+	private Integer reviewId;
 
-	// 仓库ID
-	private Integer repoId;
+	// 扫描详情
+	private String scanDetails;
+
+	// 扫描结果
+	private String scanResult;
+
+	// 文件名称
+	private String fileName;
 
 }

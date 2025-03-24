@@ -17,11 +17,19 @@ import lombok.EqualsAndHashCode;
 public class ReleaseReviewVirusScanEntity extends BaseEntity {
 
     /**
-     * 模板ID
+     * 评审单ID
      */
-	private Integer templateId;
+    private Integer reviewId;
     /**
-     * 仓库ID
+     * 扫描详情
      */
-	private Integer repoId;
+    private String scanDetails;
+    /**
+     * 扫描结果
+     */
+    private String scanResult;
+    /**
+     * 文件名称
+     */
+    private String fileName;
 }
