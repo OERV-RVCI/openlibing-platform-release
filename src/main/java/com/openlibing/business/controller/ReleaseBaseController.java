@@ -3,6 +3,7 @@ package com.openlibing.business.controller;
 
 import com.openlibing.business.dto.base.ReleaseReviewDTO;
 import com.openlibing.business.query.RepoPageQuery;
+import com.openlibing.business.query.ReviewPageQuery;
 import com.openlibing.business.query.TemplatePageQuery;
 import com.openlibing.business.service.ReleaseBaseService;
 import com.openlibing.business.validatedGroup.CommonGroups;
@@ -90,6 +91,34 @@ public class ReleaseBaseController {
                                        @RequestParam(value = "projectId") String projectId,
                                        @RequestBody @Validated(CommonGroups.addReleaseReviewByUser.class) ReleaseReviewDTO dto) {
         return releaseBaseService.addReleaseReview(userId, projectId, dto);
+    }
+
+    /**
+     * 查询发布评审单分页
+     * @param userId
+     * @param projectId
+     * @param query
+     * @return
+     */
+    @PostMapping("/queryReleaseReviewPage")
+    public DataResult queryReleaseReviewPage(@RequestParam(value = "userId") String userId,
+                                             @RequestParam(value = "projectId") String projectId,
+                                             @RequestBody @Validated ReviewPageQuery query) {
+        return releaseBaseService.queryReleaseReviewPage(userId, projectId, query);
+    }
+
+    /**
+     * 查询发布评审单详情
+     * @param userId
+     * @param projectId
+     * @param reviewId
+     * @return
+     */
+    @PostMapping("/queryReleaseReviewDetail")
+    public DataResult queryReleaseReviewDetail(@RequestParam(value = "userId") String userId,
+                                               @RequestParam(value = "projectId") String projectId,
+                                               @RequestParam(value = "reviewId") String reviewId) {
+        return releaseBaseService.queryReleaseReviewDetail(userId, projectId, reviewId);
     }
 
 }

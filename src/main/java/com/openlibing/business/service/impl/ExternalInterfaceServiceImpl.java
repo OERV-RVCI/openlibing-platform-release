@@ -78,7 +78,7 @@ public class ExternalInterfaceServiceImpl implements ExternalInterfaceService {
 
             return DataResult.success(reviewEntity.getId());
         } catch (Exception e) {
-            log.error("添加发布评审失败", e);
+            log.error("Failed to add release review", e);
             return DataResult.failure("添加发布评审失败");
         }
     }

@@ -3,6 +3,7 @@ package com.openlibing.business.dto.base;
 import com.openlibing.business.validatedGroup.CommonGroups;
 import lombok.Data;
 
+import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 import java.io.Serializable;
 
@@ -21,7 +22,7 @@ public class ReleaseReviewDTO implements Serializable {
 	private Integer templateId;
 
 	// 创建人ID
-	@NotNull(message = "创建人ID不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
+	@NotBlank(message = "创建人ID不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
 	private String creatorId;
 
 	// 仓库ID
@@ -29,7 +30,7 @@ public class ReleaseReviewDTO implements Serializable {
 	private Integer repoId;
 
 	// 仓库名称
-	@NotNull(message = "仓库名称不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
+	@NotBlank(message = "仓库名称不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
 	private String repoName;
 
 	// 流水线编号
@@ -37,7 +38,7 @@ public class ReleaseReviewDTO implements Serializable {
 	private Integer runNumber;
 
 	// 分支
-	@NotNull(message = "分支不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
+	@NotBlank(message = "分支不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
 	private String targetBranch;
 
 }

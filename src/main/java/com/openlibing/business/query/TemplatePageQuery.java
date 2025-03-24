@@ -9,6 +9,8 @@ import lombok.Data;
 @Data
 public class TemplatePageQuery extends BasePageReqVO {
 
+    // 分组ID
+    private String groupId;
     // 模板名称
     private String templateName;
 }

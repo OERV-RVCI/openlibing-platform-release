@@ -5,6 +5,8 @@ import lombok.Data;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 
 
 /**
@@ -57,6 +59,9 @@ public class ReleaseReviewVo implements Serializable {
 	// 状态（0：评审中，1：完成）
 	private Integer reviewStatus;
 
+	// 发布仓地址
+	private String releaseUrl;
+
 	// 决策状态（0：未决策，1：已决策）
 	private Integer decisionStatus;
 
@@ -75,19 +80,9 @@ public class ReleaseReviewVo implements Serializable {
 	// 是否执行多人评审（0：否，1：是）
 	private Integer haveReview;
 
-	// 软件包下载途径（1：华为云OBS）
-	private String softwareDownloadType;
 
-	// obs公钥
-	private String obsAk;
-
-	// obs私钥
-	private String obsSk;
-
-	// obs终端节点
-	private String obsEndpoint;
-
-	// obs桶名称
-	private String obsBucketName;
+	// 病毒扫描结果
+	private Map<String, Integer> ScanVirusScanVoSum;
+	private List<ReleaseReviewVirusScanVo> scanVirusScanVoList;
 
 }

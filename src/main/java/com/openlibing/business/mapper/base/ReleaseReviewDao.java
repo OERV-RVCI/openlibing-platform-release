@@ -4,7 +4,9 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.openlibing.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.business.query.RepoPageQuery;
+import com.openlibing.business.query.ReviewPageQuery;
 import com.openlibing.business.query.TemplatePageQuery;
+import com.openlibing.business.vo.base.ReleaseReviewVo;
 import com.openlibing.business.vo.base.RepoVo;
 import com.openlibing.business.vo.config.ReleaseTemplateVo;
 import org.apache.ibatis.annotations.Mapper;
@@ -35,6 +37,10 @@ public interface ReleaseReviewDao extends BaseMapper<ReleaseReviewEntity> {
 
     // 查询项目下仓库
     List<RepoVo> queryRepoListByProjectId(Page<Object> page,
-                                                       @Param("projectId") String projectId,
-                                                       @Param("query") RepoPageQuery query);
+                                          @Param("projectId") String projectId,
+                                          @Param("query") RepoPageQuery query);
+
+    // 查询发布评审单分页
+    List<ReleaseReviewVo> queryReleaseReviewPage(Page<Object> page,
+                                                 @Param("query") ReviewPageQuery query);
 }

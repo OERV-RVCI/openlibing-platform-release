@@ -29,7 +29,6 @@ public class GlobalExceptionHandler {
     @ResponseBody
     @ExceptionHandler(value = Throwable.class)
     public DataResult<Object> globalException(HttpServletRequest request, Throwable e) {
-        LOGGER.error("{}  -- {}：{}", request.getRequestURI(), e.getClass().toString(), e.getMessage());
         StackTraceElement[] stackTraceElements = e.getStackTrace();
         if (stackTraceElements != null && stackTraceElements.length > 0) { // 打印具体的错误代码行
             StackTraceElement element = stackTraceElements[0];

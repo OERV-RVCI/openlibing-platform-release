@@ -41,6 +41,10 @@ public class ReleaseReviewEntity extends BaseEntity {
      */
 	private Integer reviewStatus;
     /**
+     * 发布仓地址
+     */
+    private String releaseUrl;
+    /**
      * 发布决策状态（0：未决策，1：已决策）
      */
 	private Integer decisionStatus;

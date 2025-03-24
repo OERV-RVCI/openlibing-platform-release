@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.openlibing.business.dto.base.ReleaseReviewDTO;
 import com.openlibing.business.entity.base.ReleaseReviewEntity;
+import com.openlibing.business.entity.base.ReleaseReviewVirusScanEntity;
 import com.openlibing.business.entity.config.ReleaseGroupEntity;
 import com.openlibing.business.entity.config.ReleaseTemplateEntity;
 import com.openlibing.business.enums.DelFlagEnum;
@@ -14,8 +15,10 @@ import com.openlibing.business.mapper.config.ReleaseGroupDao;
 import com.openlibing.business.mapper.config.ReleaseTemplateDao;
 import com.openlibing.business.mapper.config.ReleaseTemplateRepoDao;
 import com.openlibing.business.query.RepoPageQuery;
+import com.openlibing.business.query.ReviewPageQuery;
 import com.openlibing.business.query.TemplatePageQuery;
 import com.openlibing.business.service.ReleaseBaseService;
+import com.openlibing.business.vo.base.ReleaseReviewVirusScanVo;
 import com.openlibing.business.vo.base.ReleaseReviewVo;
 import com.openlibing.business.vo.base.RepoVo;
 import com.openlibing.business.vo.config.ReleaseGroupVo;
@@ -29,9 +32,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * Description: 发布基础功能
@@ -171,8 +172,74 @@ public class ReleaseBaseServiceImpl implements ReleaseBaseService {
 
             return DataResult.success(reviewEntity.getId());
         } catch (Exception e) {
-            log.error("添加发布评审失败", e);
+            log.error("Failed to add release review", e);
             return DataResult.failure("添加发布评审失败");
         }
+    }
+
+    /**
+     * 查询发布评审单分页
+     * @param userId
+     * @param projectId
+     * @param query
+     * @return
+     */
+    @Override
+    public DataResult queryReleaseReviewPage(String userId, String projectId, ReviewPageQuery query) {
+        Page<Object> page = query.toPageRequest();
+        List<ReleaseReviewVo> repoList = releaseReviewDao.queryReleaseReviewPage(page, query);
+        return DataResult.success(new PageData<>(repoList, page.getTotal()));
+    }
+
+    /**
+     * 查询发布评审单详情
+     * @param userId
+     * @param projectId
+     * @param reviewId
+     * @return
+     */
+    @Override
+    public DataResult queryReleaseReviewDetail(String userId, String projectId, String reviewId) {
+        // 查询发布评审单
+        ReleaseReviewEntity reviewEntity = releaseReviewDao.selectById(reviewId);
+        if (reviewEntity == null) {
+            return DataResult.failure("发布评审单不存在");
+        }
+
+        ReleaseReviewVo reviewVo = ConvertUtils.sourceToTarget(reviewEntity, ReleaseReviewVo.class);
+
+        // 查询病毒扫描结果
+        List<ReleaseReviewVirusScanEntity> virusScanEntityList = releaseReviewVirusScanDao.selectList(
+                new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
+                        .eq(ReleaseReviewVirusScanEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                        .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId)
+        );
+        if (!CollectionUtils.isEmpty(virusScanEntityList)) {
+            List<ReleaseReviewVirusScanVo> virusScanVoList = ConvertUtils.sourceToTarget(virusScanEntityList, ReleaseReviewVirusScanVo.class);
+            reviewVo.setScanVirusScanVoList(virusScanVoList);
+
+            Map<String, Integer> scanVirusScanVoSum = calculateScanResultSummary(virusScanVoList);
+            reviewVo.setScanVirusScanVoSum(scanVirusScanVoSum);
+        }
+
+        return DataResult.success(reviewVo);
+    }
+
+    // 计算病毒扫描结果汇总
+    private Map<String, Integer> calculateScanResultSummary(List<ReleaseReviewVirusScanVo> virusScanVoList) {
+        Map<String, Integer> scanVirusScanVoSum = new HashMap<>();
+        scanVirusScanVoSum.put("total", virusScanVoList.size());
+
+        long successCount = virusScanVoList.stream()
+                .filter(virusScanVo -> "success".equals(virusScanVo.getScanResult()))
+                .count();
+        scanVirusScanVoSum.put("success", (int) successCount);
+
+        long failCount = virusScanVoList.stream()
+                .filter(virusScanVo -> "fail".equals(virusScanVo.getScanResult()))
+                .count();
+        scanVirusScanVoSum.put("fail", (int) failCount);
+
+        return scanVirusScanVoSum;
     }
 }
