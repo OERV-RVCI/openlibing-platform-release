@@ -68,20 +68,6 @@ public class ReleaseBaseController {
     }
 
     /**
-     * 查询项目下仓库分页
-     * @param userId
-     * @param projectId
-     * @param query
-     * @return
-     */
-    @PostMapping("/queryRepoList")
-    public DataResult queryRepoList(@RequestParam(value = "userId") String userId,
-                                       @RequestParam(value = "projectId") String projectId,
-                                       @RequestBody @Validated RepoPageQuery query) {
-        return releaseBaseService.queryRepoList(userId, projectId, query);
-    }
-
-    /**
      * 手动添加发布评审单
      * @param dto
      * @return

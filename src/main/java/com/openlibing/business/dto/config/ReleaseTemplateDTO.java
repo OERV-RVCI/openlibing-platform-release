@@ -59,7 +59,7 @@ public class ReleaseTemplateDTO implements Serializable {
 	private Integer haveReview;
 
 	// 软件包下载途径（1：华为云OBS）
-	private String softwareDownloadType;
+	private Integer softwareDownloadType;
 
 	// obs公钥
 	private String obsAk;

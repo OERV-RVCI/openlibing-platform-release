@@ -128,20 +128,6 @@ public class ReleaseBaseServiceImpl implements ReleaseBaseService {
     }
 
     /**
-     * 查询项目下仓库分页
-     * @param userId
-     * @param projectId
-     * @param query
-     * @return
-     */
-    @Override
-    public DataResult queryRepoList(String userId, String projectId, RepoPageQuery query) {
-        Page<Object> page = query.toPageRequest();
-        List<RepoVo> repoList = releaseReviewDao.queryRepoListByProjectId(page, projectId, query);
-        return DataResult.success(new PageData<>(repoList, page.getTotal()));
-    }
-
-    /**
      * 手动添加发布评审单
      * @param userId
      * @param projectId
