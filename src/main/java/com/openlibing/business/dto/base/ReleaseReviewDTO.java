@@ -22,7 +22,7 @@ public class ReleaseReviewDTO implements Serializable {
 	private Integer templateId;
 
 	// 创建人ID
-	@NotBlank(message = "创建人ID不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
+	@NotBlank(message = "创建人ID不能为空", groups = {CommonGroups.addReleaseReviewAuto.class})
 	private String creatorId;
 
 	// 仓库ID

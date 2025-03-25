@@ -146,6 +146,7 @@ public class ReleaseBaseServiceImpl implements ReleaseBaseService {
             if (reviewEntityOld != null) {
                 return DataResult.failure("该流水线已存在该仓库发布评审单");
             }
+            dto.setCreatorId(userId);
             ReleaseReviewEntity reviewEntity = ConvertUtils.sourceToTarget(dto, ReleaseReviewEntity.class);
             // 查询模板
             ReleaseTemplateEntity templateEntity = releaseTemplateDao.selectById(reviewEntity.getTemplateId());
