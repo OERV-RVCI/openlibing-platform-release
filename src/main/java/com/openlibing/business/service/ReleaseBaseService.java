@@ -20,8 +20,6 @@ public interface ReleaseBaseService {
 
     DataResult queryTemplateRepoList(String userId, String projectId, RepoPageQuery query);
 
-    DataResult queryRepoList(String userId, String projectId, RepoPageQuery query);
-
     DataResult addReleaseReview(String userId, String projectId, ReleaseReviewDTO dto);
 
     DataResult queryReleaseReviewPage(String userId, String projectId, ReviewPageQuery query);

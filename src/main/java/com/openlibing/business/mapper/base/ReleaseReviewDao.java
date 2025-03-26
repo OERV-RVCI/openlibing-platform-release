@@ -35,11 +35,6 @@ public interface ReleaseReviewDao extends BaseMapper<ReleaseReviewEntity> {
     List<RepoVo> queryTemplateRepoList(Page<Object> page,
                                        @Param("query") RepoPageQuery query);
 
-    // 查询项目下仓库
-    List<RepoVo> queryRepoListByProjectId(Page<Object> page,
-                                          @Param("projectId") String projectId,
-                                          @Param("query") RepoPageQuery query);
-
     // 查询发布评审单分页
     List<ReleaseReviewVo> queryReleaseReviewPage(Page<Object> page,
                                                  @Param("query") ReviewPageQuery query);

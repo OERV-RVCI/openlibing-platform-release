@@ -50,18 +50,6 @@
         order by t.create_time desc
     </select>
 
-    <select id="queryRepoListByProjectId" resultType="com.openlibing.business.vo.base.RepoVo">
-        select
-        repo_id,
-        repo_name
-        from repo_info
-        where project_id = #{projectId}
-        <if test="query !=null and query.repoName !=null and query.repoName.trim() !=''">
-            and repo_name like CONCAT('%', #{query.repoName}, '%')
-        </if>
-        order by create_time desc
-    </select>
-
     <select id="queryReleaseReviewPage" resultType="com.openlibing.business.vo.base.ReleaseReviewVo">
         select
             id,
