@@ -80,4 +80,14 @@
         </if>
         order by create_time desc
     </select>
+
+    <select id="queryHwProjectInfoVo" resultType="com.openlibing.business.vo.config.HwProjectInfoVo">
+        select
+            ak,
+            sk,
+            region
+        from hw_project_info
+        where project_id = #{projectId}
+        limit 1
+    </select>
 </mapper>
