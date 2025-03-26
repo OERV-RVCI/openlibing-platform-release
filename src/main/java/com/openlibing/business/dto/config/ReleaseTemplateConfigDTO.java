@@ -31,6 +31,10 @@ public class ReleaseTemplateConfigDTO implements Serializable {
 	@NotBlank(message = "决策人不能为空")
 	private String decisionUserName;
 
+	// 发布流水线ID
+	@NotBlank(message = "发布流水线ID不能为空")
+	private String pipelineId;
+
 	// 是否执行病毒扫描（0：否，1：是）
 	@NotNull(message = "是否执行病毒扫描不能为空")
 	private Integer haveVirusScan;

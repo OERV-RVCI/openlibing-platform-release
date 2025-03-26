@@ -131,7 +131,6 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     public DataResult validateQuery(String projectId, ReleaseTemplateConfigDTO dto) {
         if (YesOrNoEnum.YES.getCode().equals(dto.getHaveVirusScan())) {
             if (dto.getSoftwareDownloadType() == null
-                    || StringUtils.isBlank(dto.getObsAk()) || StringUtils.isBlank(dto.getObsSk())
                     || StringUtils.isBlank(dto.getObsEndpoint()) || StringUtils.isBlank(dto.getObsBucketName())) {
                 return DataResult.failure("请填写软件包下载途径配置");
             }
