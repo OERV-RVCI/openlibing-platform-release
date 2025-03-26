@@ -40,7 +40,7 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
 
     @Resource
     private ReleaseReviewDao releaseReviewDao;// 发布评审单
-    public static String localFolder = "D:\\vss\\";
+    public static String localFolder = "/opt/app/openlibing/scan/";
 
     /**
      * 初始化
