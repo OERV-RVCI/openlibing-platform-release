@@ -2,7 +2,6 @@ package com.openlibing.business.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.openlibing.business.dto.config.ReleaseTemplateConfigDTO;
 import com.openlibing.business.entity.config.ReleaseTemplateEntity;
@@ -13,13 +12,11 @@ import com.openlibing.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.business.mapper.config.ReleaseGroupDao;
 import com.openlibing.business.mapper.config.ReleaseTemplateDao;
 import com.openlibing.business.mapper.config.ReleaseTemplateRepoDao;
-import com.openlibing.business.query.RepoPageQuery;
+import com.openlibing.business.query.RepoListQuery;
 import com.openlibing.business.query.UserPageQuery;
 import com.openlibing.business.service.ReleaseConfigService;
 import com.openlibing.business.vo.base.RepoVo;
-import com.openlibing.business.vo.config.UserVo;
 import com.openlibing.common.domain.DataResult;
-import com.openlibing.common.page.PageData;
 import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.common.utils.ConvertUtils;
 import lombok.extern.slf4j.Slf4j;
@@ -65,10 +62,8 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
      * @return
      */
     @Override
-    public DataResult queryRepoList(String userId, String projectId, RepoPageQuery query) {
-        Page<Object> page = query.toPageRequest();
-        List<RepoVo> repoList = releaseTemplateDao.queryRepoListByProjectId(page, projectId, query);
-        return DataResult.success(new PageData<>(repoList, page.getTotal()));
+    public DataResult queryRepoList(String userId, String projectId, RepoListQuery query) {
+        return DataResult.success(releaseTemplateDao.queryRepoListByProjectId(projectId, query));
     }
 
     /**
@@ -81,9 +76,7 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
      */
     @Override
     public DataResult queryUserList(String userId, String projectId, UserPageQuery query) {
-        Page<Object> page = query.toPageRequest();
-        List<UserVo> userList = releaseTemplateDao.queryUserListByProjectId(page, projectId, query);
-        return DataResult.success(new PageData<>(userList, page.getTotal()));
+        return DataResult.success(releaseTemplateDao.queryUserListByProjectId(projectId, query));
     }
 
     /**

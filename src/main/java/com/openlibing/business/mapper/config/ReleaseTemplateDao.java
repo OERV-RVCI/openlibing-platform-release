@@ -1,9 +1,8 @@
 package com.openlibing.business.mapper.config;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.openlibing.business.entity.config.ReleaseTemplateEntity;
-import com.openlibing.business.query.RepoPageQuery;
+import com.openlibing.business.query.RepoListQuery;
 import com.openlibing.business.query.UserPageQuery;
 import com.openlibing.business.vo.base.RepoVo;
 import com.openlibing.business.vo.config.UserVo;
@@ -23,13 +22,11 @@ import java.util.Set;
 public interface ReleaseTemplateDao extends BaseMapper<ReleaseTemplateEntity> {
 
     // 查询项目下仓库
-    List<RepoVo> queryRepoListByProjectId(Page<Object> page,
-                                          @Param("projectId") String projectId,
-                                          @Param("query") RepoPageQuery query);
+    List<RepoVo> queryRepoListByProjectId(@Param("projectId") String projectId,
+                                          @Param("query") RepoListQuery query);
 
     // 查询项目下用户
-    List<UserVo> queryUserListByProjectId(Page<Object> page,
-                                          @Param("projectId") String projectId,
+    List<UserVo> queryUserListByProjectId(@Param("projectId") String projectId,
                                           @Param("query") UserPageQuery query);
 
     // 验证仓库是否已绑定模板

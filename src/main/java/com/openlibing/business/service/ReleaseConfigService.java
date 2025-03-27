@@ -1,7 +1,7 @@
 package com.openlibing.business.service;
 
 import com.openlibing.business.dto.config.ReleaseTemplateConfigDTO;
-import com.openlibing.business.query.RepoPageQuery;
+import com.openlibing.business.query.RepoListQuery;
 import com.openlibing.business.query.UserPageQuery;
 import com.openlibing.common.domain.DataResult;
 
@@ -13,7 +13,7 @@ import com.openlibing.common.domain.DataResult;
  */
 public interface ReleaseConfigService {
 
-    DataResult queryRepoList(String userId, String projectId, RepoPageQuery query);
+    DataResult queryRepoList(String userId, String projectId, RepoListQuery query);
 
     DataResult queryUserList(String userId, String projectId, UserPageQuery query);
 
