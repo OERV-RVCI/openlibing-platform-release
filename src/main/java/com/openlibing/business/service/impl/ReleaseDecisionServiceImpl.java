@@ -23,6 +23,7 @@ import com.openlibing.common.constants.pipeline.SSLCipherSuiteUtil;
 import com.openlibing.common.domain.DataResult;
 import com.openlibing.common.security.security.SecurityUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.http.HttpEntity;
 import org.apache.http.HttpResponse;
 import org.apache.http.client.methods.HttpRequestBase;
@@ -38,6 +39,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 /**
  * @Title: ReleaseDecisionServiceImpl
@@ -77,6 +79,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         }
         // 3.触发发布流水线
         CompletableFuture.runAsync(() -> this.runReleasePipeline(projectId, reviewEntity));
+//        this.runReleasePipeline(projectId, reviewEntity);
 
         // 4.更新评审单发布决策内容和决策状态
         this.updateReleaseDecisionInfo(dto);
@@ -94,6 +97,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         wrapper.eq(ReleaseReviewEntity::getId, dto.getReviewId())
                 .set(ReleaseReviewEntity::getDecisionContent, dto.getDecisionContent())
                 .set(ReleaseReviewEntity::getDecisionStatus, 1);
+        releaseReviewDao.update(null, wrapper);
     }
 
 
@@ -125,7 +129,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         List<RunPipelineDTOVariables> listbodyVariables = new ArrayList<>();
 
         //3.1查询cicd流水线参数
-        ListRunVariablesRespDTO cicdPipelineRunVars = this.getCicdPipelineRunVars(hwProjectInfoEntity, "reviewEntity.getCicdPipelineId()", "reviewEntity.getCicdPipelineRunId()");
+        ListRunVariablesRespDTO cicdPipelineRunVars = this.getCicdPipelineRunVars(hwProjectInfoEntity, reviewEntity.getCicdPipelineId(), reviewEntity.getCicdPipelineRunId());
         if (cicdPipelineRunVars == null) {
             return DataResult.failure("构建流水线参数获取异常");
         }
@@ -155,7 +159,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         // 3.4添加流水线sources参数
         RunPipelineDTOParams paramsSources = new RunPipelineDTOParams();
         // 3.5选择代码仓
-        String repoUrl = String.valueOf(system.stream().filter(systemVar -> "infrastructure_REPO_URL".equals(systemVar.getName())).findFirst().map(RunVariablesDTO::getValue));
+        String repoUrl = system.stream().filter(systemVar -> "infrastructure_REPO_URL".equals(systemVar.getName())).collect(Collectors.toList()).get(0).getValue();
         paramsSources.withGitType("git").
                 withGitUrl(repoUrl)
                 .withBuildParams(buildParamsParams).
@@ -169,18 +173,19 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         request.withBody(body);
         // 4.选择流水线
         request.setProjectId(hwProjectInfoEntity.getHwProjectId());
-        request.setPipelineId("reviewEntity.getPipelineId");
+        request.setPipelineId(reviewEntity.getPipelineId());
         // 5.调用接口
         try {
             RunPipelineResponse response = client.runPipeline(request);
-            if (response.getHttpStatusCode() == 200 && response.getPipelineRunId() == null) {
+            if (response.getHttpStatusCode() == 200 && StringUtils.isBlank(response.getPipelineRunId())) {
                 LOGGER.error("超过单条流水线最大并发数");
-
+                this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 2);
                 return DataResult.failure("超过单条流水线最大并发数");
             }
-            this.updateReleaseReviewPipelineRunId(response.getPipelineRunId(), reviewEntity.getId());
+            this.updateReleaseReviewPipelineInfo(response.getPipelineRunId(), reviewEntity.getId(), 1);
         } catch (Exception e) {
             LOGGER.error("流水线启动失败");
+            this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 2);
             return DataResult.failure("流水线启动失败");
         }
         return DataResult.success();
@@ -258,10 +263,17 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      * @param pipelineRunId 流水线运行id
      * @param reviewId 发布评审单id
      */
-    private void updateReleaseReviewPipelineRunId(String pipelineRunId, Integer reviewId) {
+    private void updateReleaseReviewPipelineInfo(String pipelineRunId, Integer reviewId, Integer reviewStatus) {
         LambdaUpdateWrapper<ReleaseReviewEntity> updateWrapper = new LambdaUpdateWrapper<>();
-//        updateWrapper.eq(ReleaseReviewEntity::getPipelineRunId, pipelineRunId)
-//                .set(PipelineRunRelationEntity::getUserId, userId);
+        if (StringUtils.isBlank(pipelineRunId)) {
+            updateWrapper.eq(ReleaseReviewEntity::getId, reviewId)
+                    .set(ReleaseReviewEntity::getReviewStatus, reviewStatus);
+        } else {
+            updateWrapper.eq(ReleaseReviewEntity::getId, reviewId)
+                    .set(ReleaseReviewEntity::getPipelineRunId, pipelineRunId)
+                    .set(ReleaseReviewEntity::getReviewStatus, reviewStatus);
+        }
+        releaseReviewDao.update(null, updateWrapper);
     }
 
     /**
@@ -289,6 +301,112 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         if (!userId.equals(reviewEntity.getDecisionUserId())) {
             return DataResult.failure("您不是该发布评审单的发布决策人，无权限操作");
         }
-        return null;
+        if (StringUtils.isBlank(reviewEntity.getPipelineRunId())) {
+            // 重新触发流水线
+            CompletableFuture.runAsync(
+                    ()->this.runReleasePipeline(projectId, reviewEntity)
+            );
+        } else {
+            // 重新运行流水线运行实例
+           CompletableFuture.runAsync(
+                   ()->this.retryPipeline(projectId, reviewEntity)
+           );
+        }
+        return DataResult.success();
+
+    }
+
+    /**
+     * 重新运行流水线运行实例
+     *
+     * @param projectId 项目id
+     * @param reviewEntity 发布评审单
+     * @return DataResult
+     */
+    public DataResult retryPipeline(String projectId, ReleaseReviewEntity reviewEntity) {
+        // 查询项目信息
+        LambdaQueryWrapper<HwProjectInfoEntity> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(HwProjectInfoEntity::getProjectId, projectId);
+        HwProjectInfoEntity hwProjectInfoEntity = hwProjectInfoDao.selectOne(wrapper);
+        if (hwProjectInfoEntity == null) {
+            return DataResult.success();
+        }
+        CodeArtsPipelineClient client = auth(hwProjectInfoEntity);
+        if (client == null) {
+            return DataResult.success();
+        }
+        RetryPipelineRunRequest request = new RetryPipelineRunRequest();
+        // 选择流水线
+        request.setProjectId(hwProjectInfoEntity.getHwProjectId());
+        request.setPipelineId(reviewEntity.getPipelineId());
+        request.setPipelineRunId(reviewEntity.getPipelineRunId());
+        try {
+            RetryPipelineRunResponse response = client.retryPipelineRun(request);
+            // 更新发布状态
+            this.updateReleaseReviewPipelineInfo(reviewEntity.getPipelineRunId(), reviewEntity.getId(), 1);
+            return DataResult.success(response.getSuccess());
+        } catch (Exception e) {
+            return DataResult.failure("流水线运行实例不存在");
+        }
+    }
+
+    /**
+     * 查询流水线运行实例状态
+     *
+     * @param projectId 项目id
+     * @param reviewEntity 发布评审单
+     */
+    public void getPipelineRunDetail(String projectId, ReleaseReviewEntity reviewEntity) {
+        //1.判断发布状态是否是在发布中
+        if (reviewEntity.getReviewStatus() != 1) {
+            return;
+        }
+        // 2.查询项目信息
+        LambdaQueryWrapper<HwProjectInfoEntity> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(HwProjectInfoEntity::getProjectId, projectId);
+        HwProjectInfoEntity hwProjectInfoEntity = hwProjectInfoDao.selectOne(wrapper);
+        if (hwProjectInfoEntity == null) {
+            LOGGER.error("未找到对应的华为云项目信息");
+            return;
+        }
+        // 3.构建认证信息
+        CodeArtsPipelineClient client = auth(hwProjectInfoEntity);
+        if (client == null) {
+            LOGGER.error("构建华为云认证失败");
+            return;
+        }
+        ShowPipelineRunDetailRequest request = new ShowPipelineRunDetailRequest();
+        // 4.选择流水线
+        request.withProjectId(hwProjectInfoEntity.getHwProjectId());
+        request.withPipelineId(reviewEntity.getPipelineId());
+        // 选择流水线运行实例ID
+        request.withPipelineRunId(reviewEntity.getPipelineRunId());
+        try {
+            ShowPipelineRunDetailResponse response = client.showPipelineRunDetail(request);
+            if (response.getHttpStatusCode() != 200 || StringUtils.isBlank(response.getStatus())) {
+                LOGGER.error("获取流水线实例运行状态失败");
+                return;
+            }
+            String status = response.getStatus();
+            switch (status){
+                case "COMPLETED":
+                    this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 3);
+                    break;
+                case "RUNNING":
+                case "SUSPENDED":
+                    break;
+                case "FAILED":
+                case "CANCELED":
+                case "PAUSED":
+                case "IGNORED":
+                    this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 2);
+                    break;
+                default:
+                    LOGGER.error("流水线运行状态未知");
+                    break;
+            }
+        } catch (Exception e) {
+            LOGGER.error("华为云接口异常，该流水线暂不支持在本平台查看！");
+        }
     }
 }
