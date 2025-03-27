@@ -40,7 +40,6 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
 
     @Resource
     private ReleaseReviewDao releaseReviewDao;// 发布评审单
-    public static String localFolder = "/opt/app/openlibing/scan/";
 
     /**
      * 初始化
@@ -58,7 +57,7 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
      * @return
      */
     @Override
-    public List<String> softwareDownload(String projectId, ReleaseReviewEntity reviewEntity) {
+    public List<String> softwareDownload(String projectId, ReleaseReviewEntity reviewEntity, String localFolder) {
         try {
             HwProjectInfoVo hwProjectInfoVo = releaseReviewDao.queryHwProjectInfoVo(projectId);
             if (hwProjectInfoVo == null || hwProjectInfoVo.getAk() == null || hwProjectInfoVo.getSk() == null) {
@@ -78,7 +77,7 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
             }
 
             String objectAddress = repoName + "/" + runNumber + "/";
-            return downloadFolder(accessKey, securityKey, endpoint, bucketName, objectAddress);
+            return downloadFolder(accessKey, securityKey, endpoint, bucketName, objectAddress, localFolder);
         } catch (Exception e) {
             log.error("Failed to download software", e);
             return Collections.emptyList();
@@ -86,7 +85,7 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
     }
 
     // 华为云OBS下载软件包
-    private List<String> downloadFolder(String accessKey, String securityKey, String endpoint, String bucketName, String objectAddress) {
+    private List<String> downloadFolder(String accessKey, String securityKey, String endpoint, String bucketName, String objectAddress, String localFolder) {
         if (accessKey == null || securityKey == null || endpoint == null || bucketName == null || objectAddress == null) {
             log.error("Invalid parameters in downloadFolder");
             return Collections.emptyList();

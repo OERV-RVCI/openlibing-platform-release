@@ -33,7 +33,7 @@ public class SafeScanController {
     @PostMapping("/virusScan")
     public DataResult virusScan(@RequestParam(value = "userId") String userId,
                                 @RequestParam(value = "projectId") String projectId,
-                                @RequestParam(value = "reviewId") String reviewId) {
+                                @RequestParam(value = "reviewId") Integer reviewId) {
         return safeScanService.virusScan(userId, projectId, reviewId);
     }
 
