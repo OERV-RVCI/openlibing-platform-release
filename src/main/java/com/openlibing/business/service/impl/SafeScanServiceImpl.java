@@ -73,7 +73,7 @@ public class SafeScanServiceImpl implements SafeScanService {
 
             // 扫描文件并记录结果
             for (String downloadUrl : downloadUrlList) {
-                scanFileAndRecordResult(downloadUrl, reviewId);
+                scanFileAndRecordResult(projectId, downloadUrl, reviewId);
             }
         } catch (Exception e) {
             log.error("病毒扫描失败", e);
@@ -83,15 +83,16 @@ public class SafeScanServiceImpl implements SafeScanService {
     }
 
     // 扫描文件并记录结果
-    private void scanFileAndRecordResult(String downloadUrl, Integer reviewId) {
+    private void scanFileAndRecordResult(String projectId, String downloadUrl, Integer reviewId) {
         try {
             String scanDetails = ExecCmdUtil.executeCmd("clamscan " + downloadUrl);
             String scanResult = (StringUtils.isBlank(scanDetails) || !scanDetails.contains(": OK")) ? "failed" : "success";
+            String cleanedScanDetails = (scanDetails != null) ? scanDetails.replace(LOCAL_FOLDER + projectId + "/", "") : "";
 
             ReleaseReviewVirusScanDTO virusScanDTO = ReleaseReviewVirusScanDTO.builder()
                     .reviewId(reviewId)
                     .fileName(downloadUrl.substring(downloadUrl.lastIndexOf('/') + 1))
-                    .scanDetails(scanDetails)
+                    .scanDetails(cleanedScanDetails)
                     .scanResult(scanResult)
                     .build();
 

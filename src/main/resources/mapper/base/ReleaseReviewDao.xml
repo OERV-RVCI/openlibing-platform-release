@@ -12,6 +12,7 @@
         template_name,
         decision_user_id,
         decision_user_name,
+        pipelineId,
         have_virus_scan,
         have_review,
         software_download_type,
