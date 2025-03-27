@@ -64,6 +64,22 @@ public class ReleaseReviewEntity extends BaseEntity {
      */
 	private String decisionUserName;
     /**
+     * 发布流水线ID
+     */
+    private String pipelineId;
+    /**
+     * 发布流水线运行ID
+     */
+    private String pipelineRunId;
+    /**
+     * 构建流水线编号
+     */
+    private String cicdPipelineId;
+    /**
+     * 构建流水线运行编号
+     */
+    private String cicdPipelineRunId;
+    /**
      * 是否执行病毒扫描（0：否，1：是）
      */
 	private Integer haveVirusScan;

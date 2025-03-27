@@ -12,6 +12,7 @@
         template_name,
         decision_user_id,
         decision_user_name,
+        pipelineId,
         have_virus_scan,
         have_review,
         software_download_type,
@@ -79,5 +80,15 @@
             and create_time &lt;= #{query.createTimeEnd}
         </if>
         order by create_time desc
+    </select>
+
+    <select id="queryHwProjectInfoVo" resultType="com.openlibing.business.vo.config.HwProjectInfoVo">
+        select
+            ak,
+            sk,
+            region
+        from hw_project_info
+        where project_id = #{projectId}
+        limit 1
     </select>
 </mapper>

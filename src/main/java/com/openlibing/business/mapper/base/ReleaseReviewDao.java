@@ -8,6 +8,7 @@ import com.openlibing.business.query.ReviewPageQuery;
 import com.openlibing.business.query.TemplatePageQuery;
 import com.openlibing.business.vo.base.ReleaseReviewVo;
 import com.openlibing.business.vo.base.RepoVo;
+import com.openlibing.business.vo.config.HwProjectInfoVo;
 import com.openlibing.business.vo.config.ReleaseTemplateVo;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -38,4 +39,7 @@ public interface ReleaseReviewDao extends BaseMapper<ReleaseReviewEntity> {
     // 查询发布评审单分页
     List<ReleaseReviewVo> queryReleaseReviewPage(Page<Object> page,
                                                  @Param("query") ReviewPageQuery query);
+
+    // 查询项目配置
+    HwProjectInfoVo queryHwProjectInfoVo(@Param("projectId") String projectId);
 }

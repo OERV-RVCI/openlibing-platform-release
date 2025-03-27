@@ -4,6 +4,7 @@ import com.openlibing.business.vo.base.ReleaseReviewVo;
 import lombok.Data;
 
 import java.io.Serializable;
+import java.util.List;
 
 
 /**
@@ -34,6 +35,9 @@ public class ReleaseTemplateVo implements Serializable {
 	// 发布决策人名称
 	private String decisionUserName;
 
+	// 发布流水线ID
+	private String pipelineId;
+
 	// 是否执行病毒扫描（0：否，1：是）
 	private Integer haveVirusScan;
 
@@ -58,4 +62,7 @@ public class ReleaseTemplateVo implements Serializable {
 
 	// 发布评审单
 	private ReleaseReviewVo releaseReviewVo;
+
+	// 仓库ID集合
+	private List<Integer> repoIdList;
 }

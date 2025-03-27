@@ -8,6 +8,7 @@ import com.openlibing.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.business.entity.base.ReleaseReviewVirusScanEntity;
 import com.openlibing.business.entity.config.ReleaseGroupEntity;
 import com.openlibing.business.entity.config.ReleaseTemplateEntity;
+import com.openlibing.business.entity.config.ReleaseTemplateRepoEntity;
 import com.openlibing.business.enums.DelFlagEnum;
 import com.openlibing.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.business.mapper.base.ReleaseReviewVirusScanDao;
@@ -33,6 +34,7 @@ import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * Description: 发布基础功能
@@ -108,6 +110,14 @@ public class ReleaseBaseServiceImpl implements ReleaseBaseService {
 
             Optional.ofNullable(reviewEntity)
                     .ifPresent(entity -> templateVo.setReleaseReviewVo(ConvertUtils.sourceToTarget(entity, ReleaseReviewVo.class)));
+
+
+            List<ReleaseTemplateRepoEntity> templateRepoEntityList = releaseTemplateRepoDao.selectList(new LambdaQueryWrapper<ReleaseTemplateRepoEntity>()
+                    .eq(ReleaseTemplateRepoEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                    .eq(ReleaseTemplateRepoEntity::getTemplateId, templateVo.getId()));
+            if (CollectionUtils.isNotEmpty(templateRepoEntityList)) {
+                templateVo.setRepoIdList(templateRepoEntityList.stream().map(ReleaseTemplateRepoEntity::getRepoId).collect(Collectors.toList()));
+            }
         }
 
         return DataResult.success(new PageData<>(templateVoPage, page.getTotal()));

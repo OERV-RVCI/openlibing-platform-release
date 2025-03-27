@@ -37,6 +37,10 @@ public class ReleaseTemplateEntity extends BaseEntity {
      */
 	private String decisionUserName;
     /**
+     * 发布流水线ID
+     */
+    private String pipelineId;
+    /**
      * 是否执行病毒扫描（0：否，1：是）
      */
 	private Integer haveVirusScan;
