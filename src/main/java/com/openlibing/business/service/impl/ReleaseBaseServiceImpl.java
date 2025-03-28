@@ -58,6 +58,9 @@ public class ReleaseBaseServiceImpl implements ReleaseBaseService {
     private ReleaseReviewVirusScanDao releaseReviewVirusScanDao; // 发布评审单病毒扫描详情
 
     @Autowired
+    private ReleaseDecisionServiceImpl releaseDecisionServiceImpl;
+
+    @Autowired
     private ExternalInterfaceServiceImpl externalInterfaceServiceImpl;
 
     /**
@@ -198,12 +201,13 @@ public class ReleaseBaseServiceImpl implements ReleaseBaseService {
      */
     @Override
     public DataResult queryReleaseReviewDetail(String userId, String projectId, Integer reviewId) {
+        // 查询更新发布流水线结果
+        releaseDecisionServiceImpl.getPipelineRunDetail(projectId, reviewId);
         // 查询发布评审单
         ReleaseReviewEntity reviewEntity = releaseReviewDao.selectById(reviewId);
         if (reviewEntity == null) {
             return DataResult.failure("发布评审单不存在");
         }
-
         ReleaseReviewVo reviewVo = ConvertUtils.sourceToTarget(reviewEntity, ReleaseReviewVo.class);
 
         // 查询病毒扫描结果

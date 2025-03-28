@@ -58,7 +58,7 @@ public class SafeScanServiceImpl implements SafeScanService {
             return DataResult.failure("发布评审单不存在");
         }
 
-        if (Objects.equals(reviewEntity.getHaveVirusScan(), ExecuteStatusEnum.EXECUTING.getCode())) {
+        if (Objects.equals(reviewEntity.getVirusScanStatus(), ExecuteStatusEnum.EXECUTING.getCode())) {
             return DataResult.failure("病毒扫描正在执行中");
         }
 
