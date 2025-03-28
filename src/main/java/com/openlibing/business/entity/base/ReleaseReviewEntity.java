@@ -52,6 +52,10 @@ public class ReleaseReviewEntity extends BaseEntity {
      * 发布决策内容
      */
 	private String decisionContent;
+    /**
+     * 病毒扫描执行状态（0：待执行，1：执行中，2：执行成功，3：执行失败）
+     */
+    private Integer virusScanStatus;
 
 
 
