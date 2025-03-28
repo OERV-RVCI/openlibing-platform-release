@@ -92,7 +92,7 @@ public class SafeScanServiceImpl implements SafeScanService {
                 releaseReviewVirusScanDao.insert(ConvertUtils.sourceToTarget(virusScanDTO, ReleaseReviewVirusScanEntity.class));
             }
         } catch (Exception e) {
-            log.error("病毒扫描失败", e);
+            log.error("Virus scan failed", e);
         } finally {
             cleanUpTempFiles(objectAddress);
         }
@@ -103,7 +103,7 @@ public class SafeScanServiceImpl implements SafeScanService {
         try {
             ExecCmdUtil.executeCmd("rm -rf " + objectAddress);
         } catch (IOException e) {
-            log.error("删除临时文件异常", e);
+            log.error("Failed to delete temporary files", e);
         }
     }
 
