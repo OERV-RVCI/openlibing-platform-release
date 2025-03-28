@@ -83,7 +83,7 @@ public class SSLCipherSuiteUtil {
 
     public static HttpURLConnection createHttpsOrHttpURLConnection(URL uUrl, String protocol) throws Exception {
         // initial connection
-        if (uUrl.getProtocol().toUpperCase(Locale.getDefault()).equals(PipelineConstant.HTTPS)) {
+        if (PipelineConstant.HTTPS.equals(uUrl.getProtocol().toUpperCase(Locale.getDefault()))) {
             SSLContext sslContext = getSslContext(protocol);
             HttpsURLConnection.setDefaultHostnameVerifier(new TrustAllHostnameVerifier());
             HttpsURLConnection.setDefaultSSLSocketFactory(sslContext.getSocketFactory());
@@ -97,7 +97,7 @@ public class SSLCipherSuiteUtil {
 
     public static HttpURLConnection createHttpsOrHttpURLConnectionWithVerify(URL uUrl, String protocol) throws Exception {
         // initial connection
-        if (uUrl.getProtocol().toUpperCase(Locale.getDefault()).equals(PipelineConstant.HTTPS)) {
+        if (PipelineConstant.HTTPS.equals(uUrl.getProtocol().toUpperCase(Locale.getDefault()))) {
             SSLContext sslContext = getSslContextWithVerify(protocol);
             HttpsURLConnection.setDefaultHostnameVerifier(new TheRealHostnameVerifier());
             HttpsURLConnection.setDefaultSSLSocketFactory(sslContext.getSocketFactory());

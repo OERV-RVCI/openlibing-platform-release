@@ -432,7 +432,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                     break;
             }
         } catch (Exception e) {
-            LOGGER.error("HW Cloud api error！");
+            LOGGER.error("HW Cloud api error");
             this.updateReleaseReviewDecisionResult(reviewEntity.getId(), 2, null);
         }
     }
