@@ -197,7 +197,7 @@ public class ReleaseBaseServiceImpl implements ReleaseBaseService {
      * @return
      */
     @Override
-    public DataResult queryReleaseReviewDetail(String userId, String projectId, String reviewId) {
+    public DataResult queryReleaseReviewDetail(String userId, String projectId, Integer reviewId) {
         // 查询发布评审单
         ReleaseReviewEntity reviewEntity = releaseReviewDao.selectById(reviewId);
         if (reviewEntity == null) {

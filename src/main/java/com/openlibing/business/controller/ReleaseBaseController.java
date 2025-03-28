@@ -103,7 +103,7 @@ public class ReleaseBaseController {
     @PostMapping("/queryReleaseReviewDetail")
     public DataResult queryReleaseReviewDetail(@RequestParam(value = "userId") String userId,
                                                @RequestParam(value = "projectId") String projectId,
-                                               @RequestParam(value = "reviewId") String reviewId) {
+                                               @RequestParam(value = "reviewId") Integer reviewId) {
         return releaseBaseService.queryReleaseReviewDetail(userId, projectId, reviewId);
     }
 
