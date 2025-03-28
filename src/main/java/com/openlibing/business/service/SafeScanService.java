@@ -10,5 +10,5 @@ import com.openlibing.common.domain.DataResult;
  */
 public interface SafeScanService {
 
-    DataResult virusScan(String userId, String projectId, String reviewId);
+    DataResult virusScan(String userId, String projectId, Integer reviewId);
 }

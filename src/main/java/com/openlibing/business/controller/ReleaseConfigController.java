@@ -2,7 +2,7 @@ package com.openlibing.business.controller;
 
 
 import com.openlibing.business.dto.config.ReleaseTemplateConfigDTO;
-import com.openlibing.business.query.RepoPageQuery;
+import com.openlibing.business.query.RepoListQuery;
 import com.openlibing.business.query.UserPageQuery;
 import com.openlibing.business.service.ReleaseConfigService;
 import com.openlibing.common.domain.DataResult;
@@ -34,7 +34,7 @@ public class ReleaseConfigController {
     @PostMapping("/queryRepoList")
     public DataResult queryRepoList(@RequestParam(value = "userId") String userId,
                                     @RequestParam(value = "projectId") String projectId,
-                                    @RequestBody @Validated RepoPageQuery query) {
+                                    @RequestBody @Validated RepoListQuery query) {
         return releaseConfigService.queryRepoList(userId, projectId, query);
     }
 

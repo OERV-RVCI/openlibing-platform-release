@@ -41,4 +41,11 @@ public class ReleaseReviewDTO implements Serializable {
 	@NotBlank(message = "分支不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
 	private String targetBranch;
 
+	// 构建流水线编号
+	@NotBlank(message = "构建流水线编号不能为空", groups = {CommonGroups.addReleaseReviewAuto.class})
+	private String cicdPipelineId;
+	// 构建流水线运行编号
+	@NotBlank(message = "构建流水线运行编号不能为空", groups = {CommonGroups.addReleaseReviewAuto.class})
+	private String cicdPipelineRunId;
+
 }

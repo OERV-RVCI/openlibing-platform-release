@@ -24,5 +24,5 @@ public interface ReleaseBaseService {
 
     DataResult queryReleaseReviewPage(String userId, String projectId, ReviewPageQuery query);
 
-    DataResult queryReleaseReviewDetail(String userId, String projectId, String reviewId);
+    DataResult queryReleaseReviewDetail(String userId, String projectId, Integer reviewId);
 }

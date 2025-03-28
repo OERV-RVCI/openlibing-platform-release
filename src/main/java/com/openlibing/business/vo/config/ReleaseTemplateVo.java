@@ -4,6 +4,7 @@ import com.openlibing.business.vo.base.ReleaseReviewVo;
 import lombok.Data;
 
 import java.io.Serializable;
+import java.util.List;
 
 
 /**
@@ -61,4 +62,7 @@ public class ReleaseTemplateVo implements Serializable {
 
 	// 发布评审单
 	private ReleaseReviewVo releaseReviewVo;
+
+	// 仓库ID集合
+	private List<Integer> repoIdList;
 }

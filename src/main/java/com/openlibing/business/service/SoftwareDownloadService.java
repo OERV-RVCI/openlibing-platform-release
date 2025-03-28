@@ -12,5 +12,5 @@ import java.util.List;
  */
 public interface SoftwareDownloadService {
 
-    List<String> softwareDownload(String projectId, ReleaseReviewEntity reviewEntity);
+    List<String> softwareDownload(String projectId, ReleaseReviewEntity reviewEntity, String localFolder);
 }
