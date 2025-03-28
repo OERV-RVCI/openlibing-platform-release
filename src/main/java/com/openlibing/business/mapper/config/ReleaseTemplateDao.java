@@ -30,7 +30,8 @@ public interface ReleaseTemplateDao extends BaseMapper<ReleaseTemplateEntity> {
                                           @Param("query") UserPageQuery query);
 
     // 验证仓库是否已绑定模板
-    List<RepoVo> queryRepoListByRepoId(@Param("repoIdSet") Set<Integer> repoIdSet);
+    List<RepoVo> queryRepoListByRepoId(@Param("repoIdSet") Set<Integer> repoIdSet,
+                                       @Param("templateId") Integer templateId);
 
     // 验证仓库是否在该项目下
     List<RepoVo> queryRepoByRepoId(@Param("repoIdSet") Set<Integer> repoIdSet);
