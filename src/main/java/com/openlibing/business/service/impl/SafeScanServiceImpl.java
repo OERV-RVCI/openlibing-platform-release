@@ -1,5 +1,6 @@
 package com.openlibing.business.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.openlibing.business.dto.base.ReleaseReviewVirusScanDTO;
 import com.openlibing.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.business.entity.base.ReleaseReviewVirusScanEntity;
@@ -45,6 +46,7 @@ public class SafeScanServiceImpl implements SafeScanService {
      * @param reviewId
      * @return
      */
+
     @Override
     public DataResult virusScan(String userId, String projectId, Integer reviewId) {
         ReleaseReviewEntity reviewEntity = releaseReviewDao.selectById(reviewId);
@@ -65,40 +67,34 @@ public class SafeScanServiceImpl implements SafeScanService {
     }
 
     // 病毒扫描
-    private void performVirusScan(String projectId, ReleaseReviewEntity reviewEntity, Integer reviewId, String objectAddress) {
+    public void performVirusScan(String projectId, ReleaseReviewEntity reviewEntity, Integer reviewId, String objectAddress) {
         try {
             // 下载软件包
             SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(reviewEntity.getSoftwareDownloadType());
             List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, LOCAL_FOLDER + projectId + "/");
 
             // 扫描文件并记录结果
+            // 删除发布评审病毒扫描详情表，重新添加
+            releaseReviewVirusScanDao.delete(new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
+                    .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId));
             for (String downloadUrl : downloadUrlList) {
-                scanFileAndRecordResult(projectId, downloadUrl, reviewId);
+                String scanDetails = ExecCmdUtil.executeCmd("clamscan " + downloadUrl);
+                String scanResult = (StringUtils.isBlank(scanDetails) || !scanDetails.contains(": OK")) ? "failed" : "success";
+                String cleanedScanDetails = (scanDetails != null) ? scanDetails.replace(LOCAL_FOLDER + projectId + "/", "") : "";
+
+                ReleaseReviewVirusScanDTO virusScanDTO = ReleaseReviewVirusScanDTO.builder()
+                        .reviewId(reviewId)
+                        .fileName(downloadUrl.substring(downloadUrl.lastIndexOf('/') + 1))
+                        .scanDetails(cleanedScanDetails)
+                        .scanResult(scanResult)
+                        .build();
+
+                releaseReviewVirusScanDao.insert(ConvertUtils.sourceToTarget(virusScanDTO, ReleaseReviewVirusScanEntity.class));
             }
         } catch (Exception e) {
             log.error("病毒扫描失败", e);
         } finally {
             cleanUpTempFiles(objectAddress);
-        }
-    }
-
-    // 扫描文件并记录结果
-    private void scanFileAndRecordResult(String projectId, String downloadUrl, Integer reviewId) {
-        try {
-            String scanDetails = ExecCmdUtil.executeCmd("clamscan " + downloadUrl);
-            String scanResult = (StringUtils.isBlank(scanDetails) || !scanDetails.contains(": OK")) ? "failed" : "success";
-            String cleanedScanDetails = (scanDetails != null) ? scanDetails.replace(LOCAL_FOLDER + projectId + "/", "") : "";
-
-            ReleaseReviewVirusScanDTO virusScanDTO = ReleaseReviewVirusScanDTO.builder()
-                    .reviewId(reviewId)
-                    .fileName(downloadUrl.substring(downloadUrl.lastIndexOf('/') + 1))
-                    .scanDetails(cleanedScanDetails)
-                    .scanResult(scanResult)
-                    .build();
-
-            releaseReviewVirusScanDao.insert(ConvertUtils.sourceToTarget(virusScanDTO, ReleaseReviewVirusScanEntity.class));
-        } catch (Exception e) {
-            log.error("扫描文件失败: {}", downloadUrl, e);
         }
     }
 
