@@ -6,6 +6,7 @@ import com.openlibing.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.business.entity.config.ReleaseTemplateEntity;
 import com.openlibing.business.entity.config.ReleaseTemplateRepoEntity;
 import com.openlibing.business.enums.DelFlagEnum;
+import com.openlibing.business.enums.ExecuteStatusEnum;
 import com.openlibing.business.enums.YesOrNoEnum;
 import com.openlibing.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.business.mapper.config.ReleaseTemplateDao;
@@ -92,6 +93,7 @@ public class ExternalInterfaceServiceImpl implements ExternalInterfaceService {
         reviewEntity.setCreatorName(releaseReviewDao.queryUserName(reviewEntity.getCreatorId()));
         reviewEntity.setReviewStatus(YesOrNoEnum.NO.getCode());
         reviewEntity.setDecisionStatus(YesOrNoEnum.NO.getCode());
+        reviewEntity.setVirusScanStatus(ExecuteStatusEnum.WAIT.getCode());
 
         releaseReviewDao.insert(reviewEntity);
     }

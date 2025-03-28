@@ -65,6 +65,9 @@ public class ReleaseReviewVo implements Serializable {
 	// 决策状态（0：未决策，1：已决策）
 	private Integer decisionStatus;
 
+	// 病毒扫描执行状态（0：待执行，1：执行中，2：执行成功，3：执行失败）
+	private Integer virusScanStatus;
+
 	// 发布决策内容
 	private String decisionContent;
 
