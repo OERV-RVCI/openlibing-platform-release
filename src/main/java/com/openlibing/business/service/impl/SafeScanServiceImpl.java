@@ -125,14 +125,14 @@ public class SafeScanServiceImpl implements SafeScanService {
                             .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.FAIL.getCode())
             );
         } finally {
-            cleanUpTempFiles(objectAddress);
+            cleanUpTempFiles(projectId, objectAddress);
         }
     }
 
     // 删除临时文件
-    private void cleanUpTempFiles(String objectAddress) {
+    private void cleanUpTempFiles(String projectId, String objectAddress) {
         try {
-            ExecCmdUtil.executeCmd("rm -rf " + objectAddress);
+            ExecCmdUtil.executeCmd("rm -rf " + LOCAL_FOLDER + projectId + "/" + objectAddress);
         } catch (IOException e) {
             log.error("Failed to delete temporary files", e);
         }
