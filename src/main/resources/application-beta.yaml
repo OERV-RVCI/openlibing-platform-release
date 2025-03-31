@@ -1,0 +1,9 @@
+apollo:
+  meta: http://apollo-config.openlibing-beta.svc.cluster.local:8081
+  bootstrap:
+    namespaces: application,platform-release
+    enabled: true
+
+mybatis:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
