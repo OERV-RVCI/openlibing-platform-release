@@ -96,7 +96,7 @@ public class SafeScanServiceImpl implements SafeScanService {
                     .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId));
             for (String downloadUrl : downloadUrlList) {
                 String scanDetails = ExecCmdUtil.executeCmd("clamscan " + downloadUrl);
-                String scanResult = (StringUtils.isBlank(scanDetails) || !scanDetails.contains(": OK")) ? "failed" : "success";
+                String scanResult = (StringUtils.isBlank(scanDetails) || !scanDetails.contains(": OK")) ? "fail" : "success";
                 String cleanedScanDetails = (scanDetails != null) ? scanDetails.replace(LOCAL_FOLDER + projectId + "/", "") : "";
 
                 ReleaseReviewVirusScanDTO virusScanDTO = ReleaseReviewVirusScanDTO.builder()
