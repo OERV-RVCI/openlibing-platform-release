@@ -5,7 +5,7 @@ server:
 
 spring:
   profiles:
-    active: beta
+    active: prod
   logging:
     level:
       root: info
