@@ -1,0 +1,24 @@
+APPLICATION_ID: openlibing-platform-release
+
+server:
+  port: 8085
+
+spring:
+  profiles:
+    active: beta
+  logging:
+    level:
+      root: info
+  application:
+    name: openlibing-platform-release
+  servlet:
+    multipart:
+      max-file-size: 16MB #单文件上传最大为16MB
+      max-request-size: 16MB #总上传数据最大为16MB
+
+app:
+  id: openlibing
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.openlibing.business.dto,com.openlibing.business.vo
