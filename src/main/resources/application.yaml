@@ -21,4 +21,4 @@ app:
 
 mybatis:
   mapper-locations: classpath:mapper/*.xml
-  type-aliases-package: com.openlibing.business.dto,com.openlibing.business.vo
+  type-aliases-package: com.openlibing.platformrelease.business.dto,com.openlibing.platformrelease.business.vo

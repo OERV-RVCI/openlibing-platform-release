@@ -3,7 +3,6 @@
 model=openlibing-platform-release
 maxHeapMem=400m
 initHeapMem=400m
-cmsIof=75
 app=/opt/app/openlibing/openlibing-platform-release-1.0-SNAPSHOT.jar
 
 echo "app=$app"
@@ -18,8 +17,7 @@ JVM_OPTS="-Xms${initHeapMem} -Xmx${maxHeapMem} -XX:NewRatio=3"
 
 JVM_PERFORMANCE_OPTS="-Djava.awt.headles=true \
                       -XX:-OmitStackTraceInFastThrow
-                      -XX:CMSInitiatingOccupancyFraction=${cmsIof}
-                      -XX:+CMSScavengeBeforeRemark"
+                      -XX:InitiatingHeapOccupancyPercent=75"
 
 springboot_pid(){
         echo $(ps -fe | grep "$app" | grep -v grep | tr -s " " | cut -d" " -f2)
@@ -34,8 +32,9 @@ start(){
     cd /opt/app/openlibing/cert
     # start app
     echo -e "Starting spring4$model"
-    # 检查设置是否成功
-    /opt/app/openlibing/jre/bin/java $RASP_OPTS \
+    # 20250402: rasp目前只支持jdk15, 升级到jdk21后会报错
+    # /opt/app/openlibing/jre/bin/java $RASP_OPTS \
+    /opt/app/openlibing/jre/bin/java \
     -Dfile.encoding=UTF-8 \
     -Duser.timezone=Asia/Shanghai \
     -Dorg.apache.commons.jelly.tags.fmt.timeZone=Asia/Shanghai \
