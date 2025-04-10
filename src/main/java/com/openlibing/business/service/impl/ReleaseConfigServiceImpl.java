@@ -21,6 +21,7 @@ import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.common.utils.ConvertUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.StringUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +41,9 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao, ReleaseTemplateRepoEntity> implements ReleaseConfigService {
+
+    @Value("${security.part1}")
+    private String part1;
 
     @Resource
     private ReleaseReviewDao releaseReviewDao;// 发布评审单
@@ -158,11 +162,11 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
 
         Optional.ofNullable(templateEntity.getObsAk())
                 .filter(StringUtils::isNotBlank)
-                .ifPresent(ak -> templateEntity.setObsAk(SecurityUtil.encrypt(ak)));
+                .ifPresent(ak -> templateEntity.setObsAk(SecurityUtil.encrypt(ak, part1)));
 
         Optional.ofNullable(templateEntity.getObsSk())
                 .filter(StringUtils::isNotBlank)
-                .ifPresent(sk -> templateEntity.setObsSk(SecurityUtil.encrypt(sk)));
+                .ifPresent(sk -> templateEntity.setObsSk(SecurityUtil.encrypt(sk, part1)));
 
         return templateEntity;
     }

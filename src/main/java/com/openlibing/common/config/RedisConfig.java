@@ -29,6 +29,9 @@ public class RedisConfig {
     @Value("${spring.redis.lettuce.pool.min-idle}")
     private String minIdle;
 
+    @Value("${security.part1}")
+    private String part1;
+
     // 配置 Jedis 连接池
     @Bean
     public JedisConnectionFactory jedisConnectionFactory() {
@@ -40,7 +43,7 @@ public class RedisConfig {
         JedisConnectionFactory factory = new JedisConnectionFactory(poolConfig);
         factory.setHostName(host);  // Redis 服务的主机名
         factory.setPort(Integer.valueOf(port));            // Redis 服务的端口
-        factory.setPassword(SecurityUtil.decrypt(password));
+        factory.setPassword(SecurityUtil.decrypt(password, part1));
 
         return factory;
     }
