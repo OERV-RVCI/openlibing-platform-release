@@ -48,12 +48,15 @@ public class DataSourceConfig {
     @Value("${spring.datasource.hikari.connection-test-query}")
     private String connectionTestQuery;
 
+    @Value("${security.part1}")
+    private String part1;
+
     @Bean
     public DataSource dataSource() {
         HikariConfig hikariConfig = new HikariConfig();
         hikariConfig.setJdbcUrl(url);
         hikariConfig.setUsername(username);
-        hikariConfig.setPassword(SecurityUtil.decrypt(password));
+        hikariConfig.setPassword(SecurityUtil.decrypt(password, part1));
         hikariConfig.setDriverClassName(driverClassName);
         hikariConfig.setMinimumIdle(Integer.valueOf(minimumIdle));
         hikariConfig.setPoolName(poolName);

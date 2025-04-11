@@ -68,6 +68,9 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     @Value("${openubmc.release.repo.url}")
     private String OPENUBMC_RELEASE_REPO_URL;
 
+    @Value("${security.part1}")
+    private String part1;
+
     private static final String HW_CLOUD_URL_SUFFIX = ".myhuaweicloud.com/v5/";
 
     @Override
@@ -206,8 +209,8 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     private CodeArtsPipelineClient auth(HwProjectInfoEntity hwProjectInfoEntity) {
         // 构建认证信息
         try {
-            ICredential auth = new BasicCredentials().withAk(SecurityUtil.decrypt(hwProjectInfoEntity.getAk()))
-                    .withSk(SecurityUtil.decrypt(hwProjectInfoEntity.getSk()));
+            ICredential auth = new BasicCredentials().withAk(SecurityUtil.decrypt(hwProjectInfoEntity.getAk(), part1))
+                    .withSk(SecurityUtil.decrypt(hwProjectInfoEntity.getSk(), part1));
             return CodeArtsPipelineClient.newBuilder().withCredential(auth)
                     .withRegion(CodeArtsPipelineRegion.valueOf(hwProjectInfoEntity.getRegion()))
                     .build();
@@ -228,8 +231,8 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     private ListRunVariablesRespDTO getCicdPipelineRunVars(HwProjectInfoEntity hwProjectInfoEntity, String pipelineId, String pipelineRunId) {
 
         ListRunVariablesRespDTO respDTO = new ListRunVariablesRespDTO();
-        String key = SecurityUtil.decrypt(hwProjectInfoEntity.getAk());
-        String secret = SecurityUtil.decrypt(hwProjectInfoEntity.getSk());
+        String key = SecurityUtil.decrypt(hwProjectInfoEntity.getAk(), part1);
+        String secret = SecurityUtil.decrypt(hwProjectInfoEntity.getSk(), part1);
         try {
             for (int i = 0; i < 3; i++) {
                 Request httpClientRequest = new Request();

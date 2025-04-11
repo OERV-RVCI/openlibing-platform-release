@@ -13,6 +13,7 @@ import com.openlibing.common.factory.SoftwareDownloadFactory;
 import com.openlibing.common.security.security.SecurityUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.InitializingBean;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
@@ -37,6 +38,9 @@ import java.util.List;
 @Slf4j
 @Service
 public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, InitializingBean {
+
+    @Value("${security.part1}")
+    private String part1;
 
     @Resource
     private ReleaseReviewDao releaseReviewDao;// 发布评审单
@@ -64,8 +68,8 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
                 log.error("Failed to retrieve project info for projectId: {}", projectId);
                 return Collections.emptyList();
             }
-            String accessKey = SecurityUtil.decrypt(hwProjectInfoVo.getAk());
-            String securityKey = SecurityUtil.decrypt(hwProjectInfoVo.getSk());
+            String accessKey = SecurityUtil.decrypt(hwProjectInfoVo.getAk(), part1);
+            String securityKey = SecurityUtil.decrypt(hwProjectInfoVo.getSk(), part1);
 
             String endpoint = reviewEntity.getObsEndpoint();
             String bucketName = reviewEntity.getObsBucketName();
