@@ -3,9 +3,12 @@ package com.openlibing.business.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.openlibing.business.dto.config.ReleaseGroupDTO;
 import com.openlibing.business.dto.config.ReleaseTemplateConfigDTO;
+import com.openlibing.business.entity.config.ReleaseGroupEntity;
 import com.openlibing.business.entity.config.ReleaseTemplateEntity;
 import com.openlibing.business.entity.config.ReleaseTemplateRepoEntity;
+import com.openlibing.business.enums.DelFlagEnum;
 import com.openlibing.business.enums.YesOrNoEnum;
 import com.openlibing.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.business.mapper.base.ReleaseReviewVirusScanDao;
@@ -16,11 +19,13 @@ import com.openlibing.business.query.RepoListQuery;
 import com.openlibing.business.query.UserPageQuery;
 import com.openlibing.business.service.ReleaseConfigService;
 import com.openlibing.business.vo.base.RepoVo;
+import com.openlibing.business.vo.config.ReleaseGroupVo;
 import com.openlibing.common.domain.DataResult;
 import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.common.utils.ConvertUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +60,9 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     private ReleaseTemplateRepoDao releaseTemplateRepoDao; // 发布模板仓库关联
     @Resource
     private ReleaseReviewVirusScanDao releaseReviewVirusScanDao; // 发布评审单病毒扫描详情
+
+    @Autowired
+    private ReleaseBaseServiceImpl releaseBaseServiceImpl;
 
 
     /**
@@ -169,6 +177,100 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
                 .ifPresent(sk -> templateEntity.setObsSk(SecurityUtil.encrypt(sk, part1)));
 
         return templateEntity;
+    }
+
+    /**
+     * 添加发布分组
+     * @param userId
+     * @param projectId
+     * @param dto
+     * @return
+     */
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public DataResult addReleaseGroup(String userId, String projectId, ReleaseGroupDTO dto) {
+        ReleaseGroupEntity groupEntity = ConvertUtils.sourceToTarget(dto, ReleaseGroupEntity.class);
+        groupEntity.setProjectId(projectId);
+        groupEntity.setCreatorId(userId);
+        groupEntity.setCreatorName(releaseReviewDao.queryUserName(userId));
+        releaseGroupDao.insert(groupEntity);
+        return DataResult.success(groupEntity.getId());
+    }
+
+    /**
+     * 修改发布分组
+     * @param userId
+     * @param projectId
+     * @param dto
+     * @return
+     */
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public DataResult updateReleaseGroup(String userId, String projectId, ReleaseGroupDTO dto) {
+        ReleaseGroupEntity groupEntity = ConvertUtils.sourceToTarget(dto, ReleaseGroupEntity.class);
+        groupEntity.setUpdaterId(userId);
+        groupEntity.setUpdaterName(releaseReviewDao.queryUserName(userId));
+        releaseGroupDao.updateById(groupEntity);
+        return DataResult.success(groupEntity.getId());
+    }
+
+    /**
+     * 删除发布分组
+     * @param userId
+     * @param projectId
+     * @param id
+     * @return
+     */
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public DataResult deleteReleaseGroup(String userId, String projectId, Integer id) {
+        List<ReleaseGroupEntity> groupEntityList = releaseGroupDao.selectList(new LambdaQueryWrapper<ReleaseGroupEntity>()
+                .eq(ReleaseGroupEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                .eq(ReleaseGroupEntity::getParentId, id));
+        if (CollectionUtils.isNotEmpty(groupEntityList)) {
+            return DataResult.failure("该分组下存在子分组，请先删除子分组");
+        }
+
+        // 逻辑删除分组
+        ReleaseGroupEntity groupEntity = releaseGroupDao.selectById(id);
+        groupEntity.setDelFlag(DelFlagEnum.YES.getCode());
+        releaseGroupDao.updateById(groupEntity);
+        return DataResult.success();
+    }
+
+    /**
+     * 发布分组排序
+     * @param userId
+     * @param projectId
+     * @param voList
+     * @return
+     */
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public DataResult updateReleaseGroupSort(String userId, String projectId, List<ReleaseGroupVo> voList) {
+        List<ReleaseGroupVo> releaseGroupVos = flattenTree(voList);
+        List<ReleaseGroupEntity> releaseGroupEntityList = new ArrayList<>();
+        for (ReleaseGroupVo releaseGroupVo : releaseGroupVos) {
+            ReleaseGroupEntity groupEntity = releaseGroupDao.selectById(releaseGroupVo.getId());
+            groupEntity.setSortOrder(releaseGroupVo.getSortOrder());
+            groupEntity.setUpdaterId(userId);
+            groupEntity.setUpdaterName(releaseReviewDao.queryUserName(userId));
+            releaseGroupEntityList.add(groupEntity);
+        }
+        releaseBaseServiceImpl.updateBatchById(releaseGroupEntityList);
+        return DataResult.success();
+    }
+
+    // 展平树形结构为单一列表
+    private List<ReleaseGroupVo> flattenTree(List<ReleaseGroupVo> tree) {
+        List<ReleaseGroupVo> flatList = new ArrayList<>();
+        for (ReleaseGroupVo vo : tree) {
+            flatList.add(vo);  // 直接添加当前节点
+            if (vo.getChild() != null && !vo.getChild().isEmpty()) {
+                flatList.addAll(flattenTree(vo.getChild()));  // 展平子节点
+            }
+        }
+        return flatList;
     }
 
 }

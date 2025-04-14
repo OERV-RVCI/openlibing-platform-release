@@ -1,14 +1,19 @@
 package com.openlibing.business.controller;
 
 
+import com.openlibing.business.dto.config.ReleaseGroupDTO;
 import com.openlibing.business.dto.config.ReleaseTemplateConfigDTO;
 import com.openlibing.business.query.RepoListQuery;
 import com.openlibing.business.query.UserPageQuery;
 import com.openlibing.business.service.ReleaseConfigService;
+import com.openlibing.business.validatedGroup.CommonGroups;
+import com.openlibing.business.vo.config.ReleaseGroupVo;
 import com.openlibing.common.domain.DataResult;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 /**
  * Description: 发布配置
@@ -66,5 +71,62 @@ public class ReleaseConfigController {
                                      @RequestParam(value = "projectId") String projectId,
                                      @RequestBody @Validated ReleaseTemplateConfigDTO dto) {
         return releaseConfigService.configTemplate(userId, projectId, dto);
+    }
+
+    /**
+     * 添加发布分组
+     * @param userId
+     * @param projectId
+     * @param dto
+     * @return
+     */
+    @PostMapping("/addReleaseGroup")
+    public DataResult addReleaseGroup(@RequestParam(value = "userId") String userId,
+                                      @RequestParam(value = "projectId") String projectId,
+                                      @RequestBody @Validated(CommonGroups.addData.class) ReleaseGroupDTO dto) {
+        return releaseConfigService.addReleaseGroup(userId, projectId, dto);
+    }
+
+    /**
+     * 修改发布分组
+     * @param userId
+     * @param projectId
+     * @param dto
+     * @return
+     */
+    @PostMapping("/updateReleaseGroup")
+    public DataResult updateReleaseGroup(@RequestParam(value = "userId") String userId,
+                                         @RequestParam(value = "projectId") String projectId,
+                                         @RequestBody @Validated(CommonGroups.updateData.class) ReleaseGroupDTO dto) {
+        return releaseConfigService.updateReleaseGroup(userId, projectId, dto);
+    }
+
+    /**
+     * 删除发布分组
+     * @param userId
+     * @param projectId
+     * @param id
+     * @return
+     */
+    @PostMapping("/deleteReleaseGroup")
+    public DataResult deleteReleaseGroup(@RequestParam(value = "userId") String userId,
+                                         @RequestParam(value = "projectId") String projectId,
+                                         @RequestParam(value = "id") Integer id) {
+        return releaseConfigService.deleteReleaseGroup(userId, projectId, id);
+    }
+
+    /**
+     * 发布分组排序
+     *
+     * @param userId
+     * @param projectId
+     * @param voList
+     * @return
+     */
+    @PostMapping("/updateReleaseGroupSort")
+    public DataResult updateReleaseGroupSort(@RequestParam(value = "userId") String userId,
+                                             @RequestParam(value = "projectId") String projectId,
+                                             @RequestBody List<ReleaseGroupVo> voList) {
+        return releaseConfigService.updateReleaseGroupSort(userId, projectId, voList);
     }
 }

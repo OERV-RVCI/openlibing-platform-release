@@ -56,7 +56,6 @@ public class ReleaseBaseController {
      * 查询模板配置仓库分页
      * @param userId
      * @param projectId
-     * @param templateId
      * @param query
      * @return
      */
