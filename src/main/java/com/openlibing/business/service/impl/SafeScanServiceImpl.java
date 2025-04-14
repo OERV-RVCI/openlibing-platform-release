@@ -11,15 +11,18 @@ import com.openlibing.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.business.service.SafeScanService;
 import com.openlibing.business.service.SoftwareDownloadService;
 import com.openlibing.common.domain.DataResult;
+import com.openlibing.common.exception.BusinessException;
 import com.openlibing.common.factory.SoftwareDownloadFactory;
 import com.openlibing.common.utils.ConvertUtils;
 import com.openlibing.common.utils.ExecCmdUtil;
+import com.openlibing.common.utils.LinuxCommandInjectCheck;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
+import java.io.File;
 import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
@@ -67,7 +70,6 @@ public class SafeScanServiceImpl implements SafeScanService {
         if (repoName == null || runNumber == null) {
             return DataResult.failure("仓库不存在");
         }
-        String objectAddress = repoName + "/" + runNumber;
 
         // 更新病毒扫描状态为执行中
         releaseReviewDao.update(
@@ -77,27 +79,38 @@ public class SafeScanServiceImpl implements SafeScanService {
                         .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.EXECUTING.getCode())
         );
 
-        CompletableFuture.runAsync(() -> performVirusScan(projectId, reviewEntity, reviewId, objectAddress));
+        CompletableFuture.runAsync(() -> performVirusScan(projectId, reviewEntity, reviewId, repoName, runNumber));
 
         return DataResult.success(reviewEntity.getId());
     }
 
     // 病毒扫描
     @Transactional(rollbackFor = Exception.class)
-    public void performVirusScan(String projectId, ReleaseReviewEntity reviewEntity, Integer reviewId, String objectAddress) {
+    public void performVirusScan(String projectId, ReleaseReviewEntity reviewEntity, Integer reviewId, String repoName, Integer runNumber) {
+        String localFolder = LOCAL_FOLDER + projectId + File.separator;
+        String deleteFolder = localFolder + repoName + File.separator + runNumber;
+
         try {
+            // 防止路径穿越校验
+            if (!validatePathDir(deleteFolder, LOCAL_FOLDER)) {
+                throw new BusinessException("dir check fail", 400);
+            }
             // 下载软件包
             SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(reviewEntity.getSoftwareDownloadType());
-            List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, LOCAL_FOLDER + projectId + "/");
+            List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
 
             // 扫描文件并记录结果
             // 删除发布评审病毒扫描详情表，重新添加
             releaseReviewVirusScanDao.delete(new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
                     .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId));
             for (String downloadUrl : downloadUrlList) {
+                // Linux命令注入校验
+                if (!LinuxCommandInjectCheck.checkCommand(downloadUrl)) {
+                    throw new BusinessException("command check fail", 400);
+                }
                 String scanDetails = ExecCmdUtil.executeCmd("clamscan " + downloadUrl);
                 String scanResult = (StringUtils.isBlank(scanDetails) || !scanDetails.contains(": OK")) ? "fail" : "success";
-                String cleanedScanDetails = (scanDetails != null) ? scanDetails.replace(LOCAL_FOLDER + projectId + "/", "") : "";
+                String cleanedScanDetails = (scanDetails != null) ? scanDetails.replace(localFolder, "") : "";
 
                 ReleaseReviewVirusScanDTO virusScanDTO = ReleaseReviewVirusScanDTO.builder()
                         .reviewId(reviewId)
@@ -125,17 +138,32 @@ public class SafeScanServiceImpl implements SafeScanService {
                             .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.FAIL.getCode())
             );
         } finally {
-            cleanUpTempFiles(projectId, objectAddress);
+            cleanUpTempFiles(deleteFolder);
         }
     }
 
     // 删除临时文件
-    private void cleanUpTempFiles(String projectId, String objectAddress) {
+    private void cleanUpTempFiles(String deleteFolder) {
         try {
-            ExecCmdUtil.executeCmd("rm -rf " + LOCAL_FOLDER + projectId + "/" + objectAddress);
-        } catch (IOException e) {
+            // Linux命令注入校验
+            if (!LinuxCommandInjectCheck.checkCommand(deleteFolder)) {
+                throw new BusinessException("command check fail", 400);
+            }
+            ExecCmdUtil.executeCmd("rm -rf " + deleteFolder);
+        } catch (Exception e) {
             log.error("Failed to delete temporary files", e);
         }
+    }
+
+    // 防止路径穿越校验
+    public static Boolean validatePathDir(String path, String tempDirPath) {
+        try {
+            File dirFile = new File(path);
+            return dirFile.getCanonicalPath().startsWith(tempDirPath);
+        } catch (IOException e) {
+            log.error("Failed to validate path", e);
+        }
+        return false;
     }
 
 }
