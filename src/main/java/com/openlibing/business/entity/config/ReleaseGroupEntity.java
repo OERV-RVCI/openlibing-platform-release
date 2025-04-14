@@ -15,17 +15,21 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper=false)
 @TableName("release_group")
 public class ReleaseGroupEntity extends BaseEntity {
-    
+
     /**
      * 项目ID
      */
-	private Integer projectId;
+    private String projectId;
     /**
-     * 项目名称
+     * 分组名称
      */
-	private String groupName;
+    private String groupName;
     /**
      * 上级ID（顶层为0）
      */
-	private Integer parentId;
+    private Integer parentId;
+    /**
+     * 排序号
+     */
+    private Integer sortOrder;
 }

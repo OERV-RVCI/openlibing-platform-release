@@ -10,5 +10,9 @@ public class CommonGroups {
     // 手动添加发布评审单
     public interface addReleaseReviewByUser {}
 
+    // 添加数据
+    public interface addData {}
+    // 修改数据
+    public interface updateData {}
 
 }

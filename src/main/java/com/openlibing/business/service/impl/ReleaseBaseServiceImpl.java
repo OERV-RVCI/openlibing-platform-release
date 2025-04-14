@@ -3,6 +3,7 @@ package com.openlibing.business.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.openlibing.business.dto.base.ReleaseReviewDTO;
 import com.openlibing.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.business.entity.base.ReleaseReviewVirusScanEntity;
@@ -44,7 +45,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Service
-public class ReleaseBaseServiceImpl implements ReleaseBaseService {
+public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, ReleaseGroupEntity> implements ReleaseBaseService {
 
     @Resource
     private ReleaseReviewDao releaseReviewDao;// 发布评审单
@@ -74,7 +75,7 @@ public class ReleaseBaseServiceImpl implements ReleaseBaseService {
         List<ReleaseGroupEntity> groupEntityList = releaseGroupDao.selectList(new LambdaQueryWrapper<ReleaseGroupEntity>()
                 .eq(ReleaseGroupEntity::getDelFlag, DelFlagEnum.NO.getCode())
                 .eq(StringUtils.isNotBlank(projectId), ReleaseGroupEntity::getProjectId, projectId)
-                .orderByDesc(ReleaseGroupEntity::getCreateTime));
+                .orderByDesc(ReleaseGroupEntity::getSortOrder));
         List<ReleaseGroupVo> groupVoList = ConvertUtils.sourceToTarget(groupEntityList, ReleaseGroupVo.class);
         return DataResult.success(buildTree(groupVoList, 0));
     }

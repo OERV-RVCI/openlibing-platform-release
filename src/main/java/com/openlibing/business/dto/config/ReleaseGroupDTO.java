@@ -1,9 +1,11 @@
 package com.openlibing.business.dto.config;
 
+import com.openlibing.business.validatedGroup.CommonGroups;
 import lombok.Data;
 
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
 import java.io.Serializable;
-import java.time.LocalDateTime;
 
 
 /**
@@ -16,33 +18,19 @@ import java.time.LocalDateTime;
 public class ReleaseGroupDTO implements Serializable {
 
 	// 主键ID
+	@NotNull(message = "ID不能为空", groups = {CommonGroups.updateData.class})
 	private Integer id;
 
-	// 创建人ID
-	private String creatorId;
-
-	// 创建人名称
-	private String creatorName;
-
-	// 更新人ID
-	private String updaterId;
-
-	// 更新人名称
-	private String updaterName;
-
-	// 创建时间
-	private LocalDateTime createTime;
-
-	// 更新时间
-	private LocalDateTime updateTime;
-
-	// 项目ID
-	private Integer projectId;
-
-	// 项目名称
+	// 分组名称
+	@NotBlank(message = "分组名称不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private String groupName;
 
 	// 上级ID（顶层为0）
+	@NotNull(message = "上级ID不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private Integer parentId;
+
+	// 排序号
+	@NotNull(message = "排序号不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
+	private Integer sortOrder;
 
 }

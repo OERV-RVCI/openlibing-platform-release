@@ -1,9 +1,13 @@
 package com.openlibing.business.service;
 
+import com.openlibing.business.dto.config.ReleaseGroupDTO;
 import com.openlibing.business.dto.config.ReleaseTemplateConfigDTO;
 import com.openlibing.business.query.RepoListQuery;
 import com.openlibing.business.query.UserPageQuery;
+import com.openlibing.business.vo.config.ReleaseGroupVo;
 import com.openlibing.common.domain.DataResult;
+
+import java.util.List;
 
 /**
  * Description: 发布配置
@@ -18,4 +22,12 @@ public interface ReleaseConfigService {
     DataResult queryUserList(String userId, String projectId, UserPageQuery query);
 
     DataResult configTemplate(String userId, String projectId, ReleaseTemplateConfigDTO dto);
+
+    DataResult addReleaseGroup(String userId, String projectId, ReleaseGroupDTO dto);
+
+    DataResult updateReleaseGroup(String userId, String projectId, ReleaseGroupDTO dto);
+
+    DataResult deleteReleaseGroup(String userId, String projectId, Integer id);
+
+    DataResult updateReleaseGroupSort(String userId, String projectId, List<ReleaseGroupVo> voList);
 }

@@ -19,13 +19,16 @@ public class ReleaseGroupVo implements Serializable {
 	private Integer id;
 
 	// 项目ID
-	private Integer projectId;
+	private String projectId;
 
-	// 项目名称
+	// 分组名称
 	private String groupName;
 
 	// 上级ID（顶层为0）
 	private Integer parentId;
+
+	// 排序号
+	private Integer sortOrder;
 
 	// 子集
 	List<ReleaseGroupVo> child;
