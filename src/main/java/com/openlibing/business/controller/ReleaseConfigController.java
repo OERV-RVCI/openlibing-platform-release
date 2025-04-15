@@ -62,6 +62,20 @@ public class ReleaseConfigController {
     }
 
     /**
+     * 新增发布模板
+     * @param userId
+     * @param projectId
+     * @param dto
+     * @return
+     */
+    @PostMapping("/addTemplate")
+    public DataResult addTemplate(@RequestParam(value = "userId") String userId,
+                                  @RequestParam(value = "projectId") String projectId,
+                                  @RequestBody @Validated(CommonGroups.addData.class) ReleaseTemplateConfigDTO dto) {
+        return releaseConfigService.addTemplate(userId, projectId, dto);
+    }
+
+    /**
      * 配置发布模板
      *
      * @param userId
@@ -72,8 +86,23 @@ public class ReleaseConfigController {
     @PostMapping("/configTemplate")
     public DataResult configTemplate(@RequestParam(value = "userId") String userId,
                                      @RequestParam(value = "projectId") String projectId,
-                                     @RequestBody @Validated ReleaseTemplateConfigDTO dto) {
+                                     @RequestBody @Validated(CommonGroups.updateData.class) ReleaseTemplateConfigDTO dto) {
         return releaseConfigService.configTemplate(userId, projectId, dto);
+    }
+
+    /**
+     * 批量删除发布模板
+     *
+     * @param userId
+     * @param projectId
+     * @param id
+     * @return
+     */
+    @PostMapping("/batchDeleteTemplate")
+    public DataResult batchDeleteTemplate(@RequestParam(value = "userId") String userId,
+                                          @RequestParam(value = "projectId") String projectId,
+                                          @RequestBody List<Integer> idList) {
+        return releaseConfigService.batchDeleteTemplate(userId, projectId, idList);
     }
 
     /**

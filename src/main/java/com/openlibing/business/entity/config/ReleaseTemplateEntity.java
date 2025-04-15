@@ -19,7 +19,7 @@ public class ReleaseTemplateEntity extends BaseEntity {
     /**
      * 项目ID
      */
-	private Integer projectId;
+	private String projectId;
     /**
      * 分组ID
      */

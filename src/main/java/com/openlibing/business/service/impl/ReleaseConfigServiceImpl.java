@@ -92,6 +92,45 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     }
 
     /**
+     * 新增发布模板
+     * @param userId
+     * @param projectId
+     * @param dto
+     * @return
+     */
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public DataResult addTemplate(String userId, String projectId, ReleaseTemplateConfigDTO dto) {
+        try {
+            DataResult validationDataResult = validateQuery(projectId, dto);
+            if (validationDataResult != null) {
+                return validationDataResult;
+            }
+            // 转换并加密敏感数据
+            ReleaseTemplateEntity templateEntity = convertAndEncryptTemplate(dto);
+            templateEntity.setProjectId(projectId);
+            // 新增模板信息
+            releaseTemplateDao.insert(templateEntity);
+
+            // 封装模板仓库关联信息
+            List<ReleaseTemplateRepoEntity> templateRepoEntityList = new ArrayList<>();
+            for (Integer repoId : dto.getRepoIdSet()) {
+                ReleaseTemplateRepoEntity templateRepoEntity = new ReleaseTemplateRepoEntity();
+                templateRepoEntity.setTemplateId(templateEntity.getId());
+                templateRepoEntity.setRepoId(repoId);
+                templateRepoEntityList.add(templateRepoEntity);
+            }
+            // 新增模板仓库关联
+            this.saveBatch(templateRepoEntityList);
+
+            return DataResult.success(templateEntity.getId());
+        } catch (Exception e) {
+            log.error("Failed to config template", e);
+            return DataResult.failure("新增发布模板失败");
+        }
+    }
+
+    /**
      * 配置发布模板
      *
      * @param userId
@@ -157,8 +196,8 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
         // 验证仓库是否已绑定模板
         List<RepoVo> repoVoList = releaseTemplateDao.queryRepoListByRepoId(repoIdSet, dto.getId());
         if (!CollectionUtils.isEmpty(repoVoList)) {
-            List<String> repoNameList = repoVoList.stream().map(RepoVo::getRepoName).collect(Collectors.toList());
-            String repoNames = String.join(", ", repoNameList);
+            Set<String> repoNameSet = repoVoList.stream().map(RepoVo::getRepoName).collect(Collectors.toSet());
+            String repoNames = String.join(", ", repoNameSet);
             return DataResult.failure(repoNames + "仓库已绑定模板");
         }
         return null; // 验证通过
@@ -177,6 +216,29 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
                 .ifPresent(sk -> templateEntity.setObsSk(SecurityUtil.encrypt(sk, part1)));
 
         return templateEntity;
+    }
+
+    /**
+     * 批量删除发布模板
+     * @param userId
+     * @param projectId
+     * @param idList
+     * @return
+     */
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public DataResult batchDeleteTemplate(String userId, String projectId, List<Integer> idList) {
+        for (Integer id : idList) {
+            ReleaseTemplateEntity templateEntity = releaseTemplateDao.selectById(id);
+            if (templateEntity != null) {
+                templateEntity.setDelFlag(DelFlagEnum.YES.getCode());
+                releaseTemplateDao.updateById(templateEntity);
+            }
+        }
+        // 删除模板仓库关联
+        releaseTemplateRepoDao.delete(new LambdaQueryWrapper<ReleaseTemplateRepoEntity>()
+                .in(ReleaseTemplateRepoEntity::getTemplateId, idList));
+        return DataResult.success();
     }
 
     /**

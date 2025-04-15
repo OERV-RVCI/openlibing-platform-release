@@ -21,7 +21,11 @@ public interface ReleaseConfigService {
 
     DataResult queryUserList(String userId, String projectId, UserPageQuery query);
 
+    DataResult addTemplate(String userId, String projectId, ReleaseTemplateConfigDTO dto);
+
     DataResult configTemplate(String userId, String projectId, ReleaseTemplateConfigDTO dto);
+
+    DataResult batchDeleteTemplate(String userId, String projectId, List<Integer> idList);
 
     DataResult addReleaseGroup(String userId, String projectId, ReleaseGroupDTO dto);
 
