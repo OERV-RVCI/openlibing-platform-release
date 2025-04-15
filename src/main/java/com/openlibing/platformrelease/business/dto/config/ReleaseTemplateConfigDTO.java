@@ -1,0 +1,65 @@
+package com.openlibing.platformrelease.business.dto.config;
+
+import lombok.Data;
+
+import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotEmpty;
+import javax.validation.constraints.NotNull;
+import java.io.Serializable;
+import java.util.Set;
+
+
+/**
+ * 发布模板表
+ *
+ * @author lzl
+ * @since 1.0.0 2025-03-18
+ */
+@Data
+public class ReleaseTemplateConfigDTO implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+	// 主键
+	@NotNull(message = "ID不能为空")
+	private Integer id;
+
+	// 发布决策人ID
+	@NotBlank(message = "决策人不能为空")
+	private String decisionUserId;
+
+	// 发布决策人名称
+	@NotBlank(message = "决策人不能为空")
+	private String decisionUserName;
+
+	// 发布流水线ID
+	@NotBlank(message = "发布流水线ID不能为空")
+	private String pipelineId;
+
+	// 是否执行病毒扫描（0：否，1：是）
+	@NotNull(message = "是否执行病毒扫描不能为空")
+	private Integer haveVirusScan;
+
+	// 是否执行多人评审（0：否，1：是）
+	private Integer haveReview;
+
+	// 软件包下载途径（1：华为云OBS）
+	private Integer softwareDownloadType;
+
+	// obs公钥
+	private String obsAk;
+
+	// obs私钥
+	private String obsSk;
+
+	// obs终端节点
+	private String obsEndpoint;
+
+	// obs桶名称
+	private String obsBucketName;
+
+
+	// 模板关联的仓库ID
+	@NotEmpty(message = "模板关联的仓库ID不能为空")
+	private Set<Integer> repoIdSet;
+
+}

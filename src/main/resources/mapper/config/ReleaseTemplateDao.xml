@@ -3,7 +3,7 @@
 
 <mapper namespace="com.openlibing.business.mapper.config.ReleaseTemplateDao">
 
-    <select id="queryRepoListByProjectId" resultType="com.openlibing.business.vo.base.RepoVo">
+    <select id="queryRepoListByProjectId" resultType="com.openlibing.platformrelease.business.vo.base.RepoVo">
         select
             repo_id,
             repo_name
@@ -15,7 +15,7 @@
         order by create_time desc
     </select>
 
-    <select id="queryUserListByProjectId" resultType="com.openlibing.business.vo.config.UserVo">
+    <select id="queryUserListByProjectId" resultType="com.openlibing.platformrelease.business.vo.config.UserVo">
         select
             t.user_id as userId,
             MAX(a.user_name) as userName
@@ -28,7 +28,7 @@
         group by t.user_id
     </select>
 
-    <select id="queryRepoListByRepoId" resultType="com.openlibing.business.vo.base.RepoVo">
+    <select id="queryRepoListByRepoId" resultType="com.openlibing.platformrelease.business.vo.base.RepoVo">
         select
             t.repo_id,
             a.repo_name
@@ -43,7 +43,7 @@
         </if>
     </select>
 
-    <select id="queryRepoByRepoId" resultType="com.openlibing.business.vo.base.RepoVo">
+    <select id="queryRepoByRepoId" resultType="com.openlibing.platformrelease.business.vo.base.RepoVo">
         select
         repo_id,
         repo_name,
