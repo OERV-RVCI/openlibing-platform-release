@@ -258,11 +258,12 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
             releaseGroupEntityList.add(groupEntity);
         }
         releaseBaseServiceImpl.updateBatchById(releaseGroupEntityList);
-        return DataResult.success();
+        List<Integer> idList = releaseGroupVos.stream().map(ReleaseGroupVo::getId).collect(Collectors.toList());
+        return DataResult.success(idList);
     }
 
     // 展平树形结构为单一列表
-    private List<ReleaseGroupVo> flattenTree(List<ReleaseGroupVo> tree) {
+    public List<ReleaseGroupVo> flattenTree(List<ReleaseGroupVo> tree) {
         List<ReleaseGroupVo> flatList = new ArrayList<>();
         for (ReleaseGroupVo vo : tree) {
             flatList.add(vo);  // 直接添加当前节点

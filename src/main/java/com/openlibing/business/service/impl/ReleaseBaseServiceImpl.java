@@ -81,7 +81,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     }
 
     // 递归生成树形结构
-    private List<ReleaseGroupVo> buildTree(List<ReleaseGroupVo> source, Integer pid) {
+    public List<ReleaseGroupVo> buildTree(List<ReleaseGroupVo> source, Integer pid) {
         List<ReleaseGroupVo> tree = new LinkedList<>();
         for (ReleaseGroupVo vo : source) {
             if (vo.getParentId().equals(pid)) {
