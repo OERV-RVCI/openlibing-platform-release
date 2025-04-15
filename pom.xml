@@ -17,7 +17,7 @@
         <jackson.version>2.13.5</jackson.version>
         <log4j2.version>2.19.0</log4j2.version>
         <springframework.version>5.3.34</springframework.version>
-        <openlibing-common.version>1.0.3-SNAPSHOT</openlibing-common.version>
+        <openlibing-common.version>1.0.4-SNAPSHOT</openlibing-common.version>
     </properties>
 
     <dependencyManagement>
@@ -654,7 +654,7 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <version>${spring-boot-1.version}</version>
                 <configuration>
-                    <mainClass>com.openlibing.OpenLiBingPlatformReleaseApplication</mainClass>
+                    <mainClass>com.openlibing.platformrelease.OpenLiBingPlatformReleaseApplication</mainClass>
                     <excludes>
                         <exclude>
                             <groupId>org.projectlombok</groupId>
