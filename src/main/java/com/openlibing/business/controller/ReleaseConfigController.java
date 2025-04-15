@@ -8,12 +8,15 @@ import com.openlibing.business.query.UserPageQuery;
 import com.openlibing.business.service.ReleaseConfigService;
 import com.openlibing.business.validatedGroup.CommonGroups;
 import com.openlibing.business.vo.config.ReleaseGroupVo;
+import com.openlibing.common.aspect.logapi.LogApi;
 import com.openlibing.common.domain.DataResult;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+
+import static com.openlibing.common.constants.LogOperationAndModule.*;
 
 /**
  * Description: 发布配置
@@ -80,6 +83,8 @@ public class ReleaseConfigController {
      * @param dto
      * @return
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_GROUP, operation =
+            ADD_RELEASE_GROUP)
     @PostMapping("/addReleaseGroup")
     public DataResult addReleaseGroup(@RequestParam(value = "userId") String userId,
                                       @RequestParam(value = "projectId") String projectId,
@@ -94,6 +99,8 @@ public class ReleaseConfigController {
      * @param dto
      * @return
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_GROUP, operation =
+            UPDATE_RELEASE_GROUP)
     @PostMapping("/updateReleaseGroup")
     public DataResult updateReleaseGroup(@RequestParam(value = "userId") String userId,
                                          @RequestParam(value = "projectId") String projectId,
@@ -108,6 +115,8 @@ public class ReleaseConfigController {
      * @param id
      * @return
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_GROUP, operation =
+            DELETE_RELEASE_GROUP)
     @PostMapping("/deleteReleaseGroup")
     public DataResult deleteReleaseGroup(@RequestParam(value = "userId") String userId,
                                          @RequestParam(value = "projectId") String projectId,
@@ -123,6 +132,8 @@ public class ReleaseConfigController {
      * @param voList
      * @return
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_GROUP, operation =
+            UPDATE_RELEASE_GROUP_SORT)
     @PostMapping("/updateReleaseGroupSort")
     public DataResult updateReleaseGroupSort(@RequestParam(value = "userId") String userId,
                                              @RequestParam(value = "projectId") String projectId,
