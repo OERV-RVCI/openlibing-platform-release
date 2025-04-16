@@ -1,5 +1,6 @@
 package com.openlibing.platformrelease.business.dto.config;
 
+import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import lombok.Data;
 
 import javax.validation.constraints.NotBlank;
@@ -20,23 +21,30 @@ public class ReleaseTemplateConfigDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
 	// 主键
-	@NotNull(message = "ID不能为空")
+	@NotNull(message = "ID不能为空", groups = {CommonGroups.updateData.class})
 	private Integer id;
 
+	// 分组ID
+	private Integer groupId;
+
+	// 模板名称
+	@NotBlank(message = "模板名称不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
+	private String templateName;
+
 	// 发布决策人ID
-	@NotBlank(message = "决策人不能为空")
+	@NotBlank(message = "决策人不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private String decisionUserId;
 
 	// 发布决策人名称
-	@NotBlank(message = "决策人不能为空")
+	@NotBlank(message = "决策人不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private String decisionUserName;
 
 	// 发布流水线ID
-	@NotBlank(message = "发布流水线ID不能为空")
+	@NotBlank(message = "发布流水线ID不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private String pipelineId;
 
 	// 是否执行病毒扫描（0：否，1：是）
-	@NotNull(message = "是否执行病毒扫描不能为空")
+	@NotNull(message = "是否执行病毒扫描不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private Integer haveVirusScan;
 
 	// 是否执行多人评审（0：否，1：是）
@@ -59,7 +67,7 @@ public class ReleaseTemplateConfigDTO implements Serializable {
 
 
 	// 模板关联的仓库ID
-	@NotEmpty(message = "模板关联的仓库ID不能为空")
+	@NotEmpty(message = "模板关联的仓库ID不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private Set<Integer> repoIdSet;
 
 }

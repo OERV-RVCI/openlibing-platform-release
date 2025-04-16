@@ -92,6 +92,47 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     }
 
     /**
+     * 新增发布模板
+     * @param userId
+     * @param projectId
+     * @param dto
+     * @return
+     */
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public DataResult<Integer> addTemplate(String userId, String projectId, ReleaseTemplateConfigDTO dto) {
+        try {
+            DataResult<Integer> validationDataResult = validateQuery(projectId, dto);
+            if (validationDataResult != null) {
+                return validationDataResult;
+            }
+            // 转换并加密敏感数据
+            ReleaseTemplateEntity templateEntity = convertAndEncryptTemplate(dto);
+            templateEntity.setProjectId(projectId);
+            templateEntity.setCreatorId(userId);
+            templateEntity.setCreatorName(releaseReviewDao.queryUserName(userId));
+            // 新增模板信息
+            releaseTemplateDao.insert(templateEntity);
+
+            // 封装模板仓库关联信息
+            List<ReleaseTemplateRepoEntity> templateRepoEntityList = new ArrayList<>();
+            for (Integer repoId : dto.getRepoIdSet()) {
+                ReleaseTemplateRepoEntity templateRepoEntity = new ReleaseTemplateRepoEntity();
+                templateRepoEntity.setTemplateId(templateEntity.getId());
+                templateRepoEntity.setRepoId(repoId);
+                templateRepoEntityList.add(templateRepoEntity);
+            }
+            // 新增模板仓库关联
+            this.saveBatch(templateRepoEntityList);
+
+            return DataResult.successData(templateEntity.getId());
+        } catch (Exception e) {
+            log.error("Failed to config template", e);
+            return DataResult.failureMessage("新增发布模板失败");
+        }
+    }
+
+    /**
      * 配置发布模板
      *
      * @param userId
@@ -103,9 +144,9 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     @Override
     public DataResult<Integer> configTemplate(String userId, String projectId, ReleaseTemplateConfigDTO dto) {
         try {
-            DataResult<Void> validationDataResult = validateQuery(projectId, dto);
+            DataResult<Integer> validationDataResult = validateQuery(projectId, dto);
             if (validationDataResult != null) {
-                return DataResult.failureData(dto.getId());
+                return validationDataResult;
             }
             // 封装模板仓库关联信息
             List<ReleaseTemplateRepoEntity> templateRepoEntityList = new ArrayList<>();
@@ -118,6 +159,8 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
 
             // 转换并加密敏感数据
             ReleaseTemplateEntity templateEntity = convertAndEncryptTemplate(dto);
+            templateEntity.setUpdaterId(userId);
+            templateEntity.setUpdaterName(releaseReviewDao.queryUserName(userId));
             // 更新模板信息
             releaseTemplateDao.updateById(templateEntity);
             // 删除模板仓库关联, 重新添加
@@ -133,7 +176,7 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     }
 
     // 验证数据
-    public DataResult<Void> validateQuery(String projectId, ReleaseTemplateConfigDTO dto) {
+    public DataResult<Integer> validateQuery(String projectId, ReleaseTemplateConfigDTO dto) {
         if (YesOrNoEnum.YES.getCode().equals(dto.getHaveVirusScan())) {
             if (dto.getSoftwareDownloadType() == null
                     || StringUtils.isBlank(dto.getObsEndpoint()) || StringUtils.isBlank(dto.getObsBucketName())) {
@@ -144,21 +187,15 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
         Set<Integer> repoIdSet = dto.getRepoIdSet();
         // 验证仓库是否在该项目下
         List<RepoVo> repoVos = releaseTemplateDao.queryRepoByRepoId(repoIdSet);
-        if (!CollectionUtils.isEmpty(repoVos)) {
-            if (repoVos.size() != repoIdSet.size()) {
-                return DataResult.failureMessage("仓库不在该项目下");
-            }
-            boolean isProjectMatched = repoVos.stream()
-                    .allMatch(repo -> projectId.equals(repo.getProjectId()));
-            if (!isProjectMatched) {
-                return DataResult.failureMessage("仓库不在该项目下");
-            }
+        if (CollectionUtils.isEmpty(repoVos) || repoVos.size() != repoIdSet.size() ||
+                repoVos.stream().anyMatch(repo -> !projectId.equals(repo.getProjectId()))) {
+            return DataResult.failureMessage("仓库不在该项目下");
         }
         // 验证仓库是否已绑定模板
         List<RepoVo> repoVoList = releaseTemplateDao.queryRepoListByRepoId(repoIdSet, dto.getId());
         if (!CollectionUtils.isEmpty(repoVoList)) {
-            List<String> repoNameList = repoVoList.stream().map(RepoVo::getRepoName).collect(Collectors.toList());
-            String repoNames = String.join(", ", repoNameList);
+            Set<String> repoNameSet = repoVoList.stream().map(RepoVo::getRepoName).collect(Collectors.toSet());
+            String repoNames = String.join(", ", repoNameSet);
             return DataResult.failureMessage(repoNames + "仓库已绑定模板");
         }
         return null; // 验证通过
@@ -177,6 +214,29 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
                 .ifPresent(sk -> templateEntity.setObsSk(SecurityUtil.encrypt(sk, part1)));
 
         return templateEntity;
+    }
+
+    /**
+     * 批量删除发布模板
+     * @param userId
+     * @param projectId
+     * @param idList
+     * @return
+     */
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public DataResult<Void> batchDeleteTemplate(String userId, String projectId, List<Integer> idList) {
+        for (Integer id : idList) {
+            ReleaseTemplateEntity templateEntity = releaseTemplateDao.selectById(id);
+            if (templateEntity != null) {
+                templateEntity.setDelFlag(DelFlagEnum.YES.getCode());
+                releaseTemplateDao.updateById(templateEntity);
+            }
+        }
+        // 删除模板仓库关联
+        releaseTemplateRepoDao.delete(new LambdaQueryWrapper<ReleaseTemplateRepoEntity>()
+                .in(ReleaseTemplateRepoEntity::getTemplateId, idList));
+        return DataResult.success();
     }
 
     /**

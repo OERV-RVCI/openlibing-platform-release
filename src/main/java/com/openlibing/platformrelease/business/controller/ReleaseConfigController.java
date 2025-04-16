@@ -64,6 +64,22 @@ public class ReleaseConfigController {
     }
 
     /**
+     * 新增发布模板
+     * @param userId
+     * @param projectId
+     * @param dto
+     * @return
+     */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_TEMPLATE, operation =
+            ADD_RELEASE_TEMPLATE)
+    @PostMapping("/addTemplate")
+    public DataResult addTemplate(@RequestParam(value = "userId") String userId,
+                                  @RequestParam(value = "projectId") String projectId,
+                                  @RequestBody @Validated(CommonGroups.addData.class) ReleaseTemplateConfigDTO dto) {
+        return releaseConfigService.addTemplate(userId, projectId, dto);
+    }
+
+    /**
      * 配置发布模板
      *
      * @param userId
@@ -71,11 +87,30 @@ public class ReleaseConfigController {
      * @param dto
      * @return
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_TEMPLATE, operation =
+            UPDATE_RELEASE_TEMPLATE)
     @PostMapping("/configTemplate")
     public DataResult<Integer> configTemplate(@RequestParam(value = "userId") String userId,
                                      @RequestParam(value = "projectId") String projectId,
-                                     @RequestBody @Validated ReleaseTemplateConfigDTO dto) {
+                                     @RequestBody @Validated(CommonGroups.updateData.class) ReleaseTemplateConfigDTO dto) {
         return releaseConfigService.configTemplate(userId, projectId, dto);
+    }
+
+    /**
+     * 批量删除发布模板
+     *
+     * @param userId
+     * @param projectId
+     * @param id
+     * @return
+     */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_TEMPLATE, operation =
+            DELETE_RELEASE_TEMPLATE)
+    @PostMapping("/batchDeleteTemplate")
+    public DataResult batchDeleteTemplate(@RequestParam(value = "userId") String userId,
+                                          @RequestParam(value = "projectId") String projectId,
+                                          @RequestBody List<Integer> idList) {
+        return releaseConfigService.batchDeleteTemplate(userId, projectId, idList);
     }
 
     /**

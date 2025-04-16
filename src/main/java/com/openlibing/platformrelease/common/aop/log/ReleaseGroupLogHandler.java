@@ -125,65 +125,60 @@ public class ReleaseGroupLogHandler extends AbstractLogHandler {
                                              Map resultMap) {
         String logCode = Objects.toString(logsDetailVO.getLogCode(),
                 Integer.toString(ResultStatusConstant.FAIL.getCode()));
+        if (!Integer.toString(ResultStatusConstant.SUCCESS.getCode()).equals(logCode)) {
+            return;
+        }
 
         // 新增发布分组
         if (LogOperationAndModule.ADD_RELEASE_GROUP.equals(operation)) {
-            if (Integer.toString(ResultStatusConstant.SUCCESS.getCode()).equals(logCode)) {
-                logsDetailVO.setIsDetail("true");
-                String remark = "新增发布分组";
-                logsDetailVO.setRemark(remark);
-                logsDetailVO.setOldData("");
-                if (!ObjectUtils.isEmpty(resultMap.get("data"))) {
-                    ReleaseGroupEntity newEntity = releaseGroupDao.selectById(resultMap.get("data").toString());
-                    logsDetailVO.setNewData(JSON.toJSONString(newEntity));
-                }
+            logsDetailVO.setIsDetail("true");
+            String remark = "新增发布分组";
+            logsDetailVO.setRemark(remark);
+            logsDetailVO.setOldData("");
+            if (!ObjectUtils.isEmpty(resultMap.get("data"))) {
+                ReleaseGroupEntity newEntity = releaseGroupDao.selectById(resultMap.get("data").toString());
+                logsDetailVO.setNewData(JSON.toJSONString(newEntity));
             }
         }
         // 修改发布分组
         else if (LogOperationAndModule.UPDATE_RELEASE_GROUP.equals(operation)) {
-            if (Integer.toString(ResultStatusConstant.SUCCESS.getCode()).equals(logCode)) {
-                logsDetailVO.setIsDetail("true");
-                String remark = "修改发布分组";
-                logsDetailVO.setRemark(remark);
-                logsDetailVO.setOldData(oldDataJsonString);
-                if (!ObjectUtils.isEmpty(resultMap.get("data"))) {
-                    ReleaseGroupEntity newEntity = releaseGroupDao.selectById(resultMap.get("data").toString());
-                    logsDetailVO.setNewData(JSON.toJSONString(newEntity));
-                }
+            logsDetailVO.setIsDetail("true");
+            String remark = "修改发布分组";
+            logsDetailVO.setRemark(remark);
+            logsDetailVO.setOldData(oldDataJsonString);
+            if (!ObjectUtils.isEmpty(resultMap.get("data"))) {
+                ReleaseGroupEntity newEntity = releaseGroupDao.selectById(resultMap.get("data").toString());
+                logsDetailVO.setNewData(JSON.toJSONString(newEntity));
             }
         }
         // 删除发布分组
         else if (LogOperationAndModule.DELETE_RELEASE_GROUP.equals(operation)) {
-            if (Integer.toString(ResultStatusConstant.SUCCESS.getCode()).equals(logCode)) {
-                logsDetailVO.setIsDetail("true");
-                String remark = "删除发布分组";
-                logsDetailVO.setRemark(remark);
-                logsDetailVO.setOldData(oldDataJsonString);
-                logsDetailVO.setNewData("");
-            }
+            logsDetailVO.setIsDetail("true");
+            String remark = "删除发布分组";
+            logsDetailVO.setRemark(remark);
+            logsDetailVO.setOldData(oldDataJsonString);
+            logsDetailVO.setNewData("");
         }
         // 发布分组排序
         else if (LogOperationAndModule.UPDATE_RELEASE_GROUP_SORT.equals(operation)) {
-            if (Integer.toString(ResultStatusConstant.SUCCESS.getCode()).equals(logCode)) {
-                logsDetailVO.setIsDetail("true");
-                String remark = "发布分组排序";
-                logsDetailVO.setRemark(remark);
-                logsDetailVO.setOldData(oldDataJsonString);
+            logsDetailVO.setIsDetail("true");
+            String remark = "发布分组排序";
+            logsDetailVO.setRemark(remark);
+            logsDetailVO.setOldData(oldDataJsonString);
 
-                Object dataListObj = resultMap.get("data");
-                if (dataListObj instanceof List) {
-                    List<?> dataListRaw = (List<?>) dataListObj;
-                    if (!dataListRaw.isEmpty() && dataListRaw.get(0) instanceof Integer) {
-                        List<Integer> dataList = (List<Integer>) dataListRaw;
-                        List<ReleaseGroupEntity> groupEntityList = releaseGroupDao.selectList(
-                                new LambdaQueryWrapper<ReleaseGroupEntity>()
-                                        .in(ReleaseGroupEntity::getId, dataList)
-                                        .orderByDesc(ReleaseGroupEntity::getSortOrder));
+            Object dataListObj = resultMap.get("data");
+            if (dataListObj instanceof List) {
+                List<?> dataListRaw = (List<?>) dataListObj;
+                if (!dataListRaw.isEmpty() && dataListRaw.get(0) instanceof Integer) {
+                    List<Integer> dataList = (List<Integer>) dataListRaw;
+                    List<ReleaseGroupEntity> groupEntityList = releaseGroupDao.selectList(
+                            new LambdaQueryWrapper<ReleaseGroupEntity>()
+                                    .in(ReleaseGroupEntity::getId, dataList)
+                                    .orderByDesc(ReleaseGroupEntity::getSortOrder));
 
-                        List<ReleaseGroupVo> groupVoList = releaseBaseServiceImpl.buildTree(
-                                ConvertUtils.sourceToTarget(groupEntityList, ReleaseGroupVo.class), 0);
-                        logsDetailVO.setNewData(JSON.toJSONString(groupVoList));
-                    }
+                    List<ReleaseGroupVo> groupVoList = releaseBaseServiceImpl.buildTree(
+                            ConvertUtils.sourceToTarget(groupEntityList, ReleaseGroupVo.class), 0);
+                    logsDetailVO.setNewData(JSON.toJSONString(groupVoList));
                 }
             }
         }
