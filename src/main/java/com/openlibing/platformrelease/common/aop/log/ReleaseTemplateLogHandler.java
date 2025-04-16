@@ -1,20 +1,20 @@
-package com.openlibing.common.aop.log;
+package com.openlibing.platformrelease.common.aop.log;
 
 
 import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.openlibing.business.dto.config.ReleaseTemplateConfigDTO;
-import com.openlibing.business.entity.config.ReleaseTemplateEntity;
-import com.openlibing.business.entity.config.ReleaseTemplateRepoEntity;
-import com.openlibing.business.enums.DelFlagEnum;
-import com.openlibing.business.mapper.GetLogsMapper;
-import com.openlibing.business.mapper.config.ReleaseTemplateDao;
-import com.openlibing.business.mapper.config.ReleaseTemplateRepoDao;
 import com.openlibing.common.aspect.logapi.AbstractLogHandler;
 import com.openlibing.common.aspect.logapi.LoggerAspect;
-import com.openlibing.common.constants.LogOperationAndModule;
 import com.openlibing.common.constants.ResultStatusConstant;
-import com.openlibing.common.vo.LogsDetailVO;
+import com.openlibing.common.pojo.vo.LogsDetailVO;
+import com.openlibing.platformrelease.business.dto.config.ReleaseTemplateConfigDTO;
+import com.openlibing.platformrelease.business.entity.config.ReleaseTemplateEntity;
+import com.openlibing.platformrelease.business.entity.config.ReleaseTemplateRepoEntity;
+import com.openlibing.platformrelease.business.enums.DelFlagEnum;
+import com.openlibing.platformrelease.business.mapper.GetLogsMapper;
+import com.openlibing.platformrelease.business.mapper.config.ReleaseTemplateDao;
+import com.openlibing.platformrelease.business.mapper.config.ReleaseTemplateRepoDao;
+import com.openlibing.platformrelease.common.constants.LogOperationAndModule;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.util.ObjectUtils;
@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import static com.openlibing.common.constants.LogOperationAndModule.OPERATION_MODULE_RELEASE_TEMPLATE;
+import static com.openlibing.platformrelease.common.constants.LogOperationAndModule.OPERATION_MODULE_RELEASE_TEMPLATE;
 
 /**
  * Description: 日志切面处理类-模板管理

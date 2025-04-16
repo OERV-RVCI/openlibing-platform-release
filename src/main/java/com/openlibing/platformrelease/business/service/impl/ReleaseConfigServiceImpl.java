@@ -100,9 +100,9 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
      */
     @Transactional(rollbackFor = Exception.class)
     @Override
-    public DataResult addTemplate(String userId, String projectId, ReleaseTemplateConfigDTO dto) {
+    public DataResult<Integer> addTemplate(String userId, String projectId, ReleaseTemplateConfigDTO dto) {
         try {
-            DataResult validationDataResult = validateQuery(projectId, dto);
+            DataResult<Integer> validationDataResult = validateQuery(projectId, dto);
             if (validationDataResult != null) {
                 return validationDataResult;
             }
@@ -125,10 +125,10 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
             // 新增模板仓库关联
             this.saveBatch(templateRepoEntityList);
 
-            return DataResult.success(templateEntity.getId());
+            return DataResult.successData(templateEntity.getId());
         } catch (Exception e) {
             log.error("Failed to config template", e);
-            return DataResult.failure("新增发布模板失败");
+            return DataResult.failureMessage("新增发布模板失败");
         }
     }
 
@@ -144,9 +144,9 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     @Override
     public DataResult<Integer> configTemplate(String userId, String projectId, ReleaseTemplateConfigDTO dto) {
         try {
-            DataResult<Void> validationDataResult = validateQuery(projectId, dto);
+            DataResult<Integer> validationDataResult = validateQuery(projectId, dto);
             if (validationDataResult != null) {
-                return DataResult.failureData(dto.getId());
+                return validationDataResult;
             }
             // 封装模板仓库关联信息
             List<ReleaseTemplateRepoEntity> templateRepoEntityList = new ArrayList<>();
@@ -176,7 +176,7 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     }
 
     // 验证数据
-    public DataResult<Void> validateQuery(String projectId, ReleaseTemplateConfigDTO dto) {
+    public DataResult<Integer> validateQuery(String projectId, ReleaseTemplateConfigDTO dto) {
         if (YesOrNoEnum.YES.getCode().equals(dto.getHaveVirusScan())) {
             if (dto.getSoftwareDownloadType() == null
                     || StringUtils.isBlank(dto.getObsEndpoint()) || StringUtils.isBlank(dto.getObsBucketName())) {
@@ -187,20 +187,14 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
         Set<Integer> repoIdSet = dto.getRepoIdSet();
         // 验证仓库是否在该项目下
         List<RepoVo> repoVos = releaseTemplateDao.queryRepoByRepoId(repoIdSet);
-        if (!CollectionUtils.isEmpty(repoVos)) {
-            if (repoVos.size() != repoIdSet.size()) {
-                return DataResult.failureMessage("仓库不在该项目下");
-            }
-            boolean isProjectMatched = repoVos.stream()
-                    .allMatch(repo -> projectId.equals(repo.getProjectId()));
-            if (!isProjectMatched) {
-                return DataResult.failureMessage("仓库不在该项目下");
-            }
+        if (CollectionUtils.isEmpty(repoVos) || repoVos.size() != repoIdSet.size() ||
+                repoVos.stream().anyMatch(repo -> !projectId.equals(repo.getProjectId()))) {
+            return DataResult.failureMessage("仓库不在该项目下");
         }
         // 验证仓库是否已绑定模板
         List<RepoVo> repoVoList = releaseTemplateDao.queryRepoListByRepoId(repoIdSet, dto.getId());
         if (!CollectionUtils.isEmpty(repoVoList)) {
-            Set<String> repoNameSet = repoVoList.stream().map(RepoVo::getRepoName).collect(Collectors.toList());
+            Set<String> repoNameSet = repoVoList.stream().map(RepoVo::getRepoName).collect(Collectors.toSet());
             String repoNames = String.join(", ", repoNameSet);
             return DataResult.failureMessage(repoNames + "仓库已绑定模板");
         }
@@ -231,7 +225,7 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
      */
     @Transactional(rollbackFor = Exception.class)
     @Override
-    public DataResult batchDeleteTemplate(String userId, String projectId, List<Integer> idList) {
+    public DataResult<Void> batchDeleteTemplate(String userId, String projectId, List<Integer> idList) {
         for (Integer id : idList) {
             ReleaseTemplateEntity templateEntity = releaseTemplateDao.selectById(id);
             if (templateEntity != null) {

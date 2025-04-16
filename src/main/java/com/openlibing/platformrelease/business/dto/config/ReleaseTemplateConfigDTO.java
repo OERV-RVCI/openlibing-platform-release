@@ -1,6 +1,6 @@
 package com.openlibing.platformrelease.business.dto.config;
 
-import com.openlibing.business.validatedGroup.CommonGroups;
+import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import lombok.Data;
 
 import javax.validation.constraints.NotBlank;
