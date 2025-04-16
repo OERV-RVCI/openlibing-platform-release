@@ -68,6 +68,8 @@ public class ReleaseConfigController {
      * @param dto
      * @return
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_TEMPLATE, operation =
+            ADD_RELEASE_TEMPLATE)
     @PostMapping("/addTemplate")
     public DataResult addTemplate(@RequestParam(value = "userId") String userId,
                                   @RequestParam(value = "projectId") String projectId,
@@ -83,6 +85,8 @@ public class ReleaseConfigController {
      * @param dto
      * @return
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_TEMPLATE, operation =
+            UPDATE_RELEASE_TEMPLATE)
     @PostMapping("/configTemplate")
     public DataResult configTemplate(@RequestParam(value = "userId") String userId,
                                      @RequestParam(value = "projectId") String projectId,
@@ -98,6 +102,8 @@ public class ReleaseConfigController {
      * @param id
      * @return
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_TEMPLATE, operation =
+            DELETE_RELEASE_TEMPLATE)
     @PostMapping("/batchDeleteTemplate")
     public DataResult batchDeleteTemplate(@RequestParam(value = "userId") String userId,
                                           @RequestParam(value = "projectId") String projectId,

@@ -109,6 +109,8 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
             // 转换并加密敏感数据
             ReleaseTemplateEntity templateEntity = convertAndEncryptTemplate(dto);
             templateEntity.setProjectId(projectId);
+            templateEntity.setCreatorId(userId);
+            templateEntity.setCreatorName(releaseReviewDao.queryUserName(userId));
             // 新增模板信息
             releaseTemplateDao.insert(templateEntity);
 
@@ -157,6 +159,8 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
 
             // 转换并加密敏感数据
             ReleaseTemplateEntity templateEntity = convertAndEncryptTemplate(dto);
+            templateEntity.setUpdaterId(userId);
+            templateEntity.setUpdaterName(releaseReviewDao.queryUserName(userId));
             // 更新模板信息
             releaseTemplateDao.updateById(templateEntity);
             // 删除模板仓库关联, 重新添加
