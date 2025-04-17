@@ -59,9 +59,9 @@ RUN yum install -y git shadow passwd
 COPY ./start.sh $PROJECT_HOME/start.sh
 COPY ./entrypoint.sh $PROJECT_HOME/entrypoint.sh
 COPY ./monitor.sh $PROJECT_HOME/monitor.sh
-COPY ./tcpFile.ks /primary/tcpFile.ks
-COPY ./tcsFile.ks /standby/tcsFile.ks
-COPY ./tcwFile.ks /work/tcwFile.ks
+COPY ./tcpFile.ks /$PROJECT_NAME/keys/tcpFile.ks
+COPY ./tcsFile.ks /$PROJECT_NAME/keys/tcsFile.ks
+COPY ./tcwFile.ks /$PROJECT_NAME/keys/tcwFile.ks
 COPY ./tcwFile.ks $PROJECT_HOME/tcwFile1.ks
 COPY ./tcwFile.ks $PROJECT_HOME/tcwFile2.ks
 COPY ./target/${PROJECT_NAME}-1.0-SNAPSHOT.jar $PROJECT_HOME/${PROJECT_NAME}-1.0-SNAPSHOT.jar

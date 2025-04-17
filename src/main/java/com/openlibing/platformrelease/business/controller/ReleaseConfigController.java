@@ -1,0 +1,180 @@
+package com.openlibing.platformrelease.business.controller;
+
+
+import com.openlibing.common.aspect.logapi.LogApi;
+import com.openlibing.common.pojo.response.DataResult;
+import com.openlibing.platformrelease.business.dto.config.ReleaseGroupDTO;
+import com.openlibing.platformrelease.business.dto.config.ReleaseTemplateConfigDTO;
+import com.openlibing.platformrelease.business.query.RepoListQuery;
+import com.openlibing.platformrelease.business.query.UserPageQuery;
+import com.openlibing.platformrelease.business.service.ReleaseConfigService;
+import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
+import com.openlibing.platformrelease.business.vo.base.RepoVo;
+import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
+import com.openlibing.platformrelease.business.vo.config.UserVo;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+import static com.openlibing.platformrelease.common.constants.LogOperationAndModule.*;
+
+/**
+ * Description: 发布配置
+ *
+ * @author lzl
+ * @since 2025-03-18 15:36
+ */
+@RestController
+@RequestMapping("/config")
+public class ReleaseConfigController {
+
+    @Autowired
+    private ReleaseConfigService releaseConfigService;
+
+    /**
+     * 查询项目下仓库分页
+     *
+     * @param userId
+     * @param projectId
+     * @param query
+     * @return
+     */
+    @PostMapping("/queryRepoList")
+    public DataResult<List<RepoVo>> queryRepoList(@RequestParam(value = "userId") String userId,
+                                                  @RequestParam(value = "projectId") String projectId,
+                                                  @RequestBody @Validated RepoListQuery query) {
+        return releaseConfigService.queryRepoList(userId, projectId, query);
+    }
+
+    /**
+     * 查询项目下用户分页
+     *
+     * @param userId
+     * @param projectId
+     * @param query
+     * @return
+     */
+    @PostMapping("/queryUserList")
+    public DataResult<List<UserVo>> queryUserList(@RequestParam(value = "userId") String userId,
+                                                  @RequestParam(value = "projectId") String projectId,
+                                                  @RequestBody @Validated UserPageQuery query) {
+        return releaseConfigService.queryUserList(userId, projectId, query);
+    }
+
+    /**
+     * 新增发布模板
+     * @param userId
+     * @param projectId
+     * @param dto
+     * @return
+     */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_TEMPLATE, operation =
+            ADD_RELEASE_TEMPLATE)
+    @PostMapping("/addTemplate")
+    public DataResult addTemplate(@RequestParam(value = "userId") String userId,
+                                  @RequestParam(value = "projectId") String projectId,
+                                  @RequestBody @Validated(CommonGroups.addData.class) ReleaseTemplateConfigDTO dto) {
+        return releaseConfigService.addTemplate(userId, projectId, dto);
+    }
+
+    /**
+     * 配置发布模板
+     *
+     * @param userId
+     * @param projectId
+     * @param dto
+     * @return
+     */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_TEMPLATE, operation =
+            UPDATE_RELEASE_TEMPLATE)
+    @PostMapping("/configTemplate")
+    public DataResult<Integer> configTemplate(@RequestParam(value = "userId") String userId,
+                                     @RequestParam(value = "projectId") String projectId,
+                                     @RequestBody @Validated(CommonGroups.updateData.class) ReleaseTemplateConfigDTO dto) {
+        return releaseConfigService.configTemplate(userId, projectId, dto);
+    }
+
+    /**
+     * 批量删除发布模板
+     *
+     * @param userId
+     * @param projectId
+     * @param id
+     * @return
+     */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_TEMPLATE, operation =
+            DELETE_RELEASE_TEMPLATE)
+    @PostMapping("/batchDeleteTemplate")
+    public DataResult batchDeleteTemplate(@RequestParam(value = "userId") String userId,
+                                          @RequestParam(value = "projectId") String projectId,
+                                          @RequestBody List<Integer> idList) {
+        return releaseConfigService.batchDeleteTemplate(userId, projectId, idList);
+    }
+
+    /**
+     * 添加发布分组
+     * @param userId
+     * @param projectId
+     * @param dto
+     * @return
+     */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_GROUP, operation =
+            ADD_RELEASE_GROUP)
+    @PostMapping("/addReleaseGroup")
+    public DataResult<Integer> addReleaseGroup(@RequestParam(value = "userId") String userId,
+                                      @RequestParam(value = "projectId") String projectId,
+                                      @RequestBody @Validated(CommonGroups.addData.class) ReleaseGroupDTO dto) {
+        return releaseConfigService.addReleaseGroup(userId, projectId, dto);
+    }
+
+    /**
+     * 修改发布分组
+     * @param userId
+     * @param projectId
+     * @param dto
+     * @return
+     */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_GROUP, operation =
+            UPDATE_RELEASE_GROUP)
+    @PostMapping("/updateReleaseGroup")
+    public DataResult<Integer> updateReleaseGroup(@RequestParam(value = "userId") String userId,
+                                         @RequestParam(value = "projectId") String projectId,
+                                         @RequestBody @Validated(CommonGroups.updateData.class) ReleaseGroupDTO dto) {
+        return releaseConfigService.updateReleaseGroup(userId, projectId, dto);
+    }
+
+    /**
+     * 删除发布分组
+     * @param userId
+     * @param projectId
+     * @param id
+     * @return
+     */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_GROUP, operation =
+            DELETE_RELEASE_GROUP)
+    @PostMapping("/deleteReleaseGroup")
+    public DataResult<Void> deleteReleaseGroup(@RequestParam(value = "userId") String userId,
+                                         @RequestParam(value = "projectId") String projectId,
+                                         @RequestParam(value = "id") Integer id) {
+        return releaseConfigService.deleteReleaseGroup(userId, projectId, id);
+    }
+
+    /**
+     * 发布分组排序
+     *
+     * @param userId
+     * @param projectId
+     * @param voList
+     * @return
+     */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_GROUP, operation =
+            UPDATE_RELEASE_GROUP_SORT)
+    @PostMapping("/updateReleaseGroupSort")
+    public DataResult<List<Integer>> updateReleaseGroupSort(@RequestParam(value = "userId") String userId,
+                                             @RequestParam(value = "projectId") String projectId,
+                                             @RequestBody List<ReleaseGroupVo> voList) {
+        return releaseConfigService.updateReleaseGroupSort(userId, projectId, voList);
+    }
+}
