@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
-<mapper namespace="com.openlibing.business.mapper.base.ReleaseReviewDao">
+<mapper namespace="com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao">
 
 
-    <select id="queryReleaseTemplatePage" resultType="com.openlibing.business.vo.config.ReleaseTemplateVo">
+    <select id="queryReleaseTemplatePage" resultType="com.openlibing.platformrelease.business.vo.config.ReleaseTemplateVo">
         select
         id,
         project_id,
@@ -23,7 +23,21 @@
         from release_template
         where del_flag = 0 and project_id = #{projectId}
         <if test="query !=null and query.groupId !=null and query.groupId.trim() !=''">
-            and group_id = #{query.groupId}
+            and group_id in
+            (
+                WITH RECURSIVE GroupHierarchy AS (
+                SELECT id, parent_id
+                FROM release_group
+                WHERE id = #{query.groupId} AND del_flag = 0
+                UNION ALL
+                SELECT r.id, r.parent_id
+                FROM release_group r
+                JOIN GroupHierarchy gh ON r.parent_id = gh.id
+                WHERE r.del_flag = 0
+                )
+                SELECT id
+                FROM GroupHierarchy
+            )
         </if>
         <if test="query !=null and query.templateName !=null and query.templateName.trim() !=''">
             and template_name like CONCAT('%', #{query.templateName}, '%')
@@ -38,7 +52,7 @@
         where user_id = #{userId}
     </select>
 
-    <select id="queryTemplateRepoList" resultType="com.openlibing.business.vo.base.RepoVo">
+    <select id="queryTemplateRepoList" resultType="com.openlibing.platformrelease.business.vo.base.RepoVo">
         select
         t.repo_id,
         a.repo_name
@@ -51,7 +65,7 @@
         order by t.create_time desc
     </select>
 
-    <select id="queryReleaseReviewPage" resultType="com.openlibing.business.vo.base.ReleaseReviewVo">
+    <select id="queryReleaseReviewPage" resultType="com.openlibing.platformrelease.business.vo.base.ReleaseReviewVo">
         select
             id,
             creator_id,
@@ -82,7 +96,7 @@
         order by create_time desc
     </select>
 
-    <select id="queryHwProjectInfoVo" resultType="com.openlibing.business.vo.config.HwProjectInfoVo">
+    <select id="queryHwProjectInfoVo" resultType="com.openlibing.platformrelease.business.vo.config.HwProjectInfoVo">
         select
             ak,
             sk,

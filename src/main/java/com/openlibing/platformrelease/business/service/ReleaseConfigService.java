@@ -1,0 +1,39 @@
+package com.openlibing.platformrelease.business.service;
+
+import com.openlibing.common.pojo.response.DataResult;
+import com.openlibing.platformrelease.business.dto.config.ReleaseGroupDTO;
+import com.openlibing.platformrelease.business.dto.config.ReleaseTemplateConfigDTO;
+import com.openlibing.platformrelease.business.query.RepoListQuery;
+import com.openlibing.platformrelease.business.query.UserPageQuery;
+import com.openlibing.platformrelease.business.vo.base.RepoVo;
+import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
+import com.openlibing.platformrelease.business.vo.config.UserVo;
+
+import java.util.List;
+
+/**
+ * Description: 发布配置
+ *
+ * @author lzl
+ * @since 2025-03-18 15:36
+ */
+public interface ReleaseConfigService {
+
+    DataResult<List<RepoVo>> queryRepoList(String userId, String projectId, RepoListQuery query);
+
+    DataResult<List<UserVo>> queryUserList(String userId, String projectId, UserPageQuery query);
+
+    DataResult<Integer> addTemplate(String userId, String projectId, ReleaseTemplateConfigDTO dto);
+
+    DataResult<Integer> configTemplate(String userId, String projectId, ReleaseTemplateConfigDTO dto);
+
+    DataResult<Void> batchDeleteTemplate(String userId, String projectId, List<Integer> idList);
+
+    DataResult<Integer> addReleaseGroup(String userId, String projectId, ReleaseGroupDTO dto);
+
+    DataResult<Integer> updateReleaseGroup(String userId, String projectId, ReleaseGroupDTO dto);
+
+    DataResult<Void> deleteReleaseGroup(String userId, String projectId, Integer id);
+
+    DataResult<List<Integer>> updateReleaseGroupSort(String userId, String projectId, List<ReleaseGroupVo> voList);
+}
