@@ -21,7 +21,6 @@ public class ExecCmdUtil {
     }
 
     public static String executeCmd(String cmd) throws IOException {
-        log.info("cmd: {}", cmd);
         Process process = Runtime.getRuntime().exec(cmd);
         try (BufferedInputStream bis = new BufferedInputStream(process.getInputStream());
              InputStreamReader sReader = new InputStreamReader(bis, StandardCharsets.UTF_8);
@@ -38,10 +37,8 @@ public class ExecCmdUtil {
             }
             bReader.close();
             process.destroy();
-            log.info("output: {}", sb);
             return sb.toString();
         } catch (Exception e) {
-            log.error("errInfo is {}", e.getMessage());
             return null;
         }
     }

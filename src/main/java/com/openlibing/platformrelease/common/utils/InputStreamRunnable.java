@@ -39,7 +39,7 @@ public class InputStreamRunnable implements Runnable {
         int num = 0;
         try {
             while ((line = bReader.readLine()) != null) {
-                LOGGER.info("---->{}", String.format("%02d", num++) + line);
+                continue;
             }
             bReader.close();
         } catch (Exception ex) {
