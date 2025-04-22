@@ -31,7 +31,7 @@ start(){
     echo -e "spring4$model is already running (pid : $pid)"
     echo -e "Starting already----------------------"
   else
-    cd /opt/app/openlibing/cert
+    cd /opt/app/openlibing/keys
     # start app
     echo -e "Starting spring4$model"
     # 检查设置是否成功
