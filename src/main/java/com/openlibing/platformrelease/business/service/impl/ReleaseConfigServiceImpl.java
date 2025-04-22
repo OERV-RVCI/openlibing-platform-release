@@ -1,7 +1,6 @@
 package com.openlibing.platformrelease.business.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.common.security.security.SecurityUtil;
@@ -13,7 +12,6 @@ import com.openlibing.platformrelease.business.entity.config.ReleaseTemplateRepo
 import com.openlibing.platformrelease.business.enums.DelFlagEnum;
 import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
-import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseGroupDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseTemplateDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseTemplateRepoDao;
@@ -25,6 +23,7 @@ import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.UserVo;
 import com.openlibing.platformrelease.common.utils.ConvertUtils;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -59,8 +58,6 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     private ReleaseTemplateDao releaseTemplateDao; // 发布模板
     @Resource
     private ReleaseTemplateRepoDao releaseTemplateRepoDao; // 发布模板仓库关联
-    @Resource
-    private ReleaseReviewVirusScanDao releaseReviewVirusScanDao; // 发布评审单病毒扫描详情
 
     @Autowired
     private ReleaseBaseServiceImpl releaseBaseServiceImpl;

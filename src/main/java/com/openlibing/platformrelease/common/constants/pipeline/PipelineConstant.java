@@ -9,6 +9,7 @@ public final class PipelineConstant {
     public static final boolean DO_VERIFY = false;
 
     public static final String HTTPS = "HTTPS";
+    public static final String HTTP = "HTTP";
     public static final String TRUST_MANAGER_FACTORY = "SunX509";
     public static final String GM_PROTOCOL = "GMTLS";
     public static final String INTERNATIONAL_PROTOCOL = "TLSv1.2";

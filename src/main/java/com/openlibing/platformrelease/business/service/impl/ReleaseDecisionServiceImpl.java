@@ -23,6 +23,7 @@ import com.openlibing.platformrelease.business.service.ReleaseDecisionService;
 import com.openlibing.platformrelease.common.constants.pipeline.PipelineConstant;
 import com.openlibing.platformrelease.common.constants.pipeline.SSLCipherSuiteUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.http.HttpEntity;
 import org.apache.http.HttpResponse;
@@ -144,7 +145,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         }
         List<RunVariablesDTO> define = cicdPipelineRunVars.getDefine();
         //3.2添加流水线自定义参数
-        if (define.isEmpty()) {
+        if (CollectionUtils.isEmpty(define)) {
             return DataResult.failureMessage("构建流水线自定义参数获取异常");
         }
         define.forEach(defineVar -> {
@@ -156,7 +157,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
 
         // 3.3添加流水线build_params参数
         List<RunVariablesDTO> system = cicdPipelineRunVars.getSystem();
-        if (system.isEmpty()) {
+        if (CollectionUtils.isEmpty(system)) {
             return DataResult.failureMessage("构建流水线系统参数获取异常");
         }
 
