@@ -6,7 +6,8 @@
     <select id="queryRepoListByProjectId" resultType="com.openlibing.platformrelease.business.vo.base.RepoVo">
         select
             repo_id,
-            repo_name
+            repo_name,
+            repo_url
         from repo_info
         where project_id = #{projectId}
         <if test="query !=null and query.repoName !=null and query.repoName.trim() !=''">
@@ -60,6 +61,15 @@
                 </foreach>
             </if>
         </where>
+    </select>
+
+    <select id="queryRepoById" resultType="com.openlibing.platformrelease.business.vo.base.RepoVo">
+        select
+            repo_id,
+            repo_name,
+            repo_url
+        from repo_info
+        where repo_id = #{repoId}
     </select>
 
 </mapper>

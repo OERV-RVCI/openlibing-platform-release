@@ -13,6 +13,7 @@ import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseTemplateDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseTemplateRepoDao;
 import com.openlibing.platformrelease.business.service.ExternalInterfaceService;
+import com.openlibing.platformrelease.business.vo.base.RepoVo;
 import com.openlibing.platformrelease.common.utils.ConvertUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -94,6 +95,11 @@ public class ExternalInterfaceServiceImpl implements ExternalInterfaceService {
         reviewEntity.setReviewStatus(YesOrNoEnum.NO.getCode());
         reviewEntity.setDecisionStatus(YesOrNoEnum.NO.getCode());
         reviewEntity.setVirusScanStatus(ExecuteStatusEnum.WAIT.getCode());
+        RepoVo repoVo = releaseTemplateDao.queryRepoById(reviewEntity.getRepoId());
+        if (repoVo != null) {
+            reviewEntity.setRepoName(repoVo.getRepoName());
+            reviewEntity.setRepoUrl(repoVo.getRepoUrl());
+        }
 
         releaseReviewDao.insert(reviewEntity);
     }

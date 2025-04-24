@@ -34,11 +34,13 @@ public interface ReleaseReviewDao extends BaseMapper<ReleaseReviewEntity> {
 
     // 查询模板配置仓库分页
     List<RepoVo> queryTemplateRepoList(Page<Object> page,
-                                       @Param("query") RepoPageQuery query);
+                                       @Param("query") RepoPageQuery query,
+                                       @Param("projectId") String projectId);
 
     // 查询发布评审单分页
     List<ReleaseReviewVo> queryReleaseReviewPage(Page<Object> page,
-                                                 @Param("query") ReviewPageQuery query);
+                                                 @Param("query") ReviewPageQuery query,
+                                                 @Param("projectId") String projectId);
 
     // 查询项目配置
     HwProjectInfoVo queryHwProjectInfoVo(@Param("projectId") String projectId);
