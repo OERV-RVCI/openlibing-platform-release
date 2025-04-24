@@ -50,6 +50,9 @@ public class ReleaseReviewVo implements Serializable {
 	// 仓库名称
 	private String repoName;
 
+	// 仓库链接
+	private String repoUrl;
+
 	// 流水线编号
 	private Integer runNumber;
 

@@ -13,6 +13,9 @@
         <if test="query !=null and query.repoName !=null and query.repoName.trim() !=''">
             and repo_name like CONCAT('%', #{query.repoName}, '%')
         </if>
+        <if test="query !=null and query.repoUrl !=null and query.repoUrl.trim() !=''">
+            and repo_url like CONCAT('%', #{query.repoUrl}, '%')
+        </if>
         order by create_time desc
     </select>
 
