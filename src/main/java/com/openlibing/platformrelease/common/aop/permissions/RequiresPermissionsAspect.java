@@ -37,6 +37,10 @@ public class RequiresPermissionsAspect {
 
     @Around("RequiresPermissions()")
     public Object RequiresPermissionsRequests(ProceedingJoinPoint joinPoint) throws Throwable {
+        if (!(joinPoint.getSignature() instanceof MethodSignature)) {
+            return joinPoint.proceed();
+        }
+
         MethodSignature signature = (MethodSignature) joinPoint.getSignature();
         Method method = signature.getMethod();
         RequiresPermissions requiresPermissions = AnnotationUtils.findAnnotation(method, RequiresPermissions.class);
@@ -59,9 +63,17 @@ public class RequiresPermissionsAspect {
             if (requestParam != null) {
                 String paramName = requestParam.value();
                 if ("userId".equals(paramName)) {
-                    userId = (String) args[i];
+                    if (args[i] instanceof String) {
+                        userId = (String) args[i];
+                    } else {
+                        log.error("Expected String type for userId");
+                    }
                 } else if ("projectId".equals(paramName)) {
-                    projectId = (String) args[i];
+                    if (args[i] instanceof String) {
+                        projectId = (String) args[i];
+                    } else {
+                        log.error("Expected String type for projectId");
+                    }
                 }
             }
         }

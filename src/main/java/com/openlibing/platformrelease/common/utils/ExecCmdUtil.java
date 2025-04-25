@@ -25,10 +25,6 @@ public class ExecCmdUtil {
         try (BufferedInputStream bis = new BufferedInputStream(process.getInputStream());
              InputStreamReader sReader = new InputStreamReader(bis, StandardCharsets.UTF_8);
              BufferedReader bReader = new BufferedReader(sReader)) {
-            /* 为"错误输出流"单独开一个线程读取之,否则会造成标准输出流的阻塞 */
-            Thread t = new Thread(new InputStreamRunnable(process.getErrorStream(), "ErrorStream"));
-            t.setUncaughtExceptionHandler((tr, ex) -> log.error("{} : {}", tr.getName(), ex.getMessage()));
-            t.start();
             StringBuilder sb = new StringBuilder();
             String line;
             while ((line = bReader.readLine()) != null) {
