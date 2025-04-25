@@ -17,6 +17,10 @@ import lombok.EqualsAndHashCode;
 public class ReleaseReviewEntity extends BaseEntity {
 
     /**
+     * 项目ID
+     */
+    private String projectId;
+    /**
      * 模板ID
      */
 	private Integer templateId;
@@ -28,6 +32,10 @@ public class ReleaseReviewEntity extends BaseEntity {
      * 仓库名称
      */
 	private String repoName;
+    /**
+     * 仓库链接
+     */
+    private String repoUrl;
     /**
      * 流水线编号
      */

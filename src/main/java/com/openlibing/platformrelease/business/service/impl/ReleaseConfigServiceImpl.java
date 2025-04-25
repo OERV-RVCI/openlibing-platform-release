@@ -115,6 +115,7 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
             List<ReleaseTemplateRepoEntity> templateRepoEntityList = new ArrayList<>();
             for (Integer repoId : dto.getRepoIdSet()) {
                 ReleaseTemplateRepoEntity templateRepoEntity = new ReleaseTemplateRepoEntity();
+                templateRepoEntity.setProjectId(projectId);
                 templateRepoEntity.setTemplateId(templateEntity.getId());
                 templateRepoEntity.setRepoId(repoId);
                 templateRepoEntityList.add(templateRepoEntity);
@@ -149,6 +150,7 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
             List<ReleaseTemplateRepoEntity> templateRepoEntityList = new ArrayList<>();
             for (Integer repoId : dto.getRepoIdSet()) {
                 ReleaseTemplateRepoEntity templateRepoEntity = new ReleaseTemplateRepoEntity();
+                templateRepoEntity.setProjectId(projectId);
                 templateRepoEntity.setTemplateId(dto.getId());
                 templateRepoEntity.setRepoId(repoId);
                 templateRepoEntityList.add(templateRepoEntity);
@@ -174,6 +176,17 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
 
     // 验证数据
     public DataResult<Integer> validateQuery(String projectId, ReleaseTemplateConfigDTO dto) {
+        // 修改时验证模板是否存在
+        if (dto.getId() != null) {
+            ReleaseTemplateEntity templateEntity = releaseTemplateDao.selectOne(
+                    new LambdaQueryWrapper<ReleaseTemplateEntity>()
+                            .eq(ReleaseTemplateEntity::getId, dto.getId())
+                            .eq(ReleaseTemplateEntity::getProjectId, projectId)
+            );
+            if (templateEntity == null) {
+                return DataResult.failureMessage("模板不存在");
+            }
+        }
         if (YesOrNoEnum.YES.getCode().equals(dto.getHaveVirusScan())) {
             if (dto.getSoftwareDownloadType() == null
                     || StringUtils.isBlank(dto.getObsEndpoint()) || StringUtils.isBlank(dto.getObsBucketName())) {
@@ -191,9 +204,9 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
         // 验证仓库是否已绑定模板
         List<RepoVo> repoVoList = releaseTemplateDao.queryRepoListByRepoId(repoIdSet, dto.getId());
         if (!CollectionUtils.isEmpty(repoVoList)) {
-            Set<String> repoNameSet = repoVoList.stream().map(RepoVo::getRepoName).collect(Collectors.toSet());
-            String repoNames = String.join(", ", repoNameSet);
-            return DataResult.failureMessage(repoNames + "仓库已绑定模板");
+            Set<String> repoUrlSet = repoVoList.stream().map(RepoVo::getRepoUrl).collect(Collectors.toSet());
+            String repoUrls = String.join(", ", repoUrlSet);
+            return DataResult.failureMessage(repoUrls + "仓库已绑定模板");
         }
         return null; // 验证通过
     }
@@ -224,7 +237,11 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     @Override
     public DataResult<Void> batchDeleteTemplate(String userId, String projectId, List<Integer> idList) {
         for (Integer id : idList) {
-            ReleaseTemplateEntity templateEntity = releaseTemplateDao.selectById(id);
+            ReleaseTemplateEntity templateEntity = releaseTemplateDao.selectOne(
+                    new LambdaQueryWrapper<ReleaseTemplateEntity>()
+                            .eq(ReleaseTemplateEntity::getId, id)
+                            .eq(ReleaseTemplateEntity::getProjectId, projectId)
+            );
             if (templateEntity != null) {
                 templateEntity.setDelFlag(DelFlagEnum.YES.getCode());
                 releaseTemplateDao.updateById(templateEntity);
@@ -232,6 +249,7 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
         }
         // 删除模板仓库关联
         releaseTemplateRepoDao.delete(new LambdaQueryWrapper<ReleaseTemplateRepoEntity>()
+                .eq(ReleaseTemplateRepoEntity::getProjectId, projectId)
                 .in(ReleaseTemplateRepoEntity::getTemplateId, idList));
         return DataResult.success();
     }
@@ -264,6 +282,17 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     @Transactional(rollbackFor = Exception.class)
     @Override
     public DataResult<Integer> updateReleaseGroup(String userId, String projectId, ReleaseGroupDTO dto) {
+        // 修改时验证分组是否存在
+        if (dto.getId() != null) {
+            ReleaseGroupEntity groupEntity = releaseGroupDao.selectOne(
+                    new LambdaQueryWrapper<ReleaseGroupEntity>()
+                            .eq(ReleaseGroupEntity::getId, dto.getId())
+                            .eq(ReleaseGroupEntity::getProjectId, projectId)
+            );
+            if (groupEntity == null) {
+                return DataResult.failureMessage("分组不存在");
+            }
+        }
         ReleaseGroupEntity groupEntity = ConvertUtils.sourceToTarget(dto, ReleaseGroupEntity.class);
         groupEntity.setUpdaterId(userId);
         groupEntity.setUpdaterName(releaseReviewDao.queryUserName(userId));
@@ -289,7 +318,14 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
         }
 
         // 逻辑删除分组
-        ReleaseGroupEntity groupEntity = releaseGroupDao.selectById(id);
+        ReleaseGroupEntity groupEntity = releaseGroupDao.selectOne(
+                new LambdaQueryWrapper<ReleaseGroupEntity>()
+                        .eq(ReleaseGroupEntity::getId, id)
+                        .eq(ReleaseGroupEntity::getProjectId, projectId)
+        );
+        if (groupEntity == null) {
+            return DataResult.failureMessage("分组不存在");
+        }
         groupEntity.setDelFlag(DelFlagEnum.YES.getCode());
         releaseGroupDao.updateById(groupEntity);
         return DataResult.success();
@@ -308,7 +344,11 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
         List<ReleaseGroupVo> releaseGroupVos = flattenTree(voList);
         List<ReleaseGroupEntity> releaseGroupEntityList = new ArrayList<>();
         for (ReleaseGroupVo releaseGroupVo : releaseGroupVos) {
-            ReleaseGroupEntity groupEntity = releaseGroupDao.selectById(releaseGroupVo.getId());
+            ReleaseGroupEntity groupEntity = releaseGroupDao.selectOne(
+                    new LambdaQueryWrapper<ReleaseGroupEntity>()
+                            .eq(ReleaseGroupEntity::getId, releaseGroupVo.getId())
+                            .eq(ReleaseGroupEntity::getProjectId, projectId)
+            );
             groupEntity.setSortOrder(releaseGroupVo.getSortOrder());
             groupEntity.setUpdaterId(userId);
             groupEntity.setUpdaterName(releaseReviewDao.queryUserName(userId));

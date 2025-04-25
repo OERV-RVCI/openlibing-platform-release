@@ -14,4 +14,7 @@ public class RepoListQuery {
     // 仓库名称
     private String repoName;
 
+    // 仓库链接
+    private String repoUrl;
+
 }
