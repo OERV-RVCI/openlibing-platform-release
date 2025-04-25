@@ -35,7 +35,8 @@
     <select id="queryRepoListByRepoId" resultType="com.openlibing.platformrelease.business.vo.base.RepoVo">
         select
             t.repo_id,
-            a.repo_name
+            a.repo_name,
+            a.repo_url
         from release_template_repo t
         left join repo_info a on t.repo_id = a.repo_id
         where t.del_flag = 0

@@ -204,9 +204,9 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
         // 验证仓库是否已绑定模板
         List<RepoVo> repoVoList = releaseTemplateDao.queryRepoListByRepoId(repoIdSet, dto.getId());
         if (!CollectionUtils.isEmpty(repoVoList)) {
-            Set<String> repoNameSet = repoVoList.stream().map(RepoVo::getRepoName).collect(Collectors.toSet());
-            String repoNames = String.join(", ", repoNameSet);
-            return DataResult.failureMessage(repoNames + "仓库已绑定模板");
+            Set<String> repoUrlSet = repoVoList.stream().map(RepoVo::getRepoUrl).collect(Collectors.toSet());
+            String repoUrls = String.join(", ", repoUrlSet);
+            return DataResult.failureMessage(repoUrls + "仓库已绑定模板");
         }
         return null; // 验证通过
     }
