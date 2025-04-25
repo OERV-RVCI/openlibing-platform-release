@@ -12,6 +12,7 @@ import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.UserVo;
+import com.openlibing.platformrelease.common.aop.permissions.RequiresPermissions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -41,6 +42,7 @@ public class ReleaseConfigController {
      * @param query
      * @return
      */
+    @RequiresPermissions
     @PostMapping("/queryRepoList")
     public DataResult<List<RepoVo>> queryRepoList(@RequestParam(value = "userId") String userId,
                                                   @RequestParam(value = "projectId") String projectId,
@@ -56,6 +58,7 @@ public class ReleaseConfigController {
      * @param query
      * @return
      */
+    @RequiresPermissions
     @PostMapping("/queryUserList")
     public DataResult<List<UserVo>> queryUserList(@RequestParam(value = "userId") String userId,
                                                   @RequestParam(value = "projectId") String projectId,
@@ -70,6 +73,7 @@ public class ReleaseConfigController {
      * @param dto
      * @return
      */
+    @RequiresPermissions
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_TEMPLATE, operation =
             ADD_RELEASE_TEMPLATE)
     @PostMapping("/addTemplate")
@@ -87,6 +91,7 @@ public class ReleaseConfigController {
      * @param dto
      * @return
      */
+    @RequiresPermissions
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_TEMPLATE, operation =
             UPDATE_RELEASE_TEMPLATE)
     @PostMapping("/configTemplate")
@@ -104,6 +109,7 @@ public class ReleaseConfigController {
      * @param id
      * @return
      */
+    @RequiresPermissions
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_TEMPLATE, operation =
             DELETE_RELEASE_TEMPLATE)
     @PostMapping("/batchDeleteTemplate")
@@ -120,6 +126,7 @@ public class ReleaseConfigController {
      * @param dto
      * @return
      */
+    @RequiresPermissions
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_GROUP, operation =
             ADD_RELEASE_GROUP)
     @PostMapping("/addReleaseGroup")
@@ -136,6 +143,7 @@ public class ReleaseConfigController {
      * @param dto
      * @return
      */
+    @RequiresPermissions
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_GROUP, operation =
             UPDATE_RELEASE_GROUP)
     @PostMapping("/updateReleaseGroup")
@@ -152,6 +160,7 @@ public class ReleaseConfigController {
      * @param id
      * @return
      */
+    @RequiresPermissions
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_GROUP, operation =
             DELETE_RELEASE_GROUP)
     @PostMapping("/deleteReleaseGroup")
@@ -169,6 +178,7 @@ public class ReleaseConfigController {
      * @param voList
      * @return
      */
+    @RequiresPermissions
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_GROUP, operation =
             UPDATE_RELEASE_GROUP_SORT)
     @PostMapping("/updateReleaseGroupSort")

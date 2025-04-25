@@ -44,4 +44,8 @@ public interface ReleaseReviewDao extends BaseMapper<ReleaseReviewEntity> {
 
     // 查询项目配置
     HwProjectInfoVo queryHwProjectInfoVo(@Param("projectId") String projectId);
+
+    Boolean queryHasPermissions(@Param("userId") String userId,
+                                @Param("projectId") String projectId,
+                                @Param("role") String role);
 }

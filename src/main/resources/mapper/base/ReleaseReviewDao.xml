@@ -106,4 +106,15 @@
         where project_id = #{projectId}
         limit 1
     </select>
+
+    <select id="queryHasPermissions" resultType="java.lang.Boolean">
+        select EXISTS(
+        select 1
+        from user_role_info
+        where user_id = #{userId} and project_id = #{projectId}
+        <if test="role !=null and role.trim() !=''">
+            and role = #{role}
+        </if>
+        )
+    </select>
 </mapper>
