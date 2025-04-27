@@ -17,6 +17,10 @@ import lombok.EqualsAndHashCode;
 public class ReleaseTemplateRepoEntity extends BaseEntity {
 
     /**
+     * 项目ID
+     */
+    private String projectId;
+    /**
      * 模板ID
      */
     private Integer templateId;

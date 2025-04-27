@@ -28,19 +28,9 @@ public class GlobalConstant {
     public static final String SERVER_IP = "sIP";
 
     /**
-     * 用户IP
-     */
-    public static final String USER_IP = "uIP";
-
-    /**
      * ENV
      */
     public static final String ENV = "env";
-
-    /**
-     * 用户：名字+去首字母工号
-     */
-    public static final String USER = "user";
 
     /**
      * TRACE_ID

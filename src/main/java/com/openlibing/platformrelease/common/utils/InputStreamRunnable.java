@@ -35,11 +35,9 @@ public class InputStreamRunnable implements Runnable {
 
     @Override
     public void run() {
-        String line;
-        int num = 0;
         try {
-            while ((line = bReader.readLine()) != null) {
-                LOGGER.info("---->{}", String.format("%02d", num++) + line);
+            while (bReader.readLine() != null) {
+                continue;
             }
             bReader.close();
         } catch (Exception ex) {

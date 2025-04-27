@@ -36,4 +36,7 @@ public interface ReleaseTemplateDao extends BaseMapper<ReleaseTemplateEntity> {
     // 验证仓库是否在该项目下
     List<RepoVo> queryRepoByRepoId(@Param("repoIdSet") Set<Integer> repoIdSet);
 
+    // 查询仓库
+    RepoVo queryRepoById(@Param("repoId") Integer repoId);
+
 }

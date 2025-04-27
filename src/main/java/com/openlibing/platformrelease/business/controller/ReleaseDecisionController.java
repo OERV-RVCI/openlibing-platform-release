@@ -3,6 +3,7 @@ package com.openlibing.platformrelease.business.controller;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.platformrelease.business.dto.decison.ReleaseDecisionDTO;
 import com.openlibing.platformrelease.business.service.ReleaseDecisionService;
+import com.openlibing.platformrelease.common.aop.permissions.RequiresPermissions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -23,6 +24,7 @@ public class ReleaseDecisionController {
     @Autowired
     private ReleaseDecisionService releaseDecisionService;
 
+    @RequiresPermissions
     @PostMapping("/releaseDecision")
     public DataResult<Void> releaseDecision(@RequestParam(value = "userId")  String userId,
                                       @RequestParam(value = "projectId")  String projectId,
@@ -30,6 +32,7 @@ public class ReleaseDecisionController {
         return releaseDecisionService.releaseDecision(userId, projectId, dto);
     }
 
+    @RequiresPermissions
     @PostMapping("/reRunRelsesePipeline")
     public DataResult<Void> reRunRelsesePipeLine(@RequestParam(value = "userId")  String userId,
                                            @RequestParam(value = "projectId")  String projectId,

@@ -4,14 +4,15 @@ import com.obs.services.ObsClient;
 import com.obs.services.model.ListObjectsRequest;
 import com.obs.services.model.ObjectListing;
 import com.obs.services.model.ObsObject;
+import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.enums.SoftwareDownloadTypeEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.service.SoftwareDownloadService;
 import com.openlibing.platformrelease.business.vo.config.HwProjectInfoVo;
 import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
-import com.openlibing.common.security.security.SecurityUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -106,7 +107,7 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
             for (ObsObject obsObject : objectListing.getObjects()) {
                 String objectKey = obsObject.getObjectKey();
 
-                if (objectKey == null || objectKey.isEmpty() || objectKey.endsWith("/")) {
+                if (StringUtils.isEmpty(objectKey) || objectKey.endsWith("/")) {
                     continue; // 跳过无效或文件夹对象
                 }
 

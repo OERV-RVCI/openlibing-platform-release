@@ -17,6 +17,7 @@ import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.common.constants.LogOperationAndModule;
 import com.openlibing.platformrelease.common.utils.ConvertUtils;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.ObjectUtils;
@@ -92,7 +93,7 @@ public class ReleaseGroupLogHandler extends AbstractLogHandler {
             Object voListObj = paramsMap.get("voList");
             if (voListObj instanceof List) {
                 List<?> voList = (List<?>) voListObj;
-                if (!voList.isEmpty() && voList.get(0) instanceof ReleaseGroupVo) {
+                if (!CollectionUtils.isEmpty(voList) && voList.get(0) instanceof ReleaseGroupVo) {
                     List<ReleaseGroupVo> releaseGroupVos = releaseConfigServiceImpl.flattenTree((List<ReleaseGroupVo>) voList);
                     List<Integer> idList = releaseGroupVos.stream().map(ReleaseGroupVo::getId).collect(Collectors.toList());
 
@@ -169,7 +170,7 @@ public class ReleaseGroupLogHandler extends AbstractLogHandler {
             Object dataListObj = resultMap.get("data");
             if (dataListObj instanceof List) {
                 List<?> dataListRaw = (List<?>) dataListObj;
-                if (!dataListRaw.isEmpty() && dataListRaw.get(0) instanceof Integer) {
+                if (!CollectionUtils.isEmpty(dataListRaw) && dataListRaw.get(0) instanceof Integer) {
                     List<Integer> dataList = (List<Integer>) dataListRaw;
                     List<ReleaseGroupEntity> groupEntityList = releaseGroupDao.selectList(
                             new LambdaQueryWrapper<ReleaseGroupEntity>()

@@ -30,7 +30,6 @@ public class ReleaseReviewDTO implements Serializable {
 	private Integer repoId;
 
 	// 仓库名称
-	@NotBlank(message = "仓库名称不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
 	private String repoName;
 
 	// 流水线编号

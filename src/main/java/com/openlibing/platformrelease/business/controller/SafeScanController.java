@@ -2,6 +2,7 @@ package com.openlibing.platformrelease.business.controller;
 
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.platformrelease.business.service.SafeScanService;
+import com.openlibing.platformrelease.common.aop.permissions.RequiresPermissions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,6 +30,7 @@ public class SafeScanController {
      * @param reviewId
      * @return
      */
+    @RequiresPermissions
     @PostMapping("/virusScan")
     public DataResult<Integer> virusScan(@RequestParam(value = "userId") String userId,
                                 @RequestParam(value = "projectId") String projectId,
