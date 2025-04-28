@@ -6,9 +6,9 @@
 package com.openlibing.platformrelease.common.log;
 
 import com.openlibing.platformrelease.common.constants.GlobalConstant;
+import org.apache.commons.lang3.ArrayUtils;
 
 import javax.servlet.http.HttpServletRequest;
-
 import java.util.Arrays;
 import java.util.Map;
 
@@ -33,7 +33,7 @@ public class LoggerAppend {
         Map<String, String[]> params = request.getParameterMap();
         for (Map.Entry<String, String[]> entry : params.entrySet()) {
             String[] values = entry.getValue();
-            if (values == null || values.length == 0) {
+            if (ArrayUtils.isEmpty(values)) {
                 append.append(entry.getKey(), null);
             } else if (values.length == 1) {
                 append.append(entry.getKey(), values[0]);

@@ -20,6 +20,9 @@ public class RepoVo implements Serializable {
 	// 仓库名称
 	private String repoName;
 
+	// 仓库链接
+	private String repoUrl;
+
 	// 项目ID
 	private String projectId;
 

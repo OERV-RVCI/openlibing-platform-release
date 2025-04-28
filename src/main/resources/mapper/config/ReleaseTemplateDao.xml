@@ -6,11 +6,15 @@
     <select id="queryRepoListByProjectId" resultType="com.openlibing.platformrelease.business.vo.base.RepoVo">
         select
             repo_id,
-            repo_name
+            repo_name,
+            repo_url
         from repo_info
         where project_id = #{projectId}
         <if test="query !=null and query.repoName !=null and query.repoName.trim() !=''">
             and repo_name like CONCAT('%', #{query.repoName}, '%')
+        </if>
+        <if test="query !=null and query.repoUrl !=null and query.repoUrl.trim() !=''">
+            and repo_url like CONCAT('%', #{query.repoUrl}, '%')
         </if>
         order by create_time desc
     </select>
@@ -31,7 +35,8 @@
     <select id="queryRepoListByRepoId" resultType="com.openlibing.platformrelease.business.vo.base.RepoVo">
         select
             t.repo_id,
-            a.repo_name
+            a.repo_name,
+            a.repo_url
         from release_template_repo t
         left join repo_info a on t.repo_id = a.repo_id
         where t.del_flag = 0
@@ -60,6 +65,15 @@
                 </foreach>
             </if>
         </where>
+    </select>
+
+    <select id="queryRepoById" resultType="com.openlibing.platformrelease.business.vo.base.RepoVo">
+        select
+            repo_id,
+            repo_name,
+            repo_url
+        from repo_info
+        where repo_id = #{repoId}
     </select>
 
 </mapper>

@@ -16,6 +16,7 @@ import com.openlibing.platformrelease.business.mapper.config.ReleaseTemplateDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseTemplateRepoDao;
 import com.openlibing.platformrelease.common.constants.LogOperationAndModule;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.util.ObjectUtils;
 
@@ -91,7 +92,7 @@ public class ReleaseTemplateLogHandler extends AbstractLogHandler {
             Object dataListObj = paramsMap.get("idList");
             if (dataListObj instanceof List) {
                 List<?> dataListRaw = (List<?>) dataListObj;
-                if (!dataListRaw.isEmpty() && dataListRaw.get(0) instanceof Integer) {
+                if (!CollectionUtils.isEmpty(dataListRaw) && dataListRaw.get(0) instanceof Integer) {
                     List<Integer> dataList = (List<Integer>) dataListRaw;
                     // 发布模板
                     List<ReleaseTemplateEntity> oldTemplateList = releaseTemplateDao.selectList(

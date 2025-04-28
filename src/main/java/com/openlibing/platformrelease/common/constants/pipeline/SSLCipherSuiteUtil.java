@@ -4,8 +4,8 @@
 
 package com.openlibing.platformrelease.common.constants.pipeline;
 
+import com.ctrip.framework.apollo.core.utils.StringUtils;
 import okhttp3.OkHttpClient;
-import org.apache.http.client.HttpClient;
 import org.apache.http.conn.ssl.SSLConnectionSocketFactory;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClients;
@@ -20,6 +20,7 @@ import javax.net.ssl.*;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.*;
+import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
@@ -33,7 +34,7 @@ public class SSLCipherSuiteUtil {
 
     private static final int ENTROPY_BITS_REQUIRED = 384;
 
-    public static HttpClient createHttpClient(String protocol) throws Exception {
+    public static CloseableHttpClient createHttpClient(String protocol) throws Exception {
         SSLContext sslContext = getSslContext(protocol);
         // create factory
         SSLConnectionSocketFactory sslConnectionSocketFactory = new SSLConnectionSocketFactory(sslContext,
@@ -43,11 +44,11 @@ public class SSLCipherSuiteUtil {
         return httpClient;
     }
 
-    public static HttpClient createHttpClientWithVerify(String protocol) throws Exception {
+    public static CloseableHttpClient createHttpClientWithVerify(String protocol) throws Exception {
         SSLContext sslContext = getSslContextWithVerify(protocol);
         // create factory
         SSLConnectionSocketFactory sslConnectionSocketFactory = new SSLConnectionSocketFactory(sslContext,
-            new String[] {protocol}, PipelineConstant.SUPPORTED_CIPHER_SUITES, new TheRealHostnameVerifier());
+                new String[] {protocol}, PipelineConstant.SUPPORTED_CIPHER_SUITES, new TheRealHostnameVerifier());
 
         httpClient = HttpClients.custom().setSSLSocketFactory(sslConnectionSocketFactory).build();
         return httpClient;
@@ -83,30 +84,34 @@ public class SSLCipherSuiteUtil {
 
     public static HttpURLConnection createHttpsOrHttpURLConnection(URL uUrl, String protocol) throws Exception {
         // initial connection
-        if (PipelineConstant.HTTPS.equals(uUrl.getProtocol().toUpperCase(Locale.getDefault()))) {
+        if (PipelineConstant.HTTPS.equals(uUrl.getProtocol().toUpperCase(Locale.getDefault())) &&
+                uUrl.openConnection() instanceof HttpsURLConnection) {
             SSLContext sslContext = getSslContext(protocol);
             HttpsURLConnection.setDefaultHostnameVerifier(new TrustAllHostnameVerifier());
             HttpsURLConnection.setDefaultSSLSocketFactory(sslContext.getSocketFactory());
-        }
-        if (uUrl.openConnection() instanceof HttpsURLConnection) {
             return (HttpsURLConnection) uUrl.openConnection();
-        } else {
-            return null;
         }
+        if (PipelineConstant.HTTP.equals(uUrl.getProtocol().toUpperCase(Locale.getDefault())) &&
+                uUrl.openConnection() instanceof HttpURLConnection) {
+            return (HttpURLConnection) uUrl.openConnection();
+        }
+        return null;
     }
 
     public static HttpURLConnection createHttpsOrHttpURLConnectionWithVerify(URL uUrl, String protocol) throws Exception {
         // initial connection
-        if (PipelineConstant.HTTPS.equals(uUrl.getProtocol().toUpperCase(Locale.getDefault()))) {
+        if (PipelineConstant.HTTPS.equals(uUrl.getProtocol().toUpperCase(Locale.getDefault())) &&
+                uUrl.openConnection() instanceof HttpsURLConnection) {
             SSLContext sslContext = getSslContextWithVerify(protocol);
             HttpsURLConnection.setDefaultHostnameVerifier(new TheRealHostnameVerifier());
             HttpsURLConnection.setDefaultSSLSocketFactory(sslContext.getSocketFactory());
-        }
-        if (uUrl.openConnection() instanceof HttpsURLConnection) {
             return (HttpsURLConnection) uUrl.openConnection();
-        } else {
-            return null;
         }
+        if (PipelineConstant.HTTP.equals(uUrl.getProtocol().toUpperCase(Locale.getDefault())) &&
+                uUrl.openConnection() instanceof HttpURLConnection) {
+            return (HttpURLConnection) uUrl.openConnection();
+        }
+        return null;
     }
 
     private static SSLContext getSslContext(String protocol) throws UnsupportProtocolException,
@@ -132,8 +137,8 @@ public class SSLCipherSuiteUtil {
     }
 
     private static SSLContext getSslContextWithVerify(String protocol)
-        throws UnsupportProtocolException, NoSuchAlgorithmException, NoSuchProviderException, KeyManagementException,
-        KeyStoreException {
+            throws UnsupportProtocolException, NoSuchAlgorithmException, NoSuchProviderException, KeyManagementException,
+            KeyStoreException {
         if (!PipelineConstant.GM_PROTOCOL.equals(protocol) && !PipelineConstant.INTERNATIONAL_PROTOCOL.equals(protocol)) {
             LOGGER.info("Unsupport protocol: {}, Only support GMTLS TLSv1.2", protocol);
             throw new UnsupportProtocolException("Unsupport protocol, Only support GMTLS TLSv1.2");
@@ -162,6 +167,9 @@ public class SSLCipherSuiteUtil {
     // 不校验域名
     private static class TrustAllHostnameVerifier implements HostnameVerifier {
         public boolean verify(String hostname, SSLSession session) {
+            if (StringUtils.isBlank(hostname)) {
+                return false;
+            }
             return true;
         }
     }
@@ -190,23 +198,49 @@ public class SSLCipherSuiteUtil {
             return issuers;
         }
 
-        public void checkClientTrusted(X509Certificate[] chain, String authType) {
+        public void checkClientTrusted(X509Certificate[] chain, String authType) throws CertificateException {
+            if (chain == null || chain.length == 0) {
+                throw new CertificateException("Certificate chain is empty or null");
+            }
+
+            // 检查每个证书
+            for (X509Certificate cert : chain) {
+                try {
+                    // 在此处可以检查证书的有效性，例如检查证书的签名、过期时间、撤销状态等
+                    cert.checkValidity();  // 检查证书是否在有效期内
+                } catch (CertificateException e) {
+                    throw e; // 如果证书验证失败，抛出异常
+                }
+            }
         }
 
-        public void checkServerTrusted(X509Certificate[] chain, String authType) {
+        public void checkServerTrusted(X509Certificate[] chain, String authType) throws CertificateException {
+            if (chain == null || chain.length == 0) {
+                throw new CertificateException("Certificate chain is empty or null");
+            }
+
+            // 检查每个证书
+            for (X509Certificate cert : chain) {
+                try {
+                    // 在此处可以检查证书的有效性，例如检查证书的签名、过期时间、撤销状态等
+                    cert.checkValidity();  // 检查证书是否在有效期内
+                } catch (CertificateException e) {
+                    throw e; // 如果证书验证失败，抛出异常
+                }
+            }
         }
     }
 
     private static SecureRandom getSecureRandom() {
         SecureRandom source;
         try {
-            source = SecureRandom.getInstance(PipelineConstant.SECURE_RANDOM_ALGORITHM_NATIVE_PRNG_NON_BLOCKING);
+            source = SecureRandom.getInstance("NativePRNGBlocking");
         } catch (NoSuchAlgorithmException e) {
             try {
                 source = SecureRandom.getInstanceStrong();
             } catch (NoSuchAlgorithmException ex) {
                 LOGGER.error("get SecureRandom failed", e);
-                throw new RuntimeException("get SecureRandom failed");
+                throw new SecurityException("get SecureRandom failed");
             }
         }
         boolean predictionResistant = true;

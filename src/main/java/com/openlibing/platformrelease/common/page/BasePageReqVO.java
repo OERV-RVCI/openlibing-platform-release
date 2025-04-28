@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 
 import javax.validation.constraints.Max;
 import javax.validation.constraints.Min;
@@ -46,7 +47,7 @@ public class BasePageReqVO implements Serializable {
 
     public <T> Page<T> toPageRequest(String sortField) {
         Page<T> page = new Page<>();
-        if (sortField != null && !sortField.isEmpty()) {
+        if (StringUtils.isNotBlank(sortField)) {
             page.setOrders(Collections.singletonList(OrderItem.desc(sortField)));
         }
         validate();

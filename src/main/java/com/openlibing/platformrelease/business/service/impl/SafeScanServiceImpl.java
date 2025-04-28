@@ -56,7 +56,11 @@ public class SafeScanServiceImpl implements SafeScanService {
     @Transactional(rollbackFor = Exception.class)
     @Override
     public DataResult<Integer> virusScan(String userId, String projectId, Integer reviewId) {
-        ReleaseReviewEntity reviewEntity = releaseReviewDao.selectById(reviewId);
+        ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(
+                new LambdaQueryWrapper<ReleaseReviewEntity>()
+                        .eq(ReleaseReviewEntity::getId, reviewId)
+                        .eq(ReleaseReviewEntity::getProjectId, projectId)
+        );
         if (reviewEntity == null) {
             return DataResult.failureMessage("发布评审单不存在");
         }

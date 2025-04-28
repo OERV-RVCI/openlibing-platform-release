@@ -12,6 +12,7 @@ import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVo;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseTemplateVo;
+import com.openlibing.platformrelease.common.aop.permissions.RequiresPermissions;
 import com.openlibing.platformrelease.common.page.PageData;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
@@ -39,6 +40,7 @@ public class ReleaseBaseController {
      * @param projectId
      * @return
      */
+    @RequiresPermissions
     @PostMapping("/queryReleaseGroupTree")
     public DataResult<List<ReleaseGroupVo>> queryReleaseGroupTree(@RequestParam(value = "userId") String userId,
                                                                   @RequestParam(value = "projectId") String projectId) {
@@ -52,6 +54,7 @@ public class ReleaseBaseController {
      * @param query
      * @return
      */
+    @RequiresPermissions
     @PostMapping("/queryReleaseTemplatePage")
     public DataResult<PageData<ReleaseTemplateVo>> queryReleaseTemplatePage(@RequestParam(value = "userId") String userId,
                                                                             @RequestParam(value = "projectId") String projectId,
@@ -66,6 +69,7 @@ public class ReleaseBaseController {
      * @param query
      * @return
      */
+    @RequiresPermissions
     @PostMapping("/queryTemplateRepoList")
     public DataResult<PageData<RepoVo>> queryTemplateRepoList(@RequestParam(value = "userId") String userId,
                                                               @RequestParam(value = "projectId") String projectId,
@@ -78,6 +82,7 @@ public class ReleaseBaseController {
      * @param dto
      * @return
      */
+    @RequiresPermissions
     @PostMapping("/addReleaseReview")
     public DataResult<Integer> addReleaseReview(@RequestParam(value = "userId") String userId,
                                        @RequestParam(value = "projectId") String projectId,
@@ -92,6 +97,7 @@ public class ReleaseBaseController {
      * @param query
      * @return
      */
+    @RequiresPermissions
     @PostMapping("/queryReleaseReviewPage")
     public DataResult<PageData<ReleaseReviewVo>> queryReleaseReviewPage(@RequestParam(value = "userId") String userId,
                                                                         @RequestParam(value = "projectId") String projectId,
@@ -106,6 +112,7 @@ public class ReleaseBaseController {
      * @param reviewId
      * @return
      */
+    @RequiresPermissions
     @PostMapping("/queryReleaseReviewDetail")
     public DataResult<ReleaseReviewVo> queryReleaseReviewDetail(@RequestParam(value = "userId") String userId,
                                                @RequestParam(value = "projectId") String projectId,

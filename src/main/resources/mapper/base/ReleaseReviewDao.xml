@@ -58,7 +58,7 @@
         a.repo_name
         from release_template_repo t
         inner join repo_info a on t.repo_id = a.repo_id
-        where t.del_flag = 0 and t.template_id = #{query.templateId}
+        where t.del_flag = 0 and t.template_id = #{query.templateId} and t.project_id = #{projectId}
         <if test="query !=null and query.repoName !=null and query.repoName.trim() !=''">
             and a.repo_name like CONCAT('%', #{query.repoName}, '%')
         </if>
@@ -77,13 +77,14 @@
             template_id,
             repo_id,
             repo_name,
+            repo_url,
             run_number,
             target_branch,
             review_status,
             decision_status,
             decision_content
         from release_review
-        where del_flag = 0 and template_id = #{query.templateId}
+        where del_flag = 0 and template_id = #{query.templateId} and project_id = #{projectId}
         <if test="query !=null and query.repoId !=null">
             and repo_id = #{query.repoId}
         </if>
@@ -104,5 +105,16 @@
         from hw_project_info
         where project_id = #{projectId}
         limit 1
+    </select>
+
+    <select id="queryHasPermissions" resultType="java.lang.Boolean">
+        select EXISTS(
+        select 1
+        from user_role_info
+        where user_id = #{userId} and project_id = #{projectId}
+        <if test="role !=null and role.trim() !=''">
+            and role = #{role}
+        </if>
+        )
     </select>
 </mapper>
