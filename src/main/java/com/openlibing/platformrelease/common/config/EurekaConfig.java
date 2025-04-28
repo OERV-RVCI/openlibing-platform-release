@@ -1,4 +1,4 @@
-package com.openlibing.gateway.common.config;
+package com.openlibing.cicd.common.config;
 
 import com.openlibing.common.security.security.SecurityUtil;
 import org.springframework.beans.factory.annotation.Value;

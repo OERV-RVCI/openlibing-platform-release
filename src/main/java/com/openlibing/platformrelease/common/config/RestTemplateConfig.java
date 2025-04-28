@@ -1,4 +1,4 @@
-package com.openlibing.platformrelease.common.config;
+package com.openlibing.cicd.common.config;
 
 import org.apache.http.client.config.RequestConfig;
 import org.apache.http.impl.client.CloseableHttpClient;
