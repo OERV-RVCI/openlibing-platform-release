@@ -5,7 +5,7 @@ server:
 
 spring:
   profiles:
-    active: beta
+    active: icsl
   logging:
     level:
       root: info
