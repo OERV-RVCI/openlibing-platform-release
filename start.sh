@@ -1,8 +1,8 @@
 #!/bin/bash
 
 model=openlibing-platform-release
-maxHeapMem=500m
-initHeapMem=2000m
+maxHeapMem=2000m
+initHeapMem=500m
 cmsIof=75
 app=/opt/app/openlibing/openlibing-platform-release-1.0-SNAPSHOT.jar
 
