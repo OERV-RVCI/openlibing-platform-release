@@ -26,6 +26,7 @@ delete_file() {
         find /opt/app/openlibing/keys -type d -exec chmod 500 {} +
         find /home/openlibing -type f -exec chmod 400 {} +
         chmod 640 /var/spool/mail/openlibing
+        chmod 600 /opt/app/openlibing/rasp/runtime/logs
 }
 
 while true; do
