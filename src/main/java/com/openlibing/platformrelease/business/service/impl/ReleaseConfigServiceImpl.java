@@ -211,7 +211,7 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
         // 验证决策人是否在该项目下
         List<UserVo> userVos = releaseTemplateDao.queryDecisionUser(projectId, dto.getDecisionUserId(), dto.getDecisionUserName());
         if (CollectionUtils.isEmpty(userVos)) {
-            return DataResult.failureMessage(dto.getDecisionUserName() + "决策人不在该项目下");
+            return DataResult.failureMessage("决策人不存在");
         }
         // 验证发布分组是否在该项目下
         if (dto.getGroupId() != null) {
