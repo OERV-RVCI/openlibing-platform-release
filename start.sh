@@ -1,8 +1,8 @@
 #!/bin/bash
 
 model=openlibing-platform-release
-maxHeapMem=400m
-initHeapMem=400m
+maxHeapMem=2000m
+initHeapMem=500m
 cmsIof=75
 app=/opt/app/openlibing/openlibing-platform-release-1.0-SNAPSHOT.jar
 
@@ -31,10 +31,14 @@ start(){
     echo -e "spring4$model is already running (pid : $pid)"
     echo -e "Starting already----------------------"
   else
-    cd /opt/app/openlibing/cert
+    echo " /opt/app/openlibing/str----------------------------" > /dev/stdout
     # start app
     echo -e "Starting spring4$model"
+    echo -e "/opt/app/openlibing/crt ----------------------"
     # 检查设置是否成功
+    ulimit -Sn 2000
+    ulimit -Hn 10000
+    ulimit -n 30000
     /opt/app/openlibing/jre/bin/java $RASP_OPTS \
     -Dfile.encoding=UTF-8 \
     -Duser.timezone=Asia/Shanghai \
