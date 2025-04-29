@@ -1,9 +1,0 @@
-apollo:
-  meta: http://apollo-config.default.svc.cluster.local:8081
-  bootstrap:
-    namespaces: application,platform-release
-    enabled: true
-
-mybatis:
-  configuration:
-    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
