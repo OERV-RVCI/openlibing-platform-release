@@ -208,6 +208,23 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
             String repoUrls = String.join(", ", repoUrlSet);
             return DataResult.failureMessage(repoUrls + "仓库已绑定模板");
         }
+        // 验证决策人是否在该项目下
+        List<UserVo> userVos = releaseTemplateDao.queryDecisionUser(projectId, dto.getDecisionUserId(), dto.getDecisionUserName());
+        if (CollectionUtils.isEmpty(userVos)) {
+            return DataResult.failureMessage(dto.getDecisionUserName() + "决策人不在该项目下");
+        }
+        // 验证发布分组是否在该项目下
+        if (dto.getGroupId() != null) {
+            ReleaseGroupEntity groupEntity = releaseGroupDao.selectOne(
+                    new LambdaQueryWrapper<ReleaseGroupEntity>()
+                            .eq(ReleaseGroupEntity::getDelFlag, YesOrNoEnum.NO.getCode())
+                            .eq(ReleaseGroupEntity::getId, dto.getGroupId())
+                            .eq(ReleaseGroupEntity::getProjectId, projectId)
+            );
+            if (groupEntity == null) {
+                return DataResult.failureMessage("分组不存在");
+            }
+        }
         return null; // 验证通过
     }
 
@@ -264,6 +281,10 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     @Transactional(rollbackFor = Exception.class)
     @Override
     public DataResult<Integer> addReleaseGroup(String userId, String projectId, ReleaseGroupDTO dto) {
+        DataResult<Integer> validationDataResult = validateReleaseGroupQuery(projectId, dto);
+        if (validationDataResult != null) {
+            return validationDataResult;
+        }
         ReleaseGroupEntity groupEntity = ConvertUtils.sourceToTarget(dto, ReleaseGroupEntity.class);
         groupEntity.setProjectId(projectId);
         groupEntity.setCreatorId(userId);
@@ -282,10 +303,35 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     @Transactional(rollbackFor = Exception.class)
     @Override
     public DataResult<Integer> updateReleaseGroup(String userId, String projectId, ReleaseGroupDTO dto) {
+        DataResult<Integer> validationDataResult = validateReleaseGroupQuery(projectId, dto);
+        if (validationDataResult != null) {
+            return validationDataResult;
+        }
+        ReleaseGroupEntity groupEntity = ConvertUtils.sourceToTarget(dto, ReleaseGroupEntity.class);
+        groupEntity.setUpdaterId(userId);
+        groupEntity.setUpdaterName(releaseReviewDao.queryUserName(userId));
+        releaseGroupDao.updateById(groupEntity);
+        return DataResult.successData(groupEntity.getId());
+    }
+
+    public DataResult<Integer> validateReleaseGroupQuery(String projectId, ReleaseGroupDTO dto) {
+        // 修改时验证父分组是否存在
+        if (dto.getParentId() != null && dto.getParentId() != 0) {
+            ReleaseGroupEntity groupEntity = releaseGroupDao.selectOne(
+                    new LambdaQueryWrapper<ReleaseGroupEntity>()
+                            .eq(ReleaseGroupEntity::getDelFlag, YesOrNoEnum.NO.getCode())
+                            .eq(ReleaseGroupEntity::getId, dto.getParentId())
+                            .eq(ReleaseGroupEntity::getProjectId, projectId)
+            );
+            if (groupEntity == null) {
+                return DataResult.failureMessage("父分组不存在");
+            }
+        }
         // 修改时验证分组是否存在
         if (dto.getId() != null) {
             ReleaseGroupEntity groupEntity = releaseGroupDao.selectOne(
                     new LambdaQueryWrapper<ReleaseGroupEntity>()
+                            .eq(ReleaseGroupEntity::getDelFlag, YesOrNoEnum.NO.getCode())
                             .eq(ReleaseGroupEntity::getId, dto.getId())
                             .eq(ReleaseGroupEntity::getProjectId, projectId)
             );
@@ -293,11 +339,7 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
                 return DataResult.failureMessage("分组不存在");
             }
         }
-        ReleaseGroupEntity groupEntity = ConvertUtils.sourceToTarget(dto, ReleaseGroupEntity.class);
-        groupEntity.setUpdaterId(userId);
-        groupEntity.setUpdaterName(releaseReviewDao.queryUserName(userId));
-        releaseGroupDao.updateById(groupEntity);
-        return DataResult.successData(groupEntity.getId());
+        return null; // 验证通过
     }
 
     /**

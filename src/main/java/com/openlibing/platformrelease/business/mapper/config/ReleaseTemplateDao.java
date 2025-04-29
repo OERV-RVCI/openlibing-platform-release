@@ -39,4 +39,9 @@ public interface ReleaseTemplateDao extends BaseMapper<ReleaseTemplateEntity> {
     // 查询仓库
     RepoVo queryRepoById(@Param("repoId") Integer repoId);
 
+    // 验证决策人是否在该项目下
+    List<UserVo> queryDecisionUser(@Param("projectId") String projectId,
+                                   @Param("decisionUserId") String decisionUserId,
+                                   @Param("decisionUserName") String decisionUserName);
+
 }
