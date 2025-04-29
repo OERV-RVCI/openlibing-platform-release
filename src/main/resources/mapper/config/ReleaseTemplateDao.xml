@@ -76,4 +76,14 @@
         where repo_id = #{repoId}
     </select>
 
+    <select id="queryDecisionUser" resultType="com.openlibing.platformrelease.business.vo.config.UserVo">
+        select
+            t.user_id as userId,
+            MAX(a.user_name) as userName
+        from user_role_info t
+        inner join user_basic_info a on t.user_id = a.user_id
+        where t.project_id = #{projectId} and a.user_id = #{decisionUserId} and a.user_name = #{decisionUserName}
+        group by t.user_id
+    </select>
+
 </mapper>
