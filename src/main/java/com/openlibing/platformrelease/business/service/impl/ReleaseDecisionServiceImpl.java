@@ -77,7 +77,11 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     @Override
     public DataResult<Void> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto) {
         // 1.查询发布评审单
-        ReleaseReviewEntity reviewEntity = releaseReviewDao.selectById(dto.getReviewId());
+        ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(
+                new LambdaQueryWrapper<ReleaseReviewEntity>()
+                        .eq(ReleaseReviewEntity::getId, dto.getReviewId())
+                        .eq(ReleaseReviewEntity::getProjectId, projectId)
+        );
         if (reviewEntity == null) {
             return DataResult.failureMessage("发布评审单不存在");
         }
@@ -85,8 +89,8 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         if (!userId.equals(reviewEntity.getDecisionUserId())) {
             return DataResult.failureMessage("您不是该发布评审单的发布决策人，无权限操作");
         }
-        if (reviewEntity.getDecisionStatus() == 1 && reviewEntity.getReviewStatus() != 0) {
-            return DataResult.failureMessage("该发布评审单已发布决策，请勿复操作");
+        if (reviewEntity.getDecisionStatus() == 1 || reviewEntity.getReviewStatus() != 0) {
+            return DataResult.failureMessage("该发布评审单已发布决策，请勿重复操作");
         }
         // 3.触发发布流水线
         CompletableFuture.runAsync(() -> this.runReleasePipeline(projectId, reviewEntity));
@@ -305,7 +309,11 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     @Override
     public DataResult<Void> reRunRelsesePipeline(String userId, String projectId, String reviewId) {
         // 1.查询发布评审单
-        ReleaseReviewEntity reviewEntity = releaseReviewDao.selectById(reviewId);
+        ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(
+                new LambdaQueryWrapper<ReleaseReviewEntity>()
+                        .eq(ReleaseReviewEntity::getId, reviewId)
+                        .eq(ReleaseReviewEntity::getProjectId, projectId)
+        );
         if (reviewEntity == null) {
             return DataResult.failureMessage("发布评审单不存在");
         }
