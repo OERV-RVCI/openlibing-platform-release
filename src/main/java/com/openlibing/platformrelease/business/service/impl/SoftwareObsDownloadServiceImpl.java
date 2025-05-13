@@ -66,7 +66,7 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
         try {
             HwProjectInfoVo hwProjectInfoVo = releaseReviewDao.queryHwProjectInfoVo(projectId);
             if (hwProjectInfoVo == null || hwProjectInfoVo.getAk() == null || hwProjectInfoVo.getSk() == null) {
-                log.error("Failed to retrieve project info for projectId: {}", projectId);
+                log.error("Failed to retrieve project info for projectId");
                 return Collections.emptyList();
             }
             String accessKey = SecurityUtil.decrypt(hwProjectInfoVo.getAk(), part1);
@@ -77,7 +77,7 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
             String repoName = reviewEntity.getRepoName();
             Integer runNumber = reviewEntity.getRunNumber();
             if (endpoint == null || bucketName == null || repoName == null || runNumber == null) {
-                log.error("Invalid endpoint, bucketName, repoName, or runNumber for projectId: {}", projectId);
+                log.error("Invalid endpoint, bucketName, repoName, or runNumber for projectId");
                 return Collections.emptyList();
             }
 
