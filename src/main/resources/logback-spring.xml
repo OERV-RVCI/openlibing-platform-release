@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<configuration scan="true" scanPeriod="60 seconds" debug="false" packingData="false">
+    <property name="logback.logDir" value="/var/logs"/>
+    <property name="service.name" value="openlibing-platform-release"/>
+
+    <!-- 彩色日志格式 -->
+    <conversionRule conversionWord="clr" class="org.springframework.boot.logging.logback.ColorConverter"/>
+    <conversionRule conversionWord="wex"
+                    class="org.springframework.boot.logging.logback.WhitespaceThrowableProxyConverter"/>
+    <conversionRule conversionWord="wEx"
+                    class="org.springframework.boot.logging.logback.ExtendedWhitespaceThrowableProxyConverter"/>
+    <!-- 定义控制台输出的日志格式(带颜色) -->
+    <property name="CONSOLE_LOG_PATTERN"
+              value="%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr(%5p) %clr(${PID:- }){magenta} %clr(---){faint} %clr([%15.15t]){faint} %clr(%-40.40logger{39}){cyan} %clr(:){faint} %replace(%msg){'[\r\n\t\f\u007f\u0008\u000b]','|'}%n%wex"/>
+    <!-- 定义文件输出的日志格式(不带颜色) -->
+    <property name="FILE_LOG_PATTERN" value="%d{yyyy-MM-dd HH:mm:ss.SSS} %5p ${PID:- } --- [%t] %-40.40logger{39} : %replace(%msg){'[\r\n\t\f\u007f\u0008\u000b]','|'}%m%n%wex"/>
+
+    <!--控制台输出日志设置-->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <!-- 指定输出日志格式化和字符集 -->
+        <encoder>
+            <pattern>${CONSOLE_LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <!-- 记录info及以上级别的日志 -->
+        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+            <level>INFO</level>
+        </filter>
+        <!-- 日志文件的路径 -->
+        <File>${logback.logDir}/${service.name}/${service.name}.log</File>
+        <!-- 追加写入 -->
+        <append>true</append>
+        <!-- 指定输出日志格式化和字符集 -->
+        <encoder>
+            <charset>UTF-8</charset>
+            <pattern>${FILE_LOG_PATTERN}</pattern>
+        </encoder>
+        <!-- 安全模式, 性能较差, 一般不开启, 默认false -->
+        <prudent>false</prudent>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <!-- 文件路径, 定义了日志的切分方式——把每一天的日志归档到一个文件中 -->
+            <FileNamePattern>${logback.logDir}/${service.name}/${service.name}-%d{yyyy-MM-dd}-%i.log
+            </FileNamePattern>
+            <!-- 日志保留时长(天) -->
+            <maxHistory>7</maxHistory>
+            <!-- 单个日志文件最大容量 -->
+            <maxFileSize>200MB</maxFileSize>
+            <!-- 项目启动时是否清理归档日志 -->
+            <cleanHistoryOnStart>false</cleanHistoryOnStart>
+        </rollingPolicy>
+    </appender>
+
+    <!-- root日志级别下生效的appender -->
+    <root level="info">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+    </root>
+
+</configuration>

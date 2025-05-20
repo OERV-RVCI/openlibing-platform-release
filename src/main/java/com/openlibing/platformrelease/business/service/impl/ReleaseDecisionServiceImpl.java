@@ -34,8 +34,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
-import javax.ws.rs.HttpMethod;
+import jakarta.annotation.Resource;
+import jakarta.ws.rs.HttpMethod;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
