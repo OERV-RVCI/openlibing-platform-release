@@ -3,8 +3,8 @@ package com.openlibing.platformrelease.business.dto.base;
 import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import lombok.Data;
 
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import java.io.Serializable;
 
 
