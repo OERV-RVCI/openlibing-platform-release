@@ -8,7 +8,7 @@ package com.openlibing.platformrelease.common.log;
 import com.openlibing.platformrelease.common.constants.GlobalConstant;
 import org.apache.commons.lang3.ArrayUtils;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Arrays;
 import java.util.Map;
 

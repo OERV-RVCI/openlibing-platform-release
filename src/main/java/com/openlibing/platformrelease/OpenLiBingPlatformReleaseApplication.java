@@ -5,12 +5,12 @@ import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.cloud.netflix.eureka.EnableEurekaClient;
+import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.context.annotation.ComponentScan;
 
 @SpringBootApplication
 @EnableApolloConfig
-@EnableEurekaClient
+@EnableFeignClients
 @MapperScan({"com.openlibing.platformrelease.business.mapper"})
 @ComponentScan(basePackages = {"com.openlibing"})
 public class OpenLiBingPlatformReleaseApplication {

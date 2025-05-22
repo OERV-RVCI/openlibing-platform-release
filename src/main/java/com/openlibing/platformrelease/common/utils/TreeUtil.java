@@ -1,7 +1,7 @@
 package com.openlibing.platformrelease.common.utils;
 
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 
 /**
  * 将枚举数据整理成树形结构
