@@ -4,21 +4,19 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.common.security.security.SecurityUtil;
+import com.openlibing.platformrelease.business.dto.config.ReleaseFieldDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseGroupDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseTemplateConfigDTO;
-import com.openlibing.platformrelease.business.entity.config.ReleaseGroupEntity;
-import com.openlibing.platformrelease.business.entity.config.ReleaseTemplateEntity;
-import com.openlibing.platformrelease.business.entity.config.ReleaseTemplateRepoEntity;
+import com.openlibing.platformrelease.business.entity.config.*;
 import com.openlibing.platformrelease.business.enums.DelFlagEnum;
 import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
-import com.openlibing.platformrelease.business.mapper.config.ReleaseGroupDao;
-import com.openlibing.platformrelease.business.mapper.config.ReleaseTemplateDao;
-import com.openlibing.platformrelease.business.mapper.config.ReleaseTemplateRepoDao;
+import com.openlibing.platformrelease.business.mapper.config.*;
 import com.openlibing.platformrelease.business.query.RepoListQuery;
 import com.openlibing.platformrelease.business.query.UserPageQuery;
 import com.openlibing.platformrelease.business.service.ReleaseConfigService;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
+import com.openlibing.platformrelease.business.vo.config.ReleaseFieldVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.UserVo;
 import com.openlibing.platformrelease.common.utils.ConvertUtils;
@@ -58,6 +56,12 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     private ReleaseTemplateDao releaseTemplateDao; // 发布模板
     @Resource
     private ReleaseTemplateRepoDao releaseTemplateRepoDao; // 发布模板仓库关联
+    @Resource
+    private ReleaseFieldDao releaseFieldDao;// 发布领域表
+    @Resource
+    private ReleaseFieldItemsDao releaseFieldItemsDao;// 发布评审项表
+    @Resource
+    private ReleaseFieldItemsLinkDao releaseFieldItemLinkDao;// 评审领域评审项评审模板关联表
 
     @Autowired
     private ReleaseBaseServiceImpl releaseBaseServiceImpl;
@@ -411,6 +415,131 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
             }
         }
         return flatList;
+    }
+
+    /**
+     * 添加发布领域
+     *
+     * @param userId 用户ID
+     * @param projectId 项目ID
+     * @param dto 实体对象
+     * @return id
+     */
+    @Override
+    public DataResult<Integer> addReleaseField(String userId, String projectId, ReleaseFieldDTO dto) {
+        DataResult<Integer> validationDataResult = validateReleaseFieldQuery(projectId, dto);
+        if (validationDataResult != null) {
+            return validationDataResult;
+        }
+        ReleaseFieldEntity fieldEntity = ConvertUtils.sourceToTarget(dto, ReleaseFieldEntity.class);
+        fieldEntity.setProjectId(projectId);
+        fieldEntity.setCreatorId(userId);
+        fieldEntity.setCreatorName(releaseReviewDao.queryUserName(userId));
+        releaseFieldDao.insert(fieldEntity);
+        return DataResult.successData(fieldEntity.getId());
+    }
+
+    public DataResult<Integer> validateReleaseFieldQuery(String projectId, ReleaseFieldDTO dto) {
+        // 修改时验证数据是否存在
+        if (dto.getId() != null) {
+            ReleaseFieldEntity fieldEntity = releaseFieldDao.selectOne(
+                    new LambdaQueryWrapper<ReleaseFieldEntity>()
+                            .eq(ReleaseFieldEntity::getDelFlag, YesOrNoEnum.NO.getCode())
+                            .eq(ReleaseFieldEntity::getId, dto.getId())
+                            .eq(ReleaseFieldEntity::getProjectId, projectId)
+            );
+            if (fieldEntity == null) {
+                return DataResult.failureMessage("数据不存在");
+            }
+        }
+        return null; // 验证通过
+    }
+
+    /**
+     * 修改发布领域
+     *
+     * @param userId 用户ID
+     * @param projectId 项目ID
+     * @param dto 实体对象
+     * @return id
+     */
+    @Override
+    public DataResult<Integer> updateReleaseField(String userId, String projectId, ReleaseFieldDTO dto) {
+        DataResult<Integer> validationDataResult = validateReleaseFieldQuery(projectId, dto);
+        if (validationDataResult != null) {
+            return validationDataResult;
+        }
+        ReleaseFieldEntity fieldEntity = ConvertUtils.sourceToTarget(dto, ReleaseFieldEntity.class);
+        fieldEntity.setUpdaterId(userId);
+        fieldEntity.setUpdaterName(releaseReviewDao.queryUserName(userId));
+        releaseFieldDao.updateById(fieldEntity);
+        return DataResult.successData(fieldEntity.getId());
+    }
+
+    /**
+     * 删除发布领域
+     *
+     * @param userId 用户ID
+     * @param projectId 项目ID
+     * @param id 数据ID
+     * @return id
+     */
+    @Override
+    public DataResult<Void> deleteReleaseField(String userId, String projectId, Integer id) {
+        // 验证数据是否被使用
+        List<ReleaseFieldItemsLinkEntity> fieldItemsLinkEntityList = releaseFieldItemLinkDao.selectList(new LambdaQueryWrapper<ReleaseFieldItemsLinkEntity>()
+                .eq(ReleaseFieldItemsLinkEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                .eq(ReleaseFieldItemsLinkEntity::getDataId, id));
+
+        if (CollectionUtils.isNotEmpty(fieldItemsLinkEntityList)) {
+            // 查询绑定该领域模板名称
+            Set<Integer> templateIdSet = fieldItemsLinkEntityList.stream()
+                    .map(ReleaseFieldItemsLinkEntity::getTemplateId).collect(Collectors.toSet());
+            List<ReleaseTemplateEntity> templateList = releaseTemplateDao.selectList(
+                    new LambdaQueryWrapper<ReleaseTemplateEntity>()
+                            .eq(ReleaseTemplateEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                            .in(ReleaseTemplateEntity::getId, templateIdSet));
+
+            if (CollectionUtils.isEmpty(templateList)) {
+                return DataResult.failureMessage("存在关联记录，但未找到对应模板信息");
+            }
+
+            Set<String> templateNameSet = templateList.stream()
+                    .map(ReleaseTemplateEntity::getTemplateName)
+                    .collect(Collectors.toSet());
+            return DataResult.failureMessage("模板：" + String.join(", ", templateNameSet) + "已绑定该领域，请先解除绑定");
+        }
+
+        // 逻辑删除
+        ReleaseFieldEntity fieldEntity = releaseFieldDao.selectOne(
+                new LambdaQueryWrapper<ReleaseFieldEntity>()
+                        .eq(ReleaseFieldEntity::getId, id)
+                        .eq(ReleaseFieldEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                        .eq(ReleaseFieldEntity::getProjectId, projectId)
+        );
+        if (fieldEntity == null) {
+            return DataResult.failureMessage("数据不存在");
+        }
+        fieldEntity.setDelFlag(DelFlagEnum.YES.getCode());
+        releaseFieldDao.updateById(fieldEntity);
+        return DataResult.success();
+    }
+
+    /**
+     * 查询发布领域列表
+     *
+     * @param userId 用户ID
+     * @param projectId 项目ID
+     * @return 发布领域表
+     */
+    @Override
+    public DataResult<List<ReleaseFieldVo>> queryReleaseFieldList(String userId, String projectId) {
+        List<ReleaseFieldEntity> fieldEntityList = releaseFieldDao.selectList(
+                new LambdaQueryWrapper<ReleaseFieldEntity>()
+                        .eq(ReleaseFieldEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                        .eq(ReleaseFieldEntity::getProjectId, projectId)
+        );
+        return DataResult.successData(ConvertUtils.sourceToTarget(fieldEntityList, ReleaseFieldVo.class));
     }
 
 }
