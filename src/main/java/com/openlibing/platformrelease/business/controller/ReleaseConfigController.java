@@ -3,6 +3,7 @@ package com.openlibing.platformrelease.business.controller;
 
 import com.openlibing.common.aspect.logapi.LogApi;
 import com.openlibing.common.pojo.response.DataResult;
+import com.openlibing.platformrelease.business.dto.config.ReleaseFieldDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseGroupDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseTemplateConfigDTO;
 import com.openlibing.platformrelease.business.query.RepoListQuery;
@@ -10,6 +11,7 @@ import com.openlibing.platformrelease.business.query.UserPageQuery;
 import com.openlibing.platformrelease.business.service.ReleaseConfigService;
 import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
+import com.openlibing.platformrelease.business.vo.config.ReleaseFieldVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.UserVo;
 import com.openlibing.platformrelease.common.aop.permissions.RequiresPermissions;
@@ -187,4 +189,70 @@ public class ReleaseConfigController {
                                              @RequestBody List<ReleaseGroupVo> voList) {
         return releaseConfigService.updateReleaseGroupSort(userId, projectId, voList);
     }
+
+    /**
+     * 添加发布领域
+     * @param userId
+     * @param projectId
+     * @param dto
+     * @return
+     */
+    @RequiresPermissions
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_FIELD, operation =
+            ADD_RELEASE_FIELD)
+    @PostMapping("/addReleaseField")
+    public DataResult<Integer> addReleaseField(@RequestParam(value = "userId") String userId,
+                                               @RequestParam(value = "projectId") String projectId,
+                                               @RequestBody @Validated(CommonGroups.addData.class) ReleaseFieldDTO dto) {
+        return releaseConfigService.addReleaseField(userId, projectId, dto);
+    }
+
+    /**
+     * 修改发布领域
+     * @param userId
+     * @param projectId
+     * @param dto
+     * @return
+     */
+    @RequiresPermissions
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_FIELD, operation =
+            UPDATE_RELEASE_FIELD)
+    @PostMapping("/updateReleaseField")
+    public DataResult<Integer> updateReleaseField(@RequestParam(value = "userId") String userId,
+                                                  @RequestParam(value = "projectId") String projectId,
+                                                  @RequestBody @Validated(CommonGroups.updateData.class) ReleaseFieldDTO dto) {
+        return releaseConfigService.updateReleaseField(userId, projectId, dto);
+    }
+
+    /**
+     * 删除发布领域
+     * @param userId
+     * @param projectId
+     * @param id
+     * @return
+     */
+    @RequiresPermissions
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_FIELD, operation =
+            DELETE_RELEASE_FIELD)
+    @PostMapping("/deleteReleaseField")
+    public DataResult<Void> deleteReleaseField(@RequestParam(value = "userId") String userId,
+                                               @RequestParam(value = "projectId") String projectId,
+                                               @RequestParam(value = "id") Integer id) {
+        return releaseConfigService.deleteReleaseField(userId, projectId, id);
+    }
+
+    /**
+     * 查询发布领域列表
+     *
+     * @param userId 用户ID
+     * @param projectId 项目ID
+     * @return 发布领域表
+     */
+    @RequiresPermissions
+    @PostMapping("/queryReleaseFieldList")
+    public DataResult<List<ReleaseFieldVo>> queryReleaseFieldList(@RequestParam(value = "userId") String userId,
+                                                                  @RequestParam(value = "projectId") String projectId) {
+        return releaseConfigService.queryReleaseFieldList(userId, projectId);
+    }
+
 }
