@@ -4,17 +4,21 @@ package com.openlibing.platformrelease.business.controller;
 import com.openlibing.common.aspect.logapi.LogApi;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldDTO;
+import com.openlibing.platformrelease.business.dto.config.ReleaseFieldItemsDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseGroupDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseTemplateConfigDTO;
+import com.openlibing.platformrelease.business.query.ReleaseFieldItemsPageQuery;
 import com.openlibing.platformrelease.business.query.RepoListQuery;
 import com.openlibing.platformrelease.business.query.UserPageQuery;
 import com.openlibing.platformrelease.business.service.ReleaseConfigService;
 import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
+import com.openlibing.platformrelease.business.vo.config.ReleaseFieldItemsVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseFieldVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.UserVo;
 import com.openlibing.platformrelease.common.aop.permissions.RequiresPermissions;
+import com.openlibing.platformrelease.common.page.PageData;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -108,7 +112,7 @@ public class ReleaseConfigController {
      *
      * @param userId
      * @param projectId
-     * @param id
+     * @param idList
      * @return
      */
     @RequiresPermissions
@@ -253,6 +257,76 @@ public class ReleaseConfigController {
     public DataResult<List<ReleaseFieldVo>> queryReleaseFieldList(@RequestParam(value = "userId") String userId,
                                                                   @RequestParam(value = "projectId") String projectId) {
         return releaseConfigService.queryReleaseFieldList(userId, projectId);
+    }
+
+    /**
+     * 添加发布评审项
+     *
+     * @param userId    用户ID
+     * @param projectId 项目ID
+     * @param dto       发布评审项
+     * @return ID
+     */
+    @RequiresPermissions
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_FIELD_ITEMS, operation =
+            ADD_RELEASE_FIELD_ITEMS)
+    @PostMapping("/addReleaseFieldItems")
+    public DataResult<Integer> addReleaseFieldItems(@RequestParam(value = "userId") String userId,
+                                                    @RequestParam(value = "projectId") String projectId,
+                                                    @RequestBody @Validated(CommonGroups.addData.class) ReleaseFieldItemsDTO dto) {
+        return releaseConfigService.addReleaseFieldItems(userId, projectId, dto);
+    }
+
+    /**
+     * 修改发布评审项
+     *
+     * @param userId    用户ID
+     * @param projectId 项目ID
+     * @param dto       发布评审项
+     * @return ID
+     */
+    @RequiresPermissions
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_FIELD_ITEMS, operation =
+            UPDATE_RELEASE_FIELD_ITEMS)
+    @PostMapping("/updateReleaseFieldItems")
+    public DataResult<Integer> updateReleaseFieldItems(@RequestParam(value = "userId") String userId,
+                                                       @RequestParam(value = "projectId") String projectId,
+                                                       @RequestBody @Validated(CommonGroups.updateData.class) ReleaseFieldItemsDTO dto) {
+        return releaseConfigService.updateReleaseFieldItems(userId, projectId, dto);
+    }
+
+    /**
+     * 删除发布评审项
+     *
+     * @param userId    用户ID
+     * @param projectId 项目ID
+     * @param idList        发布评审项ID
+     * @return
+     */
+    @RequiresPermissions
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_FIELD_ITEMS, operation =
+            DELETE_RELEASE_FIELD_ITEMS)
+    @PostMapping("/deleteReleaseFieldItems")
+    public DataResult<Void> deleteReleaseFieldItems(@RequestParam(value = "userId") String userId,
+                                                    @RequestParam(value = "projectId") String projectId,
+                                                    @RequestBody List<Integer> idList) {
+        return releaseConfigService.deleteReleaseFieldItems(userId, projectId, idList);
+    }
+
+    /**
+     * 查询发布评审项列表分页
+     *
+     * @param userId    用户ID
+     * @param projectId 项目ID
+     * @param query     查询条件
+     * @return 发布评审项
+     */
+    @RequiresPermissions
+    @PostMapping("/queryReleaseFieldItemsPage")
+    public DataResult<PageData<ReleaseFieldItemsVo>> queryReleaseFieldItemsPage(@RequestParam(value = "userId") String userId,
+                                                                                @RequestParam(value = "projectId") String projectId,
+                                                                                @RequestBody @Validated ReleaseFieldItemsPageQuery query) {
+        return releaseConfigService.queryReleaseFieldItemsPage(userId, projectId, query);
     }
 
 }

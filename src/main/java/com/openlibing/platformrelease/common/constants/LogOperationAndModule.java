@@ -22,4 +22,9 @@ public class LogOperationAndModule {
     public static final String ADD_RELEASE_FIELD = "新增发布领域";
     public static final String UPDATE_RELEASE_FIELD = "修改发布领域";
     public static final String DELETE_RELEASE_FIELD = "删除发布领域";
+    // 发布评审项
+    public static final String OPERATION_MODULE_RELEASE_FIELD_ITEMS = "发布评审项管理";
+    public static final String ADD_RELEASE_FIELD_ITEMS = "新增发布评审项";
+    public static final String UPDATE_RELEASE_FIELD_ITEMS = "修改发布评审项";
+    public static final String DELETE_RELEASE_FIELD_ITEMS = "删除发布评审项";
 }

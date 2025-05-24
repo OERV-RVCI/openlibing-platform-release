@@ -19,7 +19,7 @@ public class ReleaseFieldItemsEntity extends BaseEntity {
     /**
      * 项目ID
      */
-	private Integer projectId;
+	private String projectId;
     /**
      * 评审领域ID
      */
