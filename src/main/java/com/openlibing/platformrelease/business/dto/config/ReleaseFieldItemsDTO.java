@@ -1,9 +1,11 @@
 package com.openlibing.platformrelease.business.dto.config;
 
+import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.io.Serializable;
-import java.time.LocalDateTime;
 
 
 /**
@@ -15,26 +17,13 @@ import java.time.LocalDateTime;
 @Data
 public class ReleaseFieldItemsDTO implements Serializable {
 
+	@NotNull(message = "ID不能为空", groups = {CommonGroups.updateData.class})
 	private Integer id;
 
-	private Integer delFlag;
-
-	private String creatorId;
-
-	private String creatorName;
-
-	private String updaterId;
-
-	private String updaterName;
-
-	private LocalDateTime createTime;
-
-	private LocalDateTime updateTime;
-
-	private Integer projectId;
-
+	@NotNull(message = "评审领域ID不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private Integer fieldId;
 
+	@NotBlank(message = "评审项内容不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private String itemContent;
 
 

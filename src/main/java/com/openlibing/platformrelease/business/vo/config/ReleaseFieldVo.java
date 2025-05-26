@@ -3,6 +3,7 @@ package com.openlibing.platformrelease.business.vo.config;
 import lombok.Data;
 
 import java.io.Serializable;
+import java.util.List;
 
 
 /**
@@ -21,5 +22,10 @@ public class ReleaseFieldVo implements Serializable {
 	// 领域名称
 	private String fieldName;
 
+	// 发布评审项
+	private List<ReleaseFieldItemsVo> releaseFieldItemsList;
+
+	// 是否启用
+	private Boolean enableStatus;
 
 }

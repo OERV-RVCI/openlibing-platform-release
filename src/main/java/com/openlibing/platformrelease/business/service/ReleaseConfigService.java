@@ -2,14 +2,18 @@ package com.openlibing.platformrelease.business.service;
 
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldDTO;
+import com.openlibing.platformrelease.business.dto.config.ReleaseFieldItemsDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseGroupDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseTemplateConfigDTO;
+import com.openlibing.platformrelease.business.query.ReleaseFieldItemsPageQuery;
 import com.openlibing.platformrelease.business.query.RepoListQuery;
 import com.openlibing.platformrelease.business.query.UserPageQuery;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
+import com.openlibing.platformrelease.business.vo.config.ReleaseFieldItemsVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseFieldVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.UserVo;
+import com.openlibing.platformrelease.common.page.PageData;
 
 import java.util.List;
 
@@ -46,4 +50,14 @@ public interface ReleaseConfigService {
     DataResult<Void> deleteReleaseField(String userId, String projectId, Integer id);
 
     DataResult<List<ReleaseFieldVo>> queryReleaseFieldList(String userId, String projectId);
+
+    DataResult<Integer> addReleaseFieldItems(String userId, String projectId, ReleaseFieldItemsDTO dto);
+
+    DataResult<Integer> updateReleaseFieldItems(String userId, String projectId, ReleaseFieldItemsDTO dto);
+
+    DataResult<Void> deleteReleaseFieldItems(String userId, String projectId, List<Integer> idList);
+
+    DataResult<PageData<ReleaseFieldItemsVo>> queryReleaseFieldItemsPage(String userId, String projectId, ReleaseFieldItemsPageQuery query);
+
+    DataResult<List<ReleaseFieldVo>> queryReleaseFieldItemsList(String userId, String projectId, Integer templateId);
 }
