@@ -4,8 +4,9 @@
 
 package com.openlibing.platformrelease.common.constants.pipeline;
 
-import com.ctrip.framework.apollo.core.utils.StringUtils;
 import okhttp3.OkHttpClient;
+import org.apache.commons.lang3.ArrayUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.http.conn.ssl.SSLConnectionSocketFactory;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClients;
@@ -199,7 +200,7 @@ public class SSLCipherSuiteUtil {
         }
 
         public void checkClientTrusted(X509Certificate[] chain, String authType) throws CertificateException {
-            if (chain == null || chain.length == 0) {
+            if (ArrayUtils.isEmpty(chain)) {
                 throw new CertificateException("Certificate chain is empty or null");
             }
 
@@ -215,7 +216,7 @@ public class SSLCipherSuiteUtil {
         }
 
         public void checkServerTrusted(X509Certificate[] chain, String authType) throws CertificateException {
-            if (chain == null || chain.length == 0) {
+            if (ArrayUtils.isEmpty(chain)) {
                 throw new CertificateException("Certificate chain is empty or null");
             }
 

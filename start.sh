@@ -1,8 +1,8 @@
 #!/bin/bash
 
 model=openlibing-platform-release
-maxHeapMem=400m
-initHeapMem=400m
+maxHeapMem=1400m
+initHeapMem=1400m
 cmsIof=75
 app=/opt/app/openlibing/openlibing-platform-release-1.0-SNAPSHOT.jar
 
@@ -11,8 +11,6 @@ echo "app=$app"
 umask 0027
 
 SPRINGBOOT_USAGE="Usage: $0 {\e[00;32mstart\e[00m|\e[00;31mstop\e[00m|\e[00;31mkill\e[00m|\e[00;32mstatus\e[00;31mrestart\e[00m}"
-
-RASP_OPTS="-javaagent:/opt/app/openlibing/rasp/rasp.jar"
 
 JVM_OPTS="-Xms${initHeapMem} -Xmx${maxHeapMem} -XX:NewRatio=3"
 
@@ -31,17 +29,13 @@ start(){
     echo -e "spring4$model is already running (pid : $pid)"
     echo -e "Starting already----------------------"
   else
-    cd /opt/app/openlibing/cert
     # start app
     echo -e "Starting spring4$model"
     # 检查设置是否成功
-    /opt/app/openlibing/jre/bin/java $RASP_OPTS \
+    /opt/app/openlibing/jre/bin/java \
     -Dfile.encoding=UTF-8 \
     -Duser.timezone=Asia/Shanghai \
     -Dorg.apache.commons.jelly.tags.fmt.timeZone=Asia/Shanghai \
-    $JVM_OPTS \
-    $JVM_PERFORMANCE_OPTS \
-    $JVM_HD_OPTS \
     -jar $app
     sleep 3
     status

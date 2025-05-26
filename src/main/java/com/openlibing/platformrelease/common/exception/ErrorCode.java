@@ -5,7 +5,7 @@
 
 package com.openlibing.platformrelease.common.exception;
 
-import com.alibaba.fastjson.JSONException;
+import com.alibaba.fastjson2.JSONException;
 import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
