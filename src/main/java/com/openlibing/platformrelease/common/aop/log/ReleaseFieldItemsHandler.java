@@ -7,7 +7,6 @@ import com.openlibing.common.aspect.logapi.AbstractLogHandler;
 import com.openlibing.common.aspect.logapi.LoggerAspect;
 import com.openlibing.common.constants.ResultStatusConstant;
 import com.openlibing.common.pojo.vo.LogsDetailVO;
-import com.openlibing.platformrelease.business.dto.config.ReleaseFieldDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldItemsDTO;
 import com.openlibing.platformrelease.business.entity.config.ReleaseFieldItemsEntity;
 import com.openlibing.platformrelease.business.mapper.GetLogsMapper;
@@ -67,7 +66,7 @@ public class ReleaseFieldItemsHandler extends AbstractLogHandler {
         }
         // 修改发布评审项
         else if (LogOperationAndModule.UPDATE_RELEASE_FIELD_ITEMS.equals(operation)) {
-            if (paramsMap.get("dto") instanceof ReleaseFieldDTO) {
+            if (paramsMap.get("dto") instanceof ReleaseFieldItemsDTO) {
                 ReleaseFieldItemsDTO dto = (ReleaseFieldItemsDTO) paramsMap.get("dto");
                 ReleaseFieldItemsEntity oldEntity = releaseFieldItemsDao.selectById(dto.getId());
                 return JSON.toJSONString(oldEntity);
