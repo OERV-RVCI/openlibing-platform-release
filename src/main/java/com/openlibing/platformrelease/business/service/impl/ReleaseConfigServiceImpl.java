@@ -717,4 +717,92 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
         return DataResult.successData(new PageData<>(repoList, page.getTotal()));
     }
 
+    /**
+     * 查询发布领域评审项列表
+     *
+     * @param userId     用户ID
+     * @param projectId  项目ID
+     * @param templateId 模板ID
+     * @return 发布领域表
+     */
+    @Override
+    public DataResult<List<ReleaseFieldVo>> queryReleaseFieldItemsList(String userId, String projectId, Integer templateId) {
+        // 查询评审领域实体并转换为 VO
+        List<ReleaseFieldEntity> fieldEntityList = releaseFieldDao.selectList(
+                new LambdaQueryWrapper<ReleaseFieldEntity>()
+                        .eq(ReleaseFieldEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                        .eq(ReleaseFieldEntity::getProjectId, projectId)
+        );
+        if (CollectionUtils.isEmpty(fieldEntityList)) {
+            return DataResult.failureMessage("暂无评审领域");
+        }
+        List<ReleaseFieldVo> releaseFieldVoList = ConvertUtils.sourceToTarget(fieldEntityList, ReleaseFieldVo.class);
+
+        // 查询评审项实体并转换为 VO
+        List<ReleaseFieldItemsEntity> fieldItemsEntityList = releaseFieldItemsDao.selectList(
+                new LambdaQueryWrapper<ReleaseFieldItemsEntity>()
+                        .eq(ReleaseFieldItemsEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                        .eq(ReleaseFieldItemsEntity::getProjectId, projectId)
+        );
+        if (CollectionUtils.isEmpty(fieldItemsEntityList)) {
+            return DataResult.failureMessage("暂无评审项");
+        }
+        List<ReleaseFieldItemsVo> releaseFieldItemsVoList = ConvertUtils.sourceToTarget(fieldItemsEntityList, ReleaseFieldItemsVo.class);
+
+        // 构建评审领域和评审项的 EnableStatus 状态
+        if (templateId != null) {
+            setEnableStatusForFields(releaseFieldVoList, templateId);
+            setEnableStatusForFieldItems(releaseFieldItemsVoList, templateId);
+        } else {
+            releaseFieldVoList.forEach(vo -> vo.setEnableStatus(false));
+            releaseFieldItemsVoList.forEach(vo -> vo.setEnableStatus(false));
+        }
+
+        // 构建评审领域和评审项的映射关系
+        Map<Integer, List<ReleaseFieldItemsVo>> fieldItemsMap = releaseFieldItemsVoList.stream()
+                .collect(Collectors.groupingBy(ReleaseFieldItemsVo::getFieldId));
+
+        for (ReleaseFieldVo vo : releaseFieldVoList) {
+            vo.setReleaseFieldItemsList(fieldItemsMap.getOrDefault(vo.getId(), Collections.emptyList()));
+        }
+
+        return DataResult.successData(releaseFieldVoList);
+    }
+
+    // 设置字段的启用状态
+    private void setEnableStatusForFields(List<ReleaseFieldVo> fieldVoList, Integer templateId) {
+        List<ReleaseFieldItemsLinkEntity> linkEntityList = releaseFieldItemLinkDao.selectList(
+                new LambdaQueryWrapper<ReleaseFieldItemsLinkEntity>()
+                        .eq(ReleaseFieldItemsLinkEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                        .eq(ReleaseFieldItemsLinkEntity::getDataType, 1)
+                        .eq(ReleaseFieldItemsLinkEntity::getTemplateId, templateId)
+        );
+
+        Set<Integer> enabledIds = Optional.ofNullable(linkEntityList)
+                .stream()
+                .flatMap(List::stream)
+                .map(ReleaseFieldItemsLinkEntity::getDataId)
+                .collect(Collectors.toSet());
+
+        fieldVoList.forEach(vo -> vo.setEnableStatus(enabledIds.contains(vo.getId())));
+    }
+
+    // 设置字段子项的启用状态
+    private void setEnableStatusForFieldItems(List<ReleaseFieldItemsVo> fieldItemsVoList, Integer templateId) {
+        List<ReleaseFieldItemsLinkEntity> linkEntityList = releaseFieldItemLinkDao.selectList(
+                new LambdaQueryWrapper<ReleaseFieldItemsLinkEntity>()
+                        .eq(ReleaseFieldItemsLinkEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                        .eq(ReleaseFieldItemsLinkEntity::getDataType, 2)
+                        .eq(ReleaseFieldItemsLinkEntity::getTemplateId, templateId)
+        );
+
+        Set<Integer> enabledIds = Optional.ofNullable(linkEntityList)
+                .stream()
+                .flatMap(List::stream)
+                .map(ReleaseFieldItemsLinkEntity::getDataId)
+                .collect(Collectors.toSet());
+
+        fieldItemsVoList.forEach(vo -> vo.setEnableStatus(enabledIds.contains(vo.getId())));
+    }
+
 }

@@ -58,4 +58,6 @@ public interface ReleaseConfigService {
     DataResult<Void> deleteReleaseFieldItems(String userId, String projectId, List<Integer> idList);
 
     DataResult<PageData<ReleaseFieldItemsVo>> queryReleaseFieldItemsPage(String userId, String projectId, ReleaseFieldItemsPageQuery query);
+
+    DataResult<List<ReleaseFieldVo>> queryReleaseFieldItemsList(String userId, String projectId, Integer templateId);
 }

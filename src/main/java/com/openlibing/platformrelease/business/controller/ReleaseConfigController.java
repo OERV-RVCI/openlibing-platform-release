@@ -329,4 +329,20 @@ public class ReleaseConfigController {
         return releaseConfigService.queryReleaseFieldItemsPage(userId, projectId, query);
     }
 
+    /**
+     * 查询发布领域评审项列表
+     *
+     * @param userId     用户ID
+     * @param projectId  项目ID
+     * @param templateId 模板ID
+     * @return 发布领域表
+     */
+    @RequiresPermissions
+    @PostMapping("/queryReleaseFieldItemsList")
+    public DataResult<List<ReleaseFieldVo>> queryReleaseFieldItemsList(@RequestParam(value = "userId") String userId,
+                                                                       @RequestParam(value = "projectId") String projectId,
+                                                                       @RequestParam(value = "templateId", required = false) Integer templateId) {
+        return releaseConfigService.queryReleaseFieldItemsList(userId, projectId, templateId);
+    }
+
 }

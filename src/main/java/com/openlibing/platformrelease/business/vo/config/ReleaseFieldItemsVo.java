@@ -17,6 +17,11 @@ import java.time.LocalDateTime;
 public class ReleaseFieldItemsVo implements Serializable {
 
 	/**
+	 * 主键ID
+	 */
+	private Integer id;
+
+	/**
 	 * 项目ID
 	 */
 	private String projectId;
@@ -46,6 +51,11 @@ public class ReleaseFieldItemsVo implements Serializable {
 	 */
 	@JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
 	private LocalDateTime updateTime;
+
+	/**
+	 * 是否启用
+	 */
+	private Boolean enableStatus;
 
 
 }
