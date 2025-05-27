@@ -51,4 +51,8 @@ public interface ReleaseTemplateDao extends BaseMapper<ReleaseTemplateEntity> {
     List<ReleaseFieldItemsVo> queryReleaseFieldItemsPage(Page<Object> page,
                                                          @Param("query") ReleaseFieldItemsPageQuery query,
                                                          @Param("projectId") String projectId);
+
+    // 验证人是否在该项目下
+    List<UserVo> queryUserList(@Param("projectId") String projectId,
+                               @Param("userIdSet") Set<String> userIdSet);
 }

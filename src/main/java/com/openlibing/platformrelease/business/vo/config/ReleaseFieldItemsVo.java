@@ -57,5 +57,8 @@ public class ReleaseFieldItemsVo implements Serializable {
 	 */
 	private Boolean enableStatus;
 
+	// 评审人ID（多个用英文逗号隔开）
+	private String reviewerIds;
+
 
 }
