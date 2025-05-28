@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 
 
 /**
- * 评审领域评审项评审模板关联表
+ * 评审项评审模板关联表
  *
  * @author lzl
  * @since 1.0.0 2025-05-22
@@ -35,9 +35,10 @@ public class ReleaseFieldItemsLinkDTO implements Serializable {
 
 	private Integer templateId;
 
-	private Integer dataType;
+	private Integer fieldId;
 
 	private Integer dataId;
+
 
 
 }

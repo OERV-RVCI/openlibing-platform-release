@@ -6,7 +6,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
- * 评审领域评审项评审模板关联表
+ * 评审项评审模板关联表
  *
  * @author lzl
  * @since 1.0.0 2025-05-22
@@ -19,17 +19,22 @@ public class ReleaseFieldItemsLinkEntity extends BaseEntity {
     /**
      * 项目ID
      */
-	private Integer projectId;
+	private String projectId;
     /**
      * 模板ID
      */
 	private Integer templateId;
     /**
-     * 数据类型（1：评审领域，2：评审项）
+     * 评审领域ID
      */
-	private Integer dataType;
+    private Integer fieldId;
     /**
      * 数据ID
      */
 	private Integer dataId;
+
+    /**
+     * 评审人ID（多个用英文逗号隔开）
+     */
+    private String reviewerIds;
 }
