@@ -8,10 +8,12 @@ import com.openlibing.common.aspect.logapi.LoggerAspect;
 import com.openlibing.common.constants.ResultStatusConstant;
 import com.openlibing.common.pojo.vo.LogsDetailVO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseTemplateConfigDTO;
+import com.openlibing.platformrelease.business.entity.config.ReleaseFieldItemsLinkEntity;
 import com.openlibing.platformrelease.business.entity.config.ReleaseTemplateEntity;
 import com.openlibing.platformrelease.business.entity.config.ReleaseTemplateRepoEntity;
 import com.openlibing.platformrelease.business.enums.DelFlagEnum;
 import com.openlibing.platformrelease.business.mapper.GetLogsMapper;
+import com.openlibing.platformrelease.business.mapper.config.ReleaseFieldItemsLinkDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseTemplateDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseTemplateRepoDao;
 import com.openlibing.platformrelease.common.constants.LogOperationAndModule;
@@ -44,6 +46,8 @@ public class ReleaseTemplateLogHandler extends AbstractLogHandler {
     private ReleaseTemplateDao releaseTemplateDao; // 发布分组
     @Resource
     private ReleaseTemplateRepoDao releaseTemplateRepoDao; // 发布模板仓库关联
+    @Resource
+    private ReleaseFieldItemsLinkDao releaseFieldItemLinkDao;// 评审项评审模板关联表
 
     /**
      * 注册handler
@@ -80,10 +84,16 @@ public class ReleaseTemplateLogHandler extends AbstractLogHandler {
                         new LambdaQueryWrapper<ReleaseTemplateRepoEntity>()
                                 .eq(ReleaseTemplateRepoEntity::getDelFlag, DelFlagEnum.NO.getCode())
                                 .eq(ReleaseTemplateRepoEntity::getTemplateId, dto.getId()));
+                // 发布评审项关联
+                List<ReleaseFieldItemsLinkEntity> oldFieldItemsLinkList = releaseFieldItemLinkDao.selectList(
+                        new LambdaQueryWrapper<ReleaseFieldItemsLinkEntity>()
+                                .eq(ReleaseFieldItemsLinkEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                                .eq(ReleaseFieldItemsLinkEntity::getTemplateId, dto.getId()));
 
                 JSONObject oldDataObject = new JSONObject();
                 oldDataObject.put("oldTemplate", oldTemplate);
                 oldDataObject.put("oldTemplateRepoList", oldTemplateRepoList);
+                oldDataObject.put("oldFieldItemsLinkList", oldFieldItemsLinkList);
                 return oldDataObject.toJSONString();
             }
         }
@@ -103,10 +113,16 @@ public class ReleaseTemplateLogHandler extends AbstractLogHandler {
                             new LambdaQueryWrapper<ReleaseTemplateRepoEntity>()
                                     .eq(ReleaseTemplateRepoEntity::getDelFlag, DelFlagEnum.NO.getCode())
                                     .in(ReleaseTemplateRepoEntity::getTemplateId, dataList));
+                    // 发布评审项关联
+                    List<ReleaseFieldItemsLinkEntity> oldFieldItemsLinkList = releaseFieldItemLinkDao.selectList(
+                            new LambdaQueryWrapper<ReleaseFieldItemsLinkEntity>()
+                                    .eq(ReleaseFieldItemsLinkEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                                    .in(ReleaseFieldItemsLinkEntity::getTemplateId, dataList));
 
                     JSONObject oldDataObject = new JSONObject();
                     oldDataObject.put("oldTemplateList", oldTemplateList);
                     oldDataObject.put("oldTemplateRepoList", oldTemplateRepoList);
+                    oldDataObject.put("oldFieldItemsLinkList", oldFieldItemsLinkList);
                     return oldDataObject.toJSONString();
                 }
             }
@@ -147,10 +163,16 @@ public class ReleaseTemplateLogHandler extends AbstractLogHandler {
                         new LambdaQueryWrapper<ReleaseTemplateRepoEntity>()
                                 .eq(ReleaseTemplateRepoEntity::getDelFlag, DelFlagEnum.NO.getCode())
                                 .eq(ReleaseTemplateRepoEntity::getTemplateId, resultMap.get("data").toString()));
+                // 发布评审项关联
+                List<ReleaseFieldItemsLinkEntity> oldFieldItemsLinkList = releaseFieldItemLinkDao.selectList(
+                        new LambdaQueryWrapper<ReleaseFieldItemsLinkEntity>()
+                                .eq(ReleaseFieldItemsLinkEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                                .eq(ReleaseFieldItemsLinkEntity::getTemplateId, resultMap.get("data").toString()));
 
                 JSONObject newDataObject = new JSONObject();
                 newDataObject.put("newTemplate", newTemplate);
                 newDataObject.put("newTemplateRepoList", newTemplateRepoList);
+                newDataObject.put("oldFieldItemsLinkList", oldFieldItemsLinkList);
                 logsDetailVO.setNewData(newDataObject.toJSONString());
             }
         }
@@ -168,10 +190,16 @@ public class ReleaseTemplateLogHandler extends AbstractLogHandler {
                         new LambdaQueryWrapper<ReleaseTemplateRepoEntity>()
                                 .eq(ReleaseTemplateRepoEntity::getDelFlag, DelFlagEnum.NO.getCode())
                                 .eq(ReleaseTemplateRepoEntity::getTemplateId, resultMap.get("data").toString()));
+                // 发布评审项关联
+                List<ReleaseFieldItemsLinkEntity> oldFieldItemsLinkList = releaseFieldItemLinkDao.selectList(
+                        new LambdaQueryWrapper<ReleaseFieldItemsLinkEntity>()
+                                .eq(ReleaseFieldItemsLinkEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                                .eq(ReleaseFieldItemsLinkEntity::getTemplateId, resultMap.get("data").toString()));
 
                 JSONObject newDataObject = new JSONObject();
                 newDataObject.put("newTemplate", newTemplate);
                 newDataObject.put("newTemplateRepoList", newTemplateRepoList);
+                newDataObject.put("oldFieldItemsLinkList", oldFieldItemsLinkList);
                 logsDetailVO.setNewData(newDataObject.toJSONString());
             }
         }

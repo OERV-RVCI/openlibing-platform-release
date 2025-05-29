@@ -1,10 +1,13 @@
 package com.openlibing.platformrelease.business.mapper.config;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.openlibing.platformrelease.business.entity.config.ReleaseTemplateEntity;
+import com.openlibing.platformrelease.business.query.ReleaseFieldItemsPageQuery;
 import com.openlibing.platformrelease.business.query.RepoListQuery;
 import com.openlibing.platformrelease.business.query.UserPageQuery;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
+import com.openlibing.platformrelease.business.vo.config.ReleaseFieldItemsVo;
 import com.openlibing.platformrelease.business.vo.config.UserVo;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -44,4 +47,12 @@ public interface ReleaseTemplateDao extends BaseMapper<ReleaseTemplateEntity> {
                                    @Param("decisionUserId") String decisionUserId,
                                    @Param("decisionUserName") String decisionUserName);
 
+    // 查询发布评审项列表分页
+    List<ReleaseFieldItemsVo> queryReleaseFieldItemsPage(Page<Object> page,
+                                                         @Param("query") ReleaseFieldItemsPageQuery query,
+                                                         @Param("projectId") String projectId);
+
+    // 验证人是否在该项目下
+    List<UserVo> queryUserList(@Param("projectId") String projectId,
+                               @Param("userIdSet") Set<String> userIdSet);
 }
