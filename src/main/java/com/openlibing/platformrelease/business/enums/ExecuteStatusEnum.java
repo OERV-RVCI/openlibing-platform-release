@@ -1,5 +1,9 @@
 package com.openlibing.platformrelease.business.enums;
 
+import org.apache.commons.collections4.CollectionUtils;
+
+import java.util.Set;
+
 /**
  * @Describe
  **/
@@ -23,5 +27,28 @@ public enum ExecuteStatusEnum {
 
     public String getValue() {
         return value;
+    }
+
+    /**
+     * 根据评审项状态集合计算评审单最终状态
+     * @param itemStatuses 评审项状态集合
+     * @return 状态码
+     */
+    public static Integer calculateStatus(Set<Integer> itemStatuses) {
+        if (CollectionUtils.isEmpty(itemStatuses)) {
+            return WAIT.getCode();
+        }
+
+        if (itemStatuses.contains(2)) {
+            return FAIL.getCode();
+        } else if (itemStatuses.contains(1)) {
+            if (itemStatuses.size() == 1) {
+                return SUCCESS.getCode();
+            } else {
+                return EXECUTING.getCode();
+            }
+        } else {
+            return WAIT.getCode();
+        }
     }
 }

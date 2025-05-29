@@ -13,6 +13,8 @@ import com.openlibing.platformrelease.business.dto.config.ReleaseTemplateConfigD
 import com.openlibing.platformrelease.business.entity.config.*;
 import com.openlibing.platformrelease.business.enums.DelFlagEnum;
 import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
+import com.openlibing.platformrelease.business.mapper.base.ReleaseFieldItemsReviewDao;
+import com.openlibing.platformrelease.business.mapper.base.ReleaseFieldReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.config.*;
 import com.openlibing.platformrelease.business.query.ReleaseFieldItemsPageQuery;
@@ -65,6 +67,10 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     private ReleaseFieldItemsDao releaseFieldItemsDao;// 发布评审项表
     @Resource
     private ReleaseFieldItemsLinkDao releaseFieldItemLinkDao;// 评审项评审模板关联表
+    @Resource
+    private ReleaseFieldReviewDao releaseFieldReviewDao;// 评审单评审领域表
+    @Resource
+    private ReleaseFieldItemsReviewDao releaseFieldItemReviewDao;// 评审单评审项表
 
     @Autowired
     private ReleaseBaseServiceImpl releaseBaseServiceImpl;
