@@ -131,6 +131,9 @@ public class ExternalInterfaceServiceImpl implements ExternalInterfaceService {
     // 添加评审单评审领域、评审项
     @Transactional(rollbackFor = Exception.class)
     public void insertReviewFieldAndItems(ReleaseReviewEntity reviewEntity, ReleaseTemplateEntity templateEntity) {
+        if (!YesOrNoEnum.YES.getCode().equals(reviewEntity.getHaveReview())) {
+            return;
+        }
         // 获取评审项关联信息
         List<ReleaseFieldItemsLinkEntity> linkEntityList = releaseFieldItemLinkDao.selectList(
                 new LambdaQueryWrapper<ReleaseFieldItemsLinkEntity>()

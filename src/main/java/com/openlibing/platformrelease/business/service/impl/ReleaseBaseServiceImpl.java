@@ -17,6 +17,7 @@ import com.openlibing.platformrelease.business.entity.config.ReleaseTemplateEnti
 import com.openlibing.platformrelease.business.entity.config.ReleaseTemplateRepoEntity;
 import com.openlibing.platformrelease.business.enums.DelFlagEnum;
 import com.openlibing.platformrelease.business.enums.ExecuteStatusEnum;
+import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseFieldItemsReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseFieldReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
@@ -255,7 +256,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         }
 
         // 查询多人评审内容
-        if (reviewEntity.getHaveReview() == 1) {
+        if (YesOrNoEnum.YES.getCode().equals(reviewEntity.getHaveReview())) {
             // 查询多人评审领域
             List<ReleaseFieldReviewEntity> fieldReviewEntityList = releaseFieldReviewDao.selectList(
                     new LambdaQueryWrapper<ReleaseFieldReviewEntity>()

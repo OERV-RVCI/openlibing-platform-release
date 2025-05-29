@@ -139,7 +139,9 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
             this.saveBatch(templateRepoEntityList);
 
             // 新增发布领域和发布评审项关联
-            this.saveFieldItemsLink(templateEntity.getId(), dto.getFieldVoList(), userId, projectId);
+            if (YesOrNoEnum.YES.getCode().equals(dto.getHaveReview())) {
+                this.saveFieldItemsLink(templateEntity.getId(), dto.getFieldVoList(), userId, projectId);
+            }
 
             return DataResult.successData(templateEntity.getId());
         } catch (Exception e) {
@@ -226,7 +228,9 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
             this.saveBatch(templateRepoEntityList);
 
             // 新增发布领域和发布评审项关联
-            this.saveFieldItemsLink(templateEntity.getId(), dto.getFieldVoList(), userId, projectId);
+            if (YesOrNoEnum.YES.getCode().equals(dto.getHaveReview())) {
+                this.saveFieldItemsLink(templateEntity.getId(), dto.getFieldVoList(), userId, projectId);
+            }
 
             return DataResult.successData(dto.getId());
         } catch (Exception e) {
@@ -260,6 +264,18 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
             List<ReleaseFieldVo> fieldVoList = dto.getFieldVoList();
             if (CollectionUtils.isEmpty(fieldVoList)) {
                 return DataResult.failureMessage("请选择多人评审领域");
+            }
+            // 校验领域下面如果勾选了评审项，则必须选择评审人
+            for (ReleaseFieldVo fieldVo : fieldVoList) {
+                List<ReleaseFieldItemsVo> releaseFieldItemsList = fieldVo.getReleaseFieldItemsList();
+                if (CollectionUtils.isNotEmpty(releaseFieldItemsList)) {
+                    boolean hasEnabledField = releaseFieldItemsList.stream()
+                            .anyMatch(ReleaseFieldItemsVo::getEnableStatus);
+
+                    if (hasEnabledField && StringUtils.isBlank(fieldVo.getReviewerIds())) {
+                        return DataResult.failureMessage("请选择评审人");
+                    }
+                }
             }
             // 校验评审人
             Set<String> reviewerIdSet = fieldVoList.stream()
