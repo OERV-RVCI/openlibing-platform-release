@@ -89,7 +89,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         if (!userId.equals(reviewEntity.getDecisionUserId())) {
             return DataResult.failureMessage("您不是该发布评审单的发布决策人，无权限操作");
         }
-        if (reviewEntity.getDecisionStatus() == 1 || reviewEntity.getReviewStatus() != 0) {
+        if (reviewEntity.getDecisionStatus().equals(1) || !reviewEntity.getReviewStatus().equals(0)) {
             return DataResult.failureMessage("该发布评审单已发布决策，请勿重复操作");
         }
         // 3.触发发布流水线

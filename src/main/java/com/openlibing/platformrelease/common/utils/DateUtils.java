@@ -84,10 +84,9 @@ public class DateUtils extends org.apache.commons.lang3.time.DateUtils {
      */
     public static boolean isToday(Long timeStamp) {
         if (timeStamp != null) {
-            Long now = System.currentTimeMillis();
-            if (now / (1000 * 60 * 60 * 24) == timeStamp / (1000 * 60 * 60 * 24)) {
-                return true;
-            }
+            Long now = System.currentTimeMillis() / (1000 * 60 * 60 * 24);
+            Long timeStampForm = timeStamp / (1000 * 60 * 60 * 24);
+            return now.equals(timeStampForm);
         }
         return false;
     }
@@ -102,9 +101,9 @@ public class DateUtils extends org.apache.commons.lang3.time.DateUtils {
         if (timeStamp != null) {
             Calendar cal = Calendar.getInstance();
             cal.add(Calendar.DAY_OF_YEAR, -1);
-            if (cal.getTimeInMillis() / (1000 * 60 * 60 * 24) == timeStamp / (1000 * 60 * 60 * 24)) {
-                return true;
-            }
+            Long nowCal = cal.getTimeInMillis() / (1000 * 60 * 60 * 24);
+            Long timeStampForm = timeStamp / (1000 * 60 * 60 * 24);
+            return nowCal.equals(timeStampForm);
         }
         return false;
     }
