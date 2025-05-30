@@ -1,6 +1,7 @@
 package com.openlibing.platformrelease.business.vo.base;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.openlibing.platformrelease.business.dto.base.ReleaseFieldReviewDTO;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -71,6 +72,9 @@ public class ReleaseReviewVo implements Serializable {
 	// 病毒扫描执行状态（0：待执行，1：执行中，2：执行成功，3：执行失败）
 	private Integer virusScanStatus;
 
+	// 发布评审执行状态（0：待执行，1：执行中，2：执行成功，3：执行失败）
+	private Integer releaseReviewStatus;
+
 	// 发布决策内容
 	private String decisionContent;
 
@@ -93,5 +97,7 @@ public class ReleaseReviewVo implements Serializable {
 	// 病毒扫描结果
 	private Map<String, Integer> ScanVirusScanVoSum;
 	private List<ReleaseReviewVirusScanVo> scanVirusScanVoList;
+
+	List<ReleaseFieldReviewDTO> fieldReviewDTOList;
 
 }

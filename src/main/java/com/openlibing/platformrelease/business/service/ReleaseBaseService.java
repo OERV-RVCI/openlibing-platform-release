@@ -1,6 +1,7 @@
 package com.openlibing.platformrelease.business.service;
 
 import com.openlibing.common.pojo.response.DataResult;
+import com.openlibing.platformrelease.business.dto.base.ReleaseFieldItemsReviewDTO;
 import com.openlibing.platformrelease.business.dto.base.ReleaseReviewDTO;
 import com.openlibing.platformrelease.business.query.RepoPageQuery;
 import com.openlibing.platformrelease.business.query.ReviewPageQuery;
@@ -32,4 +33,6 @@ public interface ReleaseBaseService {
     DataResult<PageData<ReleaseReviewVo>> queryReleaseReviewPage(String userId, String projectId, ReviewPageQuery query);
 
     DataResult<ReleaseReviewVo> queryReleaseReviewDetail(String userId, String projectId, Integer reviewId);
+
+    DataResult<Integer> updateFieldItemsReview(String userId, String projectId, ReleaseFieldItemsReviewDTO dto);
 }

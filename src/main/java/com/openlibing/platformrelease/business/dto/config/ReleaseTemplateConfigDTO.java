@@ -1,12 +1,14 @@
 package com.openlibing.platformrelease.business.dto.config;
 
 import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
-import lombok.Data;
-
+import com.openlibing.platformrelease.business.vo.config.ReleaseFieldVo;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+
 import java.io.Serializable;
+import java.util.List;
 import java.util.Set;
 
 
@@ -47,9 +49,6 @@ public class ReleaseTemplateConfigDTO implements Serializable {
 	@NotNull(message = "是否执行病毒扫描不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private Integer haveVirusScan;
 
-	// 是否执行多人评审（0：否，1：是）
-	private Integer haveReview;
-
 	// 软件包下载途径（1：华为云OBS）
 	private Integer softwareDownloadType;
 
@@ -65,6 +64,11 @@ public class ReleaseTemplateConfigDTO implements Serializable {
 	// obs桶名称
 	private String obsBucketName;
 
+	// 是否执行多人评审（0：否，1：是）
+	private Integer haveReview;
+
+	// 多人评审内容
+	private List<ReleaseFieldVo> fieldVoList;
 
 	// 模板关联的仓库ID
 	@NotEmpty(message = "模板关联的仓库ID不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})

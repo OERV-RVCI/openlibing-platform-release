@@ -1,7 +1,9 @@
 package com.openlibing.platformrelease.business.controller;
 
 
+import com.openlibing.common.aspect.logapi.LogApi;
 import com.openlibing.common.pojo.response.DataResult;
+import com.openlibing.platformrelease.business.dto.base.ReleaseFieldItemsReviewDTO;
 import com.openlibing.platformrelease.business.dto.base.ReleaseReviewDTO;
 import com.openlibing.platformrelease.business.query.RepoPageQuery;
 import com.openlibing.platformrelease.business.query.ReviewPageQuery;
@@ -19,6 +21,8 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+
+import static com.openlibing.platformrelease.common.constants.LogOperationAndModule.*;
 
 /**
  * Description: 发布基础功能
@@ -118,6 +122,24 @@ public class ReleaseBaseController {
                                                @RequestParam(value = "projectId") String projectId,
                                                @RequestParam(value = "reviewId", required = false) Integer reviewId) {
         return releaseBaseService.queryReleaseReviewDetail(userId, projectId, reviewId);
+    }
+
+    /**
+     * 评审评审单评审项
+     *
+     * @param userId
+     * @param projectId
+     * @param dto
+     * @return
+     */
+    @RequiresPermissions
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_REVIEW, operation =
+            UPDATE_RELEASE_FIELD_ITEMS_REVIEW)
+    @PostMapping("/updateFieldItemsReview")
+    public DataResult<Integer> updateFieldItemsReview(@RequestParam(value = "userId") String userId,
+                                                      @RequestParam(value = "projectId") String projectId,
+                                                      @RequestBody @Validated ReleaseFieldItemsReviewDTO dto) {
+        return releaseBaseService.updateFieldItemsReview(userId, projectId, dto);
     }
 
 }

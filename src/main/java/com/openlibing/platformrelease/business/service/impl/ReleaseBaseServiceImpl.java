@@ -1,16 +1,25 @@
 package com.openlibing.platformrelease.business.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.openlibing.common.pojo.response.DataResult;
+import com.openlibing.platformrelease.business.dto.base.ReleaseFieldItemsReviewDTO;
+import com.openlibing.platformrelease.business.dto.base.ReleaseFieldReviewDTO;
 import com.openlibing.platformrelease.business.dto.base.ReleaseReviewDTO;
+import com.openlibing.platformrelease.business.entity.base.ReleaseFieldItemsReviewEntity;
+import com.openlibing.platformrelease.business.entity.base.ReleaseFieldReviewEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewVirusScanEntity;
 import com.openlibing.platformrelease.business.entity.config.ReleaseGroupEntity;
 import com.openlibing.platformrelease.business.entity.config.ReleaseTemplateEntity;
 import com.openlibing.platformrelease.business.entity.config.ReleaseTemplateRepoEntity;
 import com.openlibing.platformrelease.business.enums.DelFlagEnum;
+import com.openlibing.platformrelease.business.enums.ExecuteStatusEnum;
+import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
+import com.openlibing.platformrelease.business.mapper.base.ReleaseFieldItemsReviewDao;
+import com.openlibing.platformrelease.business.mapper.base.ReleaseFieldReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseGroupDao;
@@ -27,13 +36,14 @@ import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseTemplateVo;
 import com.openlibing.platformrelease.common.page.PageData;
 import com.openlibing.platformrelease.common.utils.ConvertUtils;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import jakarta.annotation.Resource;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -57,6 +67,10 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     private ReleaseTemplateRepoDao releaseTemplateRepoDao; // 发布模板仓库关联
     @Resource
     private ReleaseReviewVirusScanDao releaseReviewVirusScanDao; // 发布评审单病毒扫描详情
+    @Resource
+    private ReleaseFieldReviewDao releaseFieldReviewDao;// 评审单评审领域表
+    @Resource
+    private ReleaseFieldItemsReviewDao releaseFieldItemReviewDao;// 评审单评审项表
 
     @Autowired
     private ReleaseDecisionServiceImpl releaseDecisionServiceImpl;
@@ -148,6 +162,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
      * @param dto
      * @return
      */
+    @Transactional(rollbackFor = Exception.class)
     @Override
     public DataResult<Integer> addReleaseReview(String userId, String projectId, ReleaseReviewDTO dto) {
         try {
@@ -240,6 +255,35 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             reviewVo.setScanVirusScanVoSum(scanVirusScanVoSum);
         }
 
+        // 查询多人评审内容
+        if (YesOrNoEnum.YES.getCode().equals(reviewEntity.getHaveReview())) {
+            // 查询多人评审领域
+            List<ReleaseFieldReviewEntity> fieldReviewEntityList = releaseFieldReviewDao.selectList(
+                    new LambdaQueryWrapper<ReleaseFieldReviewEntity>()
+                            .eq(ReleaseFieldReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                            .eq(ReleaseFieldReviewEntity::getReviewId, reviewId)
+            );
+            // 查询多人评审项
+            List<ReleaseFieldItemsReviewEntity> fieldItemsReviewEntityList = releaseFieldItemReviewDao.selectList(
+                    new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>()
+                            .eq(ReleaseFieldItemsReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                            .eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewId)
+            );
+            // 构建并设置多人评审内容
+            if (CollectionUtils.isNotEmpty(fieldReviewEntityList) && CollectionUtils.isNotEmpty(fieldItemsReviewEntityList)) {
+                List<ReleaseFieldReviewDTO> fieldReviewDTOList = ConvertUtils.sourceToTarget(fieldReviewEntityList, ReleaseFieldReviewDTO.class);
+                List<ReleaseFieldItemsReviewDTO> fieldItemsReviewDTOList = ConvertUtils.sourceToTarget(fieldItemsReviewEntityList, ReleaseFieldItemsReviewDTO.class);
+
+                Map<Integer, List<ReleaseFieldItemsReviewDTO>> fieldItemsMap = fieldItemsReviewDTOList.stream()
+                        .collect(Collectors.groupingBy(ReleaseFieldItemsReviewDTO::getFieldId));
+                fieldReviewDTOList.forEach(vo ->
+                        vo.setFieldItemsReviewList(fieldItemsMap.getOrDefault(vo.getId(), Collections.emptyList()))
+                );
+
+                reviewVo.setFieldReviewDTOList(fieldReviewDTOList);
+            }
+        }
+
         return DataResult.successData(reviewVo);
     }
 
@@ -259,5 +303,55 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         scanVirusScanVoSum.put("fail", (int) failCount);
 
         return scanVirusScanVoSum;
+    }
+
+    /**
+     * 评审评审单评审项
+     *
+     * @param userId
+     * @param projectId
+     * @param dto
+     * @return
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public DataResult<Integer> updateFieldItemsReview(String userId, String projectId, ReleaseFieldItemsReviewDTO dto) {
+        ReleaseFieldItemsReviewEntity fieldItemsReviewEntity = releaseFieldItemReviewDao.selectOne(
+                new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>()
+                        .eq(ReleaseFieldItemsReviewEntity::getId, dto.getId())
+                        .eq(ReleaseFieldItemsReviewEntity::getProjectId, projectId)
+        );
+        if (fieldItemsReviewEntity == null) {
+            return DataResult.failureMessage("评审项不存在");
+        }
+        if (!Objects.equals(fieldItemsReviewEntity.getReviewerId(), userId)) {
+            return DataResult.failureMessage("无权限修改");
+        }
+        if (fieldItemsReviewEntity.getItemStatus() == 1) {
+            return DataResult.failureMessage("该评审项已通过，请勿重复操作");
+        }
+        fieldItemsReviewEntity.setItemComment(dto.getItemComment());
+        fieldItemsReviewEntity.setItemStatus(dto.getItemStatus());
+        releaseFieldItemReviewDao.updateById(fieldItemsReviewEntity);
+
+        // 查询当前评审单下的所有有效评审项
+        List<ReleaseFieldItemsReviewEntity> fieldItemsReviewEntityList = releaseFieldItemReviewDao.selectList(
+                new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>()
+                        .eq(ReleaseFieldItemsReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                        .eq(ReleaseFieldItemsReviewEntity::getReviewId, fieldItemsReviewEntity.getReviewId())
+        );
+        Set<Integer> itemStatusSet = fieldItemsReviewEntityList.stream()
+                .map(ReleaseFieldItemsReviewEntity::getItemStatus)
+                .collect(Collectors.toSet());
+        int releaseReviewStatus = ExecuteStatusEnum.calculateStatus(itemStatusSet);
+
+        // 更新最终状态
+        releaseReviewDao.update(
+                new LambdaUpdateWrapper<ReleaseReviewEntity>()
+                        .eq(ReleaseReviewEntity::getId, fieldItemsReviewEntity.getReviewId())
+                        .eq(ReleaseReviewEntity::getProjectId, fieldItemsReviewEntity.getProjectId())
+                        .set(ReleaseReviewEntity::getReleaseReviewStatus, releaseReviewStatus)
+        );
+        return DataResult.successData(fieldItemsReviewEntity.getId());
     }
 }
