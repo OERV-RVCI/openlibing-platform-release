@@ -1,0 +1,248 @@
+package com.openlibing.platformrelease.business.service.impl;
+
+import cn.hutool.core.date.DateTime;
+import com.obs.services.ObsClient;
+import com.obs.services.exception.ObsException;
+import com.obs.services.model.BucketStorageInfo;
+import com.obs.services.model.ListObjectsRequest;
+import com.obs.services.model.ObjectListing;
+import com.openlibing.common.pojo.response.DataResult;
+import com.openlibing.common.security.security.SecurityUtil;
+import com.openlibing.common.utils.ObsUtil;
+import com.openlibing.platformrelease.business.entity.base.HwProjectEntity;
+import com.openlibing.platformrelease.business.enums.BuketStatusEnum;
+import com.openlibing.platformrelease.business.mapper.HwProjectInfoMapper;
+import jakarta.servlet.http.HttpServletResponse;
+import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import com.openlibing.platformrelease.business.entity.ObsInfo;
+import com.openlibing.platformrelease.business.mapper.ObsInfoMapper;
+import com.openlibing.platformrelease.business.service.ObsInfoService;
+
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * obs_info;(obs_info)表服务实现类
+ *
+ * @author : http://www.chiner.pro
+ * @date : 2025-6-25
+ */
+@Service
+public class ObsInfoServiceImpl implements ObsInfoService {
+
+    @Value("${obs.endpoint}")
+    private String obsEndPoint;
+
+
+    @Value("${security.part1}")
+    private String part1;
+
+    @Autowired
+    private ObsInfoMapper obsInfoMapper;
+
+    @Autowired
+    private HwProjectInfoMapper hwProjectInfoMapper;
+
+    // 日志记录器，用于记录日志信息
+    private static final Logger LOGGER = LoggerFactory.getLogger(ObsInfoServiceImpl.class);
+
+    /**
+     * 通过ID查询单条数据
+     *
+     * @param id 主键
+     * @return 实例对象
+     */
+    public ObsInfo queryById(Integer id) {
+        return obsInfoMapper.queryById(id);
+    }
+
+    /**
+     * 新增数据
+     *
+     * @param obsInfo 实例对象
+     * @return 实例对象
+     */
+    public ObsInfo insert(ObsInfo obsInfo) {
+        obsInfoMapper.insert(obsInfo);
+        return obsInfo;
+    }
+
+    /**
+     * 更新数据
+     *
+     * @param obsInfo  实例对象
+     * @param userName
+     * @param userId
+     * @return 实例对象
+     */
+    public DataResult update(ObsInfo obsInfo, String userName, String userId) {
+        obsInfo.setUpdateTime(new DateTime());
+        obsInfo.setCreatedBy(userName);
+        obsInfoMapper.update(obsInfo);
+        return DataResult.successMessage("buket update success");
+    }
+
+    /**
+     * 通过主键删除数据
+     *
+     * @param id 主键
+     * @return 是否成功
+     */
+    public boolean deleteById(Integer id) {
+        int total = obsInfoMapper.deleteById(id);
+        return total > 0;
+    }
+
+    /**
+     * obs对象下载
+     *
+     * @param fileName
+     * @param bucketName
+     * @param projectId
+     * @param response
+     * @return
+     */
+    @Override
+    public DataResult downloadFile(String fileName, String bucketName, int projectId, HttpServletResponse response) {
+        getExportData2OBS(fileName, bucketName, projectId, response);
+        return DataResult.successMessage("success");
+    }
+
+    /**
+     * 获取桶列表信息
+     *
+     * @param obsInfo
+     * @return
+     */
+    @Override
+    public DataResult queryBuket(ObsInfo obsInfo) {
+        obsInfo.setOffset((obsInfo.getPageNum() - 1) * obsInfo.getPageSize());
+        List<ObsInfo> obsInfos = obsInfoMapper.queryAllByLimit(obsInfo);
+        long count = obsInfoMapper.count(obsInfo);
+        Map<String, Object> map = new HashMap<>();
+        map.put("count", count);
+        map.put("data", obsInfos);
+        return DataResult.successData(map);
+    }
+
+    @Override
+    public void syncProjectOBSBukets() {
+        List<HwProjectEntity> hwProjectEntities = hwProjectInfoMapper.queryHwProjectInfo(null);
+        hwProjectEntities.forEach(hwProjectEntity -> {
+            getOBSBukets(hwProjectEntity);
+        });
+    }
+
+    @Override
+    public DataResult queryBuket1() {
+        syncProjectOBSBukets();
+        return DataResult.successMessage("success");
+    }
+
+
+    @Override
+    public DataResult queryBuketFileInfo(ObsInfo obsInfo) {
+        try {
+            List<HwProjectEntity> hwProjectEntities = hwProjectInfoMapper.queryHwProjectInfo(obsInfo.getProjectid());
+            if (CollectionUtils.isEmpty(hwProjectEntities)) {
+                return DataResult.failureMessage("项目信息不存在");
+            }
+            ObsClient obsClient = getObsClient(hwProjectEntities.get(0));
+            ListObjectsRequest request = new ListObjectsRequest(obsInfo.getBucketname());
+            String filePath = obsInfo.getFilePath();
+            if (StringUtils.isNotBlank(filePath)) {
+                if (!filePath.endsWith("/")) {
+                    filePath += "/";
+                }
+                request.setPrefix(filePath);
+            }
+            request.setDelimiter("/");
+            ObjectListing result = obsClient.listObjects(request);
+            int total = result.getObjectSummaries().size() + result.getCommonPrefixes().size();
+            request.setMaxKeys(obsInfo.getPageSize());
+            if (obsInfo.getPageNum() == 1) {
+                request.setMarker("");
+            } else {
+                request.setMarker(obsInfo.getPrevMarker());
+            }
+            request.setMaxKeys(obsInfo.getPageSize());
+            result = obsClient.listObjects(request);
+            HashMap<String, Object> hashMap = new HashMap<>();
+            hashMap.put("total", total);
+            hashMap.put("pageDate", result);
+            return DataResult.successData(hashMap);
+
+        } catch (ObsException e) {
+            return DataResult.failureMessage("OBS操作失败: " + e.getErrorMessage());
+        } catch (Exception e) {
+            return DataResult.failureMessage("系统异常: " + e.getMessage());
+        }
+    }
+
+
+    /**
+     * 定时任务获取项目的桶数据
+     */
+    public void getOBSBukets(HwProjectEntity hwProjectEntity) {
+        ObsClient obsClient = getObsClient(hwProjectEntity);
+        if (!CollectionUtils.isEmpty(obsClient.listBuckets())) {
+            obsClient.listBuckets().forEach(buket -> {
+                ObsInfo obsInfo = new ObsInfo();
+                obsInfo.setBucketname(buket.getBucketName());
+                // 默认桶不开启
+                obsInfo.setStatus(BuketStatusEnum.NO.getCode());
+                obsInfo.setProjectid(hwProjectEntity.getProjectId());
+                obsInfo.setCreatedTime(new DateTime());
+                obsInfo.setUpdateTime(new DateTime());
+                obsInfoMapper.insert(obsInfo);
+            });
+        }
+    }
+
+    private ObsClient getObsClient(HwProjectEntity hwProjectEntity) {
+        String[] split = obsEndPoint.split("\\.");
+        //不同华为项目构建新的endpoint
+        String newEndPoint = split[0] + "." + hwProjectEntity.getRegion() + "." + split[2] + "." + split[3];
+        ObsClient obsClient = ObsUtil.createObsClient(SecurityUtil.decrypt(hwProjectEntity.getAk(), part1),
+                SecurityUtil.decrypt(hwProjectEntity.getSk(), part1), newEndPoint);
+        return obsClient;
+    }
+
+    /**
+     * 对象存储 下载
+     *
+     * @param objectKey
+     * @param projectId
+     * @return
+     */
+    public void getExportData2OBS(String objectKey, String bucketName, int projectId, HttpServletResponse response) {
+        // 从对象存储服务器流式下载文件
+        List<HwProjectEntity> hwProjectEntities = hwProjectInfoMapper.queryHwProjectInfo(projectId);
+        if (CollectionUtils.isEmpty(hwProjectEntities)) {
+            return;
+        }
+        ObsClient obsClient = getObsClient(hwProjectEntities.get(0));
+        try (InputStream input = obsClient.getObject(bucketName, objectKey).getObjectContent()) {
+            // 设置响应头
+            response.setContentType("application/octet-stream");
+            response.setHeader("Content-Disposition", "inline; filename=" + objectKey);
+            // 流式传输
+            byte[] buffer = new byte[8192];
+            int bytesRead;
+            while ((bytesRead = input.read(buffer)) != -1) {
+                response.getOutputStream().write(buffer, 0, bytesRead);
+            }
+            response.flushBuffer();
+        } catch (Exception e) {
+            LOGGER.error("下载obs对象失败------------：{}", e.getMessage());
+        }
+    }
+}
