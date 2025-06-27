@@ -31,7 +31,7 @@
                 and id = #{entity.id}
             </if>
             <if test="entity.projectId != null and entity.projectId != ''">
-                and projectId = #{entity.projectId}
+                and project_id = #{entity.projectId}
             </if>
             <if test="entity.bucketName != null and entity.bucketName != ''">
                 and bucketName = #{entity.bucketName}
@@ -59,7 +59,7 @@
                 and id = #{entity.id}
             </if>
             <if test="entity.projectId != null and entity.projectId != ''">
-                and projectId = #{entity.projectId}
+                and project_id = #{entity.projectId}
             </if>
             <if test="entity.bucketName != null and entity.bucketName != ''">
                 and bucketName = #{entity.bucketName}
@@ -94,7 +94,7 @@
     
     <!-- 批量新增数据 -->
     <insert id="insertBatch" keyProperty="id" useGeneratedKeys="true">
-        insert into obs_info(id,projectId,bucketName,create_time,policy,status)
+        insert into obs_info(id,project_id,bucketName,create_time,policy,status)
         values
         <foreach collection="entities" item="entity" separator=",">
             (#{entity.id},#{entity.projectId},#{entity.bucketName},#{entity.createdTime},#{entity.policy},#{entity.status})
@@ -127,7 +127,7 @@
             <if test="entity.bucketName != null and entity.bucketName != ''">
                 bucket_name = #{entity.bucketName},
             </if>
-            <if test="entity.createdTime != null and entity.createdTime != ''">
+            <if test="entity.createdTime != null">
                 create_time = #{entity.createdTime},
             </if>
             <if test="entity.policy != null and entity.policy != ''">
@@ -139,7 +139,7 @@
             <if test="entity.createdBy != null and entity.createdBy != ''">
                 created_by = #{entity.createdBy},
             </if>
-            <if test="entity.updateTime != null and entity.updateTime != ''">
+            <if test="entity.updateTime != null">
                 update_time = #{entity.updateTime}
             </if>
         </set>

@@ -86,9 +86,12 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     public DataResult update(ObsInfo obsInfo, String userName, String userId) {
         obsInfo.setUpdateTime(new DateTime());
         obsInfo.setCreatedBy(userName);
-        obsInfoMapper.update(obsInfo);
+        int update = obsInfoMapper.update(obsInfo);
+        if (update>0){
+            return DataResult.successMessage("buket update success");
+        }
         System.out.println("userName---------------------------------"+userName);
-        return DataResult.successMessage("buket update success");
+        return DataResult.failureMessage("buket update error");
     }
 
     /**
