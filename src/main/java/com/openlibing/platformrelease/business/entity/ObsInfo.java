@@ -1,5 +1,6 @@
 package com.openlibing.platformrelease.business.entity;
 
+import cn.hutool.core.date.DateTime;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -23,11 +24,11 @@ public class ObsInfo implements Serializable, Cloneable {
     /**
      * openlibing项目
      */
-    private Integer projectid;
+    private Integer projectId;
     /**
      * 桶名称
      */
-    private String bucketname;
+    private String bucketName;
     /**
      * 创建时间
      */

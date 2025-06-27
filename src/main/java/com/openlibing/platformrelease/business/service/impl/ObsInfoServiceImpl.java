@@ -87,6 +87,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
         obsInfo.setUpdateTime(new DateTime());
         obsInfo.setCreatedBy(userName);
         obsInfoMapper.update(obsInfo);
+        System.out.println("userName---------------------------------"+userName);
         return DataResult.successMessage("buket update success");
     }
 
@@ -151,12 +152,12 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     @Override
     public DataResult queryBuketFileInfo(ObsInfo obsInfo) {
         try {
-            List<HwProjectEntity> hwProjectEntities = hwProjectInfoMapper.queryHwProjectInfo(obsInfo.getProjectid());
+            List<HwProjectEntity> hwProjectEntities = hwProjectInfoMapper.queryHwProjectInfo(obsInfo.getProjectId());
             if (CollectionUtils.isEmpty(hwProjectEntities)) {
                 return DataResult.failureMessage("项目信息不存在");
             }
             ObsClient obsClient = getObsClient(hwProjectEntities.get(0));
-            ListObjectsRequest request = new ListObjectsRequest(obsInfo.getBucketname());
+            ListObjectsRequest request = new ListObjectsRequest(obsInfo.getBucketName());
             String filePath = obsInfo.getFilePath();
             if (StringUtils.isNotBlank(filePath)) {
                 if (!filePath.endsWith("/")) {
@@ -196,10 +197,10 @@ public class ObsInfoServiceImpl implements ObsInfoService {
         if (!CollectionUtils.isEmpty(obsClient.listBuckets())) {
             obsClient.listBuckets().forEach(buket -> {
                 ObsInfo obsInfo = new ObsInfo();
-                obsInfo.setBucketname(buket.getBucketName());
+                obsInfo.setBucketName(buket.getBucketName());
                 // 默认桶不开启
                 obsInfo.setStatus(BuketStatusEnum.NO.getCode());
-                obsInfo.setProjectid(hwProjectEntity.getProjectId());
+                obsInfo.setProjectId(hwProjectEntity.getProjectId());
                 obsInfo.setCreatedTime(new DateTime());
                 obsInfo.setUpdateTime(new DateTime());
                 obsInfoMapper.insert(obsInfo);
