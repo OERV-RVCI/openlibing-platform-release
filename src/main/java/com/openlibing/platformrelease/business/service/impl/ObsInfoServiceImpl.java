@@ -95,7 +95,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
         obsInfo.setUpdateTime(sdf.format(new Date()));
         obsInfo.setCreatedBy(userName);
         int update = obsInfoMapper.update(obsInfo);
-        if (update>0){
+        if (update > 0) {
             return DataResult.successMessage("buket update success");
         }
         return DataResult.failureMessage("buket update error");
@@ -134,7 +134,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
         if (checked == 0) {
             return DataResult.failureMessage("buket no permission");
         }
-        if (StringUtils.isBlank(obsInfo.getType())){
+        if (StringUtils.isBlank(obsInfo.getType())) {
             obsInfo.setStatus(BuketStatusEnum.YES.getCode());
         }
         obsInfo.setOffset((obsInfo.getPageNum() - 1) * obsInfo.getPageSize());
@@ -182,6 +182,11 @@ public class ObsInfoServiceImpl implements ObsInfoService {
                 request.setPrefix(filePath);
             }
             request.setDelimiter("/");
+            ObjectListing result = obsClient.listObjects(request);
+            List<S3Object> objectSummaries = result.getObjectSummaries();
+            String finalFilePath = filePath;
+            objectSummaries = objectSummaries.stream().filter(obj -> !obj.getObjectKey().equals(finalFilePath)).collect(Collectors.toList());
+            int total = objectSummaries.size() + result.getCommonPrefixes().size();
             request.setMaxKeys(obsInfo.getPageSize());
             if (obsInfo.getPageNum() == 1) {
                 request.setMarker("");
@@ -189,11 +194,9 @@ public class ObsInfoServiceImpl implements ObsInfoService {
                 request.setMarker(obsInfo.getPrevMarker());
             }
             request.setMaxKeys(obsInfo.getPageSize());
-            ObjectListing result = obsClient.listObjects(request);
-            List<S3Object> objectSummaries = result.getObjectSummaries();
-            String finalFilePath = filePath;
-            objectSummaries = objectSummaries.stream().filter(obj->!obj.getObjectKey().equals(finalFilePath)).collect(Collectors.toList());
-            int total = objectSummaries.size() + result.getCommonPrefixes().size();
+            result = obsClient.listObjects(request);
+            objectSummaries = result.getObjectSummaries();
+            objectSummaries = objectSummaries.stream().filter(obj -> !obj.getObjectKey().equals(finalFilePath)).collect(Collectors.toList());
             HashMap<String, Object> hashMap = new HashMap<>();
             hashMap.put("total", total);
             hashMap.put("pageDate", result);
