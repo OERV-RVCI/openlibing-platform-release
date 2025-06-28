@@ -8,6 +8,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
+import java.sql.Timestamp;
 import java.util.Date;
 
 /**
@@ -32,12 +33,12 @@ public class ObsInfo implements Serializable, Cloneable {
     /**
      * 创建时间
      */
-    private Date createdTime;
+    private String createdTime;
 
     /**
      * 创建时间
      */
-    private Date updateTime;
+    private String updateTime;
     /**
      * 桶策略
      */

@@ -1,10 +1,10 @@
 package com.openlibing.platformrelease.business.service.impl;
 
-import cn.hutool.core.date.DateTime;
 import com.obs.services.ObsClient;
 import com.obs.services.exception.ObsException;
 import com.obs.services.model.ListObjectsRequest;
 import com.obs.services.model.ObjectListing;
+import com.obs.services.model.S3Object;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.common.utils.ObsUtil;
@@ -24,9 +24,12 @@ import com.openlibing.platformrelease.business.mapper.obs.ObsInfoMapper;
 import com.openlibing.platformrelease.business.service.ObsInfoService;
 
 import java.io.InputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * obs_info;(obs_info)表服务实现类
@@ -52,6 +55,8 @@ public class ObsInfoServiceImpl implements ObsInfoService {
 
     // 日志记录器，用于记录日志信息
     private static final Logger LOGGER = LoggerFactory.getLogger(ObsInfoServiceImpl.class);
+
+    private static final SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
 
     /**
      * 通过ID查询单条数据
@@ -87,7 +92,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
         if (checked == 0) {
             return DataResult.successMessage("buket no permission");
         }
-        obsInfo.setUpdateTime(new DateTime());
+        obsInfo.setUpdateTime(sdf.format(new Date()));
         obsInfo.setCreatedBy(userName);
         int update = obsInfoMapper.update(obsInfo);
         if (update>0){
@@ -177,8 +182,6 @@ public class ObsInfoServiceImpl implements ObsInfoService {
                 request.setPrefix(filePath);
             }
             request.setDelimiter("/");
-            ObjectListing result = obsClient.listObjects(request);
-            int total = result.getObjectSummaries().size() + result.getCommonPrefixes().size();
             request.setMaxKeys(obsInfo.getPageSize());
             if (obsInfo.getPageNum() == 1) {
                 request.setMarker("");
@@ -186,12 +189,16 @@ public class ObsInfoServiceImpl implements ObsInfoService {
                 request.setMarker(obsInfo.getPrevMarker());
             }
             request.setMaxKeys(obsInfo.getPageSize());
-            result = obsClient.listObjects(request);
+            ObjectListing result = obsClient.listObjects(request);
+            List<S3Object> objectSummaries = result.getObjectSummaries();
+            String finalFilePath = filePath;
+            objectSummaries = objectSummaries.stream().filter(obj->!obj.getObjectKey().equals(finalFilePath)).collect(Collectors.toList());
+            int total = objectSummaries.size() + result.getCommonPrefixes().size();
             HashMap<String, Object> hashMap = new HashMap<>();
             hashMap.put("total", total);
             hashMap.put("pageDate", result);
+            hashMap.put("objectSummaries", objectSummaries);
             return DataResult.successData(hashMap);
-
         } catch (ObsException e) {
             return DataResult.failureMessage("OBS操作失败: " + e.getErrorMessage());
         } catch (Exception e) {
@@ -212,8 +219,8 @@ public class ObsInfoServiceImpl implements ObsInfoService {
                 // 默认桶不开启
                 obsInfo.setStatus(BuketStatusEnum.NO.getCode());
                 obsInfo.setProjectId(hwProjectEntity.getProjectId());
-                obsInfo.setCreatedTime(new DateTime());
-                obsInfo.setUpdateTime(new DateTime());
+                obsInfo.setCreatedTime(sdf.format(new Date()));
+                obsInfo.setUpdateTime(sdf.format(new Date()));
                 obsInfoMapper.insert(obsInfo);
             });
         }

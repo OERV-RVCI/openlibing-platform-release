@@ -6,8 +6,8 @@
         <result property="id" column="id" jdbcType="INTEGER"/>
         <result property="projectId" column="project_id" jdbcType="INTEGER"/>
         <result property="bucketName" column="bucket_name" jdbcType="VARCHAR"/>
-        <result property="createdTime" column="created_time" jdbcType="DATE"/>
-        <result property="updateTime" column="update_time" jdbcType="DATE"/>
+        <result property="createdTime" column="created_time" jdbcType="VARCHAR"/>
+        <result property="updateTime" column="update_time" jdbcType="VARCHAR"/>
         <result property="policy" column="policy" jdbcType="VARCHAR"/>
         <result property="status" column="status" jdbcType="VARCHAR"/>
         <result property="createdBy" column="created_by" jdbcType="VARCHAR"/>
@@ -34,7 +34,7 @@
                 and project_id = #{entity.projectId}
             </if>
             <if test="entity.bucketName != null and entity.bucketName != ''">
-                and bucketName = #{entity.bucketName}
+                AND bucket_name LIKE CONCAT('%', #{entity.bucketName}, '%')
             </if>
             <if test="entity.createdTime != null and entity.createdTime != ''">
                 and create_time = #{entity.createdTime}
