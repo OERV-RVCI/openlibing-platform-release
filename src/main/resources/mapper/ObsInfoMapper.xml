@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
-<mapper namespace="com.openlibing.platformrelease.business.mapper.ObsInfoMapper">
+<mapper namespace="com.openlibing.platformrelease.business.mapper.obs.ObsInfoMapper">
     <resultMap type="com.openlibing.platformrelease.business.entity.ObsInfo" id="ObsInfoMap">
         <result property="id" column="id" jdbcType="INTEGER"/>
-        <result property="projectId" column="projectId" jdbcType="INTEGER"/>
-        <result property="bucketName" column="bucketName" jdbcType="VARCHAR"/>
+        <result property="projectId" column="project_id" jdbcType="INTEGER"/>
+        <result property="bucketName" column="bucket_name" jdbcType="VARCHAR"/>
         <result property="createdTime" column="created_time" jdbcType="DATE"/>
         <result property="updateTime" column="update_time" jdbcType="DATE"/>
         <result property="policy" column="policy" jdbcType="VARCHAR"/>
@@ -16,7 +16,7 @@
     <!-- 通过ID查询单条数据 -->
     <select id="queryById" resultMap="ObsInfoMap">
         select
-            id,projectId,bucketName,created_time,policy,status,update_time,created_by
+            id,project_id,bucket_name,created_time,policy,status,update_time,created_by
         from obs_info
         where id = #{id}
     </select>
@@ -24,7 +24,7 @@
     <!--分页查询指定行数据-->
     <select id="queryAllByLimit" resultMap="ObsInfoMap">
         select
-            id,projectId,bucketName,created_time,policy,status,update_time,created_by
+            id,project_id,bucket_name,created_time,policy,status,update_time,created_by
         from obs_info
         <where>
             <if test="entity.id != null and entity.id != ''">
@@ -62,7 +62,7 @@
                 and project_id = #{entity.projectId}
             </if>
             <if test="entity.bucketName != null and entity.bucketName != ''">
-                and bucketName = #{entity.bucketName}
+                and bucket_name = #{entity.bucketName}
             </if>
             <if test="entity.createdTime != null and entity.createdTime != ''">
                 and create_time = #{entity.createdTime}
@@ -78,7 +78,7 @@
     
     <!--新增数据-->
     <insert id="insert" keyProperty="id" useGeneratedKeys="true">
-        insert into obs_info(id,projectId,bucketName,create_time,policy,status,update_time,created_by)
+        insert into obs_info(id,project_id,bucketName,create_time,policy,status,update_time,created_by)
         values (
                    #{entity.id},
                    #{entity.projectId},
@@ -94,7 +94,7 @@
     
     <!-- 批量新增数据 -->
     <insert id="insertBatch" keyProperty="id" useGeneratedKeys="true">
-        insert into obs_info(id,project_id,bucketName,create_time,policy,status)
+        insert into obs_info(id,project_id,bucket_name,create_time,policy,status)
         values
         <foreach collection="entities" item="entity" separator=",">
             (#{entity.id},#{entity.projectId},#{entity.bucketName},#{entity.createdTime},#{entity.policy},#{entity.status})
@@ -103,7 +103,7 @@
     
     <!-- 批量新增或按主键更新数据 -->
     <insert id="insertOrUpdateBatch" keyProperty="id" useGeneratedKeys="true">
-        insert into obs_info(id,projectId,bucketName,created_time,policy,status)
+        insert into obs_info(id,project_id,bucket_name,created_time,policy,status)
         values
         <foreach collection="entities" item="entity" separator=",">
             (#{entity.id},#{entity.projectId},#{entity.bucketName},#{entity.createdTime},#{entity.policy},#{entity.status})

@@ -1,12 +1,12 @@
-package com.openlibing.platformrelease.business.mapper;
+package com.openlibing.platformrelease.business.mapper.obs;
 
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.springframework.data.domain.Pageable;
 import com.openlibing.platformrelease.business.entity.ObsInfo;
+import org.apache.ibatis.annotations.Select;
 
- /**
+/**
  * obs_info;(obs_info)表数据库访问层
  * @author : http://www.chiner.pro
  * @date : 2025-6-25
@@ -69,4 +69,32 @@ public interface ObsInfoMapper{
      * @return 影响行数
      */
     int deleteById(Integer id);
+
+    /**
+     * 操作桶白名单,系统管理员和项目管理员可以操作
+     * @param userId
+     * @param projectId
+     * @return
+     */
+    @Select("SELECT CASE WHEN EXISTS (" +
+            "SELECT 1 FROM user_role_info WHERE project_id = #{projectId} AND user_id = #{userId} AND role = 'project_manager'" +
+            ") OR EXISTS (" +
+            "SELECT 1 FROM user_role_info WHERE role = 'admin' AND user_id = #{userId}" +
+            ") THEN 1 ELSE 0 END")
+    int checkBucketPermissionOPT(@Param("userId") String userId, @Param("projectId") Integer projectId);
+
+    /**
+     * obs查看下载，系统管理员和项目管理员和成员可以操作
+     * @param userId
+     * @param projectId
+     * @return
+     */
+    @Select("SELECT CASE WHEN EXISTS (" +
+            "SELECT 1 FROM user_role_info WHERE project_id = #{projectId} AND user_id = #{userId} AND role = 'project_manager'" +
+            ") OR EXISTS (" +
+            "SELECT 1 FROM user_role_info WHERE role = 'admin' AND user_id = #{userId}" +
+            ") OR EXISTS (" +
+            "SELECT 1 FROM user_role_info WHERE project_id = #{projectId} AND user_id = #{userId} AND role = 'project_member'" +
+            ") THEN 1 ELSE 0 END")
+    int checkBucketPermission(@Param("userId") String userId, @Param("projectId") Integer projectId);
 }

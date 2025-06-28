@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.openlibing.platformrelease.business.mapper.HwProjectInfoMapper">
+<mapper namespace="com.openlibing.platformrelease.business.mapper.obs.HwProjectInfoMapper">
 
     <resultMap type="com.openlibing.platformrelease.business.entity.base.HwProjectEntity" id="hwProjectMap">
         <result property="id" column="id" jdbcType="INTEGER"/>

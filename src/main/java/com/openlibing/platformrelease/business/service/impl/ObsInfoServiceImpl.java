@@ -3,7 +3,6 @@ package com.openlibing.platformrelease.business.service.impl;
 import cn.hutool.core.date.DateTime;
 import com.obs.services.ObsClient;
 import com.obs.services.exception.ObsException;
-import com.obs.services.model.BucketStorageInfo;
 import com.obs.services.model.ListObjectsRequest;
 import com.obs.services.model.ObjectListing;
 import com.openlibing.common.pojo.response.DataResult;
@@ -11,7 +10,7 @@ import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.common.utils.ObsUtil;
 import com.openlibing.platformrelease.business.entity.base.HwProjectEntity;
 import com.openlibing.platformrelease.business.enums.BuketStatusEnum;
-import com.openlibing.platformrelease.business.mapper.HwProjectInfoMapper;
+import com.openlibing.platformrelease.business.mapper.obs.HwProjectInfoMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -21,7 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import com.openlibing.platformrelease.business.entity.ObsInfo;
-import com.openlibing.platformrelease.business.mapper.ObsInfoMapper;
+import com.openlibing.platformrelease.business.mapper.obs.ObsInfoMapper;
 import com.openlibing.platformrelease.business.service.ObsInfoService;
 
 import java.io.InputStream;
@@ -84,25 +83,17 @@ public class ObsInfoServiceImpl implements ObsInfoService {
      * @return 实例对象
      */
     public DataResult update(ObsInfo obsInfo, String userName, String userId) {
+        int checked = obsInfoMapper.checkBucketPermissionOPT(userId, obsInfo.getProjectId());
+        if (checked == 0) {
+            return DataResult.successMessage("buket no permission");
+        }
         obsInfo.setUpdateTime(new DateTime());
         obsInfo.setCreatedBy(userName);
         int update = obsInfoMapper.update(obsInfo);
         if (update>0){
             return DataResult.successMessage("buket update success");
         }
-        System.out.println("userName---------------------------------"+userName);
         return DataResult.failureMessage("buket update error");
-    }
-
-    /**
-     * 通过主键删除数据
-     *
-     * @param id 主键
-     * @return 是否成功
-     */
-    public boolean deleteById(Integer id) {
-        int total = obsInfoMapper.deleteById(id);
-        return total > 0;
     }
 
     /**
@@ -111,11 +102,16 @@ public class ObsInfoServiceImpl implements ObsInfoService {
      * @param fileName
      * @param bucketName
      * @param projectId
+     * @param userId
      * @param response
      * @return
      */
     @Override
-    public DataResult downloadFile(String fileName, String bucketName, int projectId, HttpServletResponse response) {
+    public DataResult downloadFile(String fileName, String bucketName, int projectId, String userId, HttpServletResponse response) {
+        int checked = obsInfoMapper.checkBucketPermission(userId, projectId);
+        if (checked == 0) {
+            return DataResult.successMessage("buket no permission");
+        }
         getExportData2OBS(fileName, bucketName, projectId, response);
         return DataResult.successMessage("success");
     }
@@ -124,10 +120,18 @@ public class ObsInfoServiceImpl implements ObsInfoService {
      * 获取桶列表信息
      *
      * @param obsInfo
+     * @param userId
      * @return
      */
     @Override
-    public DataResult queryBuket(ObsInfo obsInfo) {
+    public DataResult queryBuket(ObsInfo obsInfo, String userId) {
+        int checked = obsInfoMapper.checkBucketPermission(userId, obsInfo.getProjectId());
+        if (checked == 0) {
+            return DataResult.failureMessage("buket no permission");
+        }
+        if (StringUtils.isBlank(obsInfo.getType())){
+            obsInfo.setStatus(BuketStatusEnum.YES.getCode());
+        }
         obsInfo.setOffset((obsInfo.getPageNum() - 1) * obsInfo.getPageSize());
         List<ObsInfo> obsInfos = obsInfoMapper.queryAllByLimit(obsInfo);
         long count = obsInfoMapper.count(obsInfo);
@@ -153,7 +157,11 @@ public class ObsInfoServiceImpl implements ObsInfoService {
 
 
     @Override
-    public DataResult queryBuketFileInfo(ObsInfo obsInfo) {
+    public DataResult queryBuketFileInfo(ObsInfo obsInfo, String userName, String userId) {
+        int checked = obsInfoMapper.checkBucketPermission(userId, obsInfo.getProjectId());
+        if (checked == 0) {
+            return DataResult.successMessage("buket no permission");
+        }
         try {
             List<HwProjectEntity> hwProjectEntities = hwProjectInfoMapper.queryHwProjectInfo(obsInfo.getProjectId());
             if (CollectionUtils.isEmpty(hwProjectEntities)) {

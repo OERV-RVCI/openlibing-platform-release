@@ -18,13 +18,6 @@ public interface ObsInfoService{
      */
     ObsInfo queryById(Integer id);
 
-    /** 
-     * 新增数据
-     *
-     * @param obsInfo 实例对象
-     * @return 实例对象
-     */
-    ObsInfo insert(ObsInfo obsInfo);
     /**
      * 更新数据
      *
@@ -34,13 +27,6 @@ public interface ObsInfoService{
      * @return 实例对象
      */
     DataResult update(ObsInfo obsInfo, String userName, String userId);
-    /** 
-     * 通过主键删除数据
-     *
-     * @param id 主键
-     * @return 是否成功
-     */
-    boolean deleteById(Integer id);
 
      /**
       * 下载obs文件
@@ -48,18 +34,20 @@ public interface ObsInfoService{
       * @param fileName
       * @param bucketName
       * @param projectId
+      * @param userId
       * @param response
       * @return
       */
-     DataResult downloadFile(String fileName, String bucketName, int projectId, HttpServletResponse response);
+     DataResult downloadFile(String fileName, String bucketName, int projectId, String userId, HttpServletResponse response);
 
      /**
       * 获取桶信息
       *
       * @param obsInfo
+      * @param userId
       * @return
       */
-     DataResult queryBuket(ObsInfo obsInfo);
+     DataResult queryBuket(ObsInfo obsInfo, String userId);
 
      /**
       * 定时同步桶信息
@@ -73,5 +61,5 @@ public interface ObsInfoService{
       *
       * @return
       */
-     DataResult queryBuketFileInfo(ObsInfo obsInfo);
+     DataResult queryBuketFileInfo(ObsInfo obsInfo, String userName, String userId);
  }

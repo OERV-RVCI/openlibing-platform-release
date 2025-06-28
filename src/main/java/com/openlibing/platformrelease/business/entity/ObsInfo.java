@@ -79,4 +79,7 @@ public class ObsInfo implements Serializable, Cloneable {
 
     @TableField(exist = false)
     private String prevMarker;
+
+    @TableField(exist = false)
+    private String type;
 }

@@ -1,8 +1,7 @@
-package com.openlibing.platformrelease.business.mapper;
+package com.openlibing.platformrelease.business.mapper.obs;
 
 import com.openlibing.platformrelease.business.entity.base.HwProjectEntity;
 import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 

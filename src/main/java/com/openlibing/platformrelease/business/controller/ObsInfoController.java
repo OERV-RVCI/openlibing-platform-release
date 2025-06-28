@@ -37,17 +37,6 @@ public class ObsInfoController {
     }
 
     /**
-     * 新增数据
-     *
-     * @param obsInfo 实例对象
-     * @return 实例对象
-     */
-    @PostMapping
-    public ResponseEntity<ObsInfo> add(ObsInfo obsInfo) {
-        return ResponseEntity.ok(obsInfoService.insert(obsInfo));
-    }
-
-    /**
      * 更新数据
      *
      * @param obsInfo 实例对象
@@ -56,20 +45,8 @@ public class ObsInfoController {
     @PostMapping(value = "/edit")
     public DataResult edit(@RequestBody ObsInfo obsInfo, @RequestParam(value = "userId") String userId,
                            @RequestParam(value = "userName") String userName) {
-        return obsInfoService.update(obsInfo,userName,userId);
+        return obsInfoService.update(obsInfo, userName, userId);
     }
-
-    /**
-     * 通过主键删除数据
-     *
-     * @param id 主键
-     * @return 是否成功
-     */
-    @DeleteMapping
-    public ResponseEntity<Boolean> deleteById(Integer id) {
-        return ResponseEntity.ok(obsInfoService.deleteById(id));
-    }
-
 
     /**
      * 从对象存储下载
@@ -80,8 +57,10 @@ public class ObsInfoController {
      */
     @GetMapping(value = "/downloadFile")
     @ResponseBody
-    public DataResult downloadFile(@RequestParam(required = true) String objectKey, @RequestParam(required = true) String bucketName, @RequestParam(required = true) int projectId, HttpServletResponse response) {
-        return obsInfoService.downloadFile(objectKey, bucketName, projectId, response);
+    public DataResult downloadFile(@RequestParam(required = true) String objectKey, @RequestParam(required = true) String bucketName
+            , @RequestParam(required = true) int projectId,@RequestParam(value = "userId") String userId,
+                                   HttpServletResponse response) {
+        return obsInfoService.downloadFile(objectKey, bucketName, projectId, userId,response);
     }
 
     /**
@@ -91,8 +70,8 @@ public class ObsInfoController {
      */
     @PostMapping(value = "/queryBuket")
     @ResponseBody
-    public DataResult queryBuket(@RequestBody ObsInfo obsInfo) {
-        return obsInfoService.queryBuket(obsInfo);
+    public DataResult queryBuket(@RequestBody ObsInfo obsInfo,@RequestParam(value = "userId") String userId) {
+        return obsInfoService.queryBuket(obsInfo,userId);
     }
 
     /**
@@ -113,7 +92,8 @@ public class ObsInfoController {
      */
     @PostMapping(value = "/queryBuketFileInfo")
     @ResponseBody
-    public DataResult queryBuketFileInfo(@RequestBody ObsInfo obsInfo) {
-        return obsInfoService.queryBuketFileInfo(obsInfo);
+    public DataResult queryBuketFileInfo(@RequestBody ObsInfo obsInfo, @RequestParam(value = "userId") String userId,
+                                         @RequestParam(value = "userName") String userName) {
+        return obsInfoService.queryBuketFileInfo(obsInfo,userName,userId);
     }
 }
