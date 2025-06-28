@@ -62,7 +62,7 @@
                 and project_id = #{entity.projectId}
             </if>
             <if test="entity.bucketName != null and entity.bucketName != ''">
-                and bucket_name = #{entity.bucketName}
+                AND bucket_name LIKE CONCAT('%', #{entity.bucketName}, '%')
             </if>
             <if test="entity.createdTime != null and entity.createdTime != ''">
                 and create_time = #{entity.createdTime}
