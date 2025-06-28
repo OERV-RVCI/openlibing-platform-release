@@ -25,6 +25,7 @@ import com.openlibing.platformrelease.business.service.ObsInfoService;
 
 import java.io.InputStream;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -185,22 +186,36 @@ public class ObsInfoServiceImpl implements ObsInfoService {
             ObjectListing result = obsClient.listObjects(request);
             List<S3Object> objectSummaries = result.getObjectSummaries();
             String finalFilePath = filePath;
-            objectSummaries = objectSummaries.stream().filter(obj -> !obj.getObjectKey().equals(finalFilePath)).collect(Collectors.toList());
-            int total = objectSummaries.size() + result.getCommonPrefixes().size();
-            request.setMaxKeys(obsInfo.getPageSize());
-            if (obsInfo.getPageNum() == 1) {
-                request.setMarker("");
-            } else {
-                request.setMarker(obsInfo.getPrevMarker());
-            }
-            request.setMaxKeys(obsInfo.getPageSize());
-            result = obsClient.listObjects(request);
-            objectSummaries = result.getObjectSummaries();
-            objectSummaries = objectSummaries.stream().filter(obj -> !obj.getObjectKey().equals(finalFilePath)).collect(Collectors.toList());
+            objectSummaries = objectSummaries.stream().filter(obj -> {
+                // 去掉返回的第一个空的文件夹
+                boolean dir = !obj.getObjectKey().equals(finalFilePath);
+                // 如果没有搜索直接返回
+                if (StringUtils.isBlank(obsInfo.getPrevMarker())) {
+                    return dir;
+                }
+                boolean contains = obj.getObjectKey().contains(obsInfo.getPrevMarker());
+                return dir && contains;
+            }).collect(Collectors.toList());
+
             HashMap<String, Object> hashMap = new HashMap<>();
-            hashMap.put("total", total);
-            hashMap.put("pageDate", result);
-            hashMap.put("objectSummaries", objectSummaries);
+            // 搜索过滤
+            List<String> commonPrefixes = result.getCommonPrefixes().stream().filter(obj -> {
+                if (StringUtils.isBlank(obsInfo.getPrevMarker())) {
+                    return true;
+                }
+                return obj.contains(obsInfo.getPrevMarker());
+            }).collect(Collectors.toList());
+            // 合并文件和文件夹
+            List<Object> allItems = new ArrayList<>();
+            allItems.addAll(commonPrefixes);
+            allItems.addAll(objectSummaries);
+            hashMap.put("total", allItems.size());
+            int fromIndex = (obsInfo.getPageNum() - 1) * obsInfo.getPageSize();
+            int toIndex = Math.min(fromIndex + obsInfo.getPageSize(), allItems.size());
+            if (fromIndex > toIndex) {
+                return DataResult.failureMessage("OBS分页异常");
+            }
+            hashMap.put("pageData", allItems.subList(fromIndex, toIndex));
             return DataResult.successData(hashMap);
         } catch (ObsException e) {
             return DataResult.failureMessage("OBS操作失败: " + e.getErrorMessage());
