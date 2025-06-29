@@ -11,8 +11,8 @@ import com.obs.services.model.ObjectListing;
 import com.obs.services.model.S3Object;
 import com.obs.services.model.TemporarySignatureRequest;
 import com.obs.services.model.TemporarySignatureResponse;
-import com.obs.services.model.bpa.GetBucketPublicStatusRequest;
-import com.obs.services.model.bpa.GetBucketPublicStatusResult;
+import com.obs.services.model.bpa.GetBucketPolicyPublicStatusRequest;
+import com.obs.services.model.bpa.GetBucketPolicyPublicStatusResult;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.common.utils.ObsUtil;
@@ -156,12 +156,13 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     public void syncProjectOBSBukets() {
         List<HwProjectEntity> hwProjectEntities = hwProjectInfoMapper.queryHwProjectInfo(null);
         hwProjectEntities.forEach(hwProjectEntity -> {
-                getOBSBukets(hwProjectEntity);
+            getOBSBukets(hwProjectEntity);
         });
     }
 
     /**
      * 手动定时任务获取桶相关信息
+     *
      * @return
      */
     @Override
@@ -250,8 +251,8 @@ public class ObsInfoServiceImpl implements ObsInfoService {
                 BucketStorageInfo storageInfo = obsClient.getBucketStorageInfo(bucket.getBucketName());
                 obsInfo.setStorageSize(storageInfo.getSize());
                 obsInfo.setObjectNum(storageInfo.getObjectNumber());// 单位:字节
-            }catch(ObsException e) {
-                LOGGER.info("获取桶：｛｝存储信息失败"+bucket.getBucketName());
+            } catch (ObsException e) {
+                LOGGER.info("获取桶：｛｝存储信息失败" + bucket.getBucketName());
             }
 
             try {
@@ -259,18 +260,18 @@ public class ObsInfoServiceImpl implements ObsInfoService {
                 BucketMetadataInfoRequest request = new BucketMetadataInfoRequest(bucket.getBucketName());
                 BucketMetadataInfoResult metadata = obsClient.getBucketMetadata(request);
                 obsInfo.setStorageClass(metadata.getBucketStorageClass().getCode());
-            }catch(ObsException e) {
-                LOGGER.info("获取桶：｛｝存储类型失败"+bucket.getBucketName());
+            } catch (ObsException e) {
+                LOGGER.info("获取桶：｛｝存储类型失败" + bucket.getBucketName());
             }
             try {
                 // 3. 判断公开/私有桶
-                GetBucketPublicStatusRequest request = new GetBucketPublicStatusRequest();
+                GetBucketPolicyPublicStatusRequest request = new GetBucketPolicyPublicStatusRequest();
                 request.setBucketName(bucket.getBucketName());
-                GetBucketPublicStatusResult bucketPublicStatus = obsClient.getBucketPublicStatus(request);
-                boolean isPublic = bucketPublicStatus.getBucketPublicStatus().getIsPublic();
+                GetBucketPolicyPublicStatusResult bucketPublicStatus = obsClient.getBucketPolicyPublicStatus(request);
+                boolean isPublic = bucketPublicStatus.getPolicyStatus().getIsPublic();
                 obsInfo.setPolicy(isPublic ? "公开桶" : "私有桶");
-            }catch(ObsException e) {
-                LOGGER.info("获取桶：｛｝存储策略失败"+bucket.getBucketName());
+            } catch (ObsException e) {
+                obsInfo.setPolicy("私有桶");
             }
             obsInfo.setStatus(BuketStatusEnum.NO.getCode());
             obsInfo.setCreatedTime(sdf.format(new Date()));
@@ -306,12 +307,12 @@ public class ObsInfoServiceImpl implements ObsInfoService {
             return DataResult.failureMessage("项目不存在");
         }
         ObsClient obsClient = getObsClient(hwProjectEntities.get(0));
-        //生成临时下载路径返回给前端， URL有效期，30秒
-        long expireSeconds = 30L;
+        //生成临时下载路径返回给前端， URL有效期，60秒
+        long expireSeconds = 60L;
         TemporarySignatureRequest request = new TemporarySignatureRequest(HttpMethodEnum.GET, expireSeconds);
         request.setBucketName(bucketName);
         request.setObjectKey(objectKey);
         TemporarySignatureResponse response = obsClient.createTemporarySignature(request);
-        return DataResult.successMessage(response.getSignedUrl());
+        return DataResult.successData(response.getSignedUrl());
     }
 }
