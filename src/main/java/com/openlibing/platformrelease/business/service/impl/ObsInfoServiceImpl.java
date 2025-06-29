@@ -2,16 +2,23 @@ package com.openlibing.platformrelease.business.service.impl;
 
 import com.obs.services.ObsClient;
 import com.obs.services.exception.ObsException;
+import com.obs.services.model.BucketMetadataInfoRequest;
+import com.obs.services.model.BucketMetadataInfoResult;
+import com.obs.services.model.BucketStorageInfo;
+import com.obs.services.model.HttpMethodEnum;
 import com.obs.services.model.ListObjectsRequest;
 import com.obs.services.model.ObjectListing;
 import com.obs.services.model.S3Object;
+import com.obs.services.model.TemporarySignatureRequest;
+import com.obs.services.model.TemporarySignatureResponse;
+import com.obs.services.model.bpa.GetBucketPublicStatusRequest;
+import com.obs.services.model.bpa.GetBucketPublicStatusResult;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.common.utils.ObsUtil;
 import com.openlibing.platformrelease.business.entity.base.HwProjectEntity;
 import com.openlibing.platformrelease.business.enums.BuketStatusEnum;
 import com.openlibing.platformrelease.business.mapper.obs.HwProjectInfoMapper;
-import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -23,7 +30,6 @@ import com.openlibing.platformrelease.business.entity.ObsInfo;
 import com.openlibing.platformrelease.business.mapper.obs.ObsInfoMapper;
 import com.openlibing.platformrelease.business.service.ObsInfoService;
 
-import java.io.InputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -91,7 +97,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     public DataResult update(ObsInfo obsInfo, String userName, String userId) {
         int checked = obsInfoMapper.checkBucketPermissionOPT(userId, obsInfo.getProjectId());
         if (checked == 0) {
-            return DataResult.successMessage("buket no permission");
+            return DataResult.successMessage("no permission");
         }
         obsInfo.setUpdateTime(sdf.format(new Date()));
         obsInfo.setCreatedBy(userName);
@@ -109,17 +115,16 @@ public class ObsInfoServiceImpl implements ObsInfoService {
      * @param bucketName
      * @param projectId
      * @param userId
-     * @param response
      * @return
      */
     @Override
-    public DataResult downloadFile(String fileName, String bucketName, int projectId, String userId, HttpServletResponse response) {
+    public DataResult downloadFile(String fileName, String bucketName, int projectId, String userId) {
         int checked = obsInfoMapper.checkBucketPermission(userId, projectId);
         if (checked == 0) {
-            return DataResult.successMessage("buket no permission");
+            return DataResult.successMessage("no permission");
         }
-        getExportData2OBS(fileName, bucketName, projectId, response);
-        return DataResult.successMessage("success");
+        getOBSLoadURL(fileName, bucketName, projectId);
+        return getOBSLoadURL(fileName, bucketName, projectId);
     }
 
     /**
@@ -133,7 +138,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     public DataResult queryBuket(ObsInfo obsInfo, String userId) {
         int checked = obsInfoMapper.checkBucketPermission(userId, obsInfo.getProjectId());
         if (checked == 0) {
-            return DataResult.failureMessage("buket no permission");
+            return DataResult.failureMessage("no permission");
         }
         if (StringUtils.isBlank(obsInfo.getType())) {
             obsInfo.setStatus(BuketStatusEnum.YES.getCode());
@@ -151,12 +156,18 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     public void syncProjectOBSBukets() {
         List<HwProjectEntity> hwProjectEntities = hwProjectInfoMapper.queryHwProjectInfo(null);
         hwProjectEntities.forEach(hwProjectEntity -> {
-            getOBSBukets(hwProjectEntity);
+            if (hwProjectEntity.getProjectId()==3){
+                getOBSBukets(hwProjectEntity);
+            }
         });
     }
 
+    /**
+     * 手动定时任务获取桶相关信息
+     * @return
+     */
     @Override
-    public DataResult queryBuket1() {
+    public DataResult queryBuketCron() {
         syncProjectOBSBukets();
         return DataResult.successMessage("success");
     }
@@ -166,7 +177,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     public DataResult queryBuketFileInfo(ObsInfo obsInfo, String userName, String userId) {
         int checked = obsInfoMapper.checkBucketPermission(userId, obsInfo.getProjectId());
         if (checked == 0) {
-            return DataResult.successMessage("buket no permission");
+            return DataResult.successMessage("no permission");
         }
         try {
             List<HwProjectEntity> hwProjectEntities = hwProjectInfoMapper.queryHwProjectInfo(obsInfo.getProjectId());
@@ -230,17 +241,47 @@ public class ObsInfoServiceImpl implements ObsInfoService {
      */
     public void getOBSBukets(HwProjectEntity hwProjectEntity) {
         ObsClient obsClient = getObsClient(hwProjectEntity);
-        if (!CollectionUtils.isEmpty(obsClient.listBuckets())) {
-            obsClient.listBuckets().forEach(buket -> {
-                ObsInfo obsInfo = new ObsInfo();
-                obsInfo.setBucketName(buket.getBucketName());
-                // 默认桶不开启
-                obsInfo.setStatus(BuketStatusEnum.NO.getCode());
-                obsInfo.setProjectId(hwProjectEntity.getProjectId());
-                obsInfo.setCreatedTime(sdf.format(new Date()));
-                obsInfo.setUpdateTime(sdf.format(new Date()));
-                obsInfoMapper.insert(obsInfo);
-            });
+        ArrayList<ObsInfo> obsInfos = new ArrayList<>();
+        obsClient.listBuckets().forEach(bucket -> {
+            ObsInfo obsInfo = new ObsInfo();
+            obsInfo.setBucketName(bucket.getBucketName());
+            obsInfo.setProjectId(hwProjectEntity.getProjectId());
+
+            // 1. 获取桶存储用量
+            try {
+                BucketStorageInfo storageInfo = obsClient.getBucketStorageInfo(bucket.getBucketName());
+                obsInfo.setStorageSize(storageInfo.getSize());
+                obsInfo.setObjectNum(storageInfo.getObjectNumber());// 单位:字节
+            }catch(ObsException e) {
+                LOGGER.info("获取桶：｛｝存储信息失败"+bucket.getBucketName());
+            }
+
+            try {
+                // 2. 获取桶存储类型
+                BucketMetadataInfoRequest request = new BucketMetadataInfoRequest(bucket.getBucketName());
+                BucketMetadataInfoResult metadata = obsClient.getBucketMetadata(request);
+                obsInfo.setStorageClass(metadata.getBucketStorageClass().getCode());
+            }catch(ObsException e) {
+                LOGGER.info("获取桶：｛｝存储类型失败"+bucket.getBucketName());
+            }
+            try {
+                // 3. 判断公开/私有桶
+                GetBucketPublicStatusRequest request = new GetBucketPublicStatusRequest();
+                request.setBucketName(bucket.getBucketName());
+                GetBucketPublicStatusResult bucketPublicStatus = obsClient.getBucketPublicStatus(request);
+                boolean isPublic = bucketPublicStatus.getBucketPublicStatus().getIsPublic();
+                obsInfo.setPolicy(isPublic ? "公开桶" : "私有桶");
+            }catch(ObsException e) {
+                LOGGER.info("获取桶：｛｝存储策略失败"+bucket.getBucketName());
+            }
+            obsInfo.setStatus(BuketStatusEnum.NO.getCode());
+            obsInfo.setCreatedTime(sdf.format(new Date()));
+            obsInfo.setUpdateTime(sdf.format(new Date()));
+            obsInfos.add(obsInfo);
+        });
+
+        if (!obsInfos.isEmpty()) {
+            obsInfoMapper.insertOrUpdateBatch(obsInfos);
         }
     }
 
@@ -260,26 +301,19 @@ public class ObsInfoServiceImpl implements ObsInfoService {
      * @param projectId
      * @return
      */
-    public void getExportData2OBS(String objectKey, String bucketName, int projectId, HttpServletResponse response) {
+    public DataResult getOBSLoadURL(String objectKey, String bucketName, int projectId) {
         // 从对象存储服务器流式下载文件
         List<HwProjectEntity> hwProjectEntities = hwProjectInfoMapper.queryHwProjectInfo(projectId);
         if (CollectionUtils.isEmpty(hwProjectEntities)) {
-            return;
+            return DataResult.failureMessage("项目不存在");
         }
         ObsClient obsClient = getObsClient(hwProjectEntities.get(0));
-        try (InputStream input = obsClient.getObject(bucketName, objectKey).getObjectContent()) {
-            // 设置响应头
-            response.setContentType("application/octet-stream");
-            response.setHeader("Content-Disposition", "inline; filename=" + objectKey);
-            // 流式传输
-            byte[] buffer = new byte[8192];
-            int bytesRead;
-            while ((bytesRead = input.read(buffer)) != -1) {
-                response.getOutputStream().write(buffer, 0, bytesRead);
-            }
-            response.flushBuffer();
-        } catch (Exception e) {
-            LOGGER.error("下载obs对象失败------------：{}", e.getMessage());
-        }
+        //生成临时下载路径返回给前端， URL有效期，30秒
+        long expireSeconds = 30L;
+        TemporarySignatureRequest request = new TemporarySignatureRequest(HttpMethodEnum.GET, expireSeconds);
+        request.setBucketName(bucketName);
+        request.setObjectKey(objectKey);
+        TemporarySignatureResponse response = obsClient.createTemporarySignature(request);
+        return DataResult.successMessage(response.getSignedUrl());
     }
 }

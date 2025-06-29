@@ -1,7 +1,6 @@
 package com.openlibing.platformrelease.business.service;
 
 import com.openlibing.common.pojo.response.DataResult;
-import jakarta.servlet.http.HttpServletResponse;
 import com.openlibing.platformrelease.business.entity.ObsInfo;
 
  /**
@@ -35,10 +34,9 @@ public interface ObsInfoService{
       * @param bucketName
       * @param projectId
       * @param userId
-      * @param response
       * @return
       */
-     DataResult downloadFile(String fileName, String bucketName, int projectId, String userId, HttpServletResponse response);
+     DataResult downloadFile(String fileName, String bucketName, int projectId, String userId);
 
      /**
       * 获取桶信息
@@ -54,7 +52,7 @@ public interface ObsInfoService{
       */
      void syncProjectOBSBukets();
 
-     DataResult queryBuket1();
+     DataResult queryBuketCron();
 
      /**
       * 获取桶内信息

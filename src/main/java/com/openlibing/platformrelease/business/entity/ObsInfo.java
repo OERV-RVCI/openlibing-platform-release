@@ -36,6 +36,11 @@ public class ObsInfo implements Serializable, Cloneable {
     private String createdTime;
 
     /**
+     * 更新人
+     */
+    private String createdBy;
+
+    /**
      * 创建时间
      */
     private String updateTime;
@@ -51,17 +56,22 @@ public class ObsInfo implements Serializable, Cloneable {
     /**
      * 操作人
      */
-    private String createdBy;
+    private long storageSize;
 
-//    /**
-//     * 桶大小
-//     */
-//    private long ObjectCount;
-//
-//    /**
-//     * 桶对象数量
-//     */
-//    private long  storageUsage;
+    /**
+     * 桶存储类别
+     */
+    private String storageClass;
+
+    /**
+     * 桶对象数量
+     */
+    private long objectNum;
+
+    /**
+     * 桶对象数量
+     */
+    private long  storageUsage;
 
     @TableField(exist = false)
     private int pageSize;

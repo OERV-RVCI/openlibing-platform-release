@@ -10,7 +10,10 @@
         <result property="updateTime" column="update_time" jdbcType="VARCHAR"/>
         <result property="policy" column="policy" jdbcType="VARCHAR"/>
         <result property="status" column="status" jdbcType="VARCHAR"/>
+        <result property="storageSize" column="storage_size" jdbcType="BIGINT"/>
+        <result property="objectNum" column="object_num" jdbcType="BIGINT"/>
         <result property="createdBy" column="created_by" jdbcType="VARCHAR"/>
+        <result property="storageClass" column="storage_class" jdbcType="VARCHAR"/>
     </resultMap>
 
     <!-- 通过ID查询单条数据 -->
@@ -46,7 +49,7 @@
                 and status = #{entity.status}
             </if>
         </where>
-        order by created_time desc
+        order by update_time desc
         limit #{entity.offset}, #{entity.pageSize}
     </select>
     
@@ -103,18 +106,20 @@
     
     <!-- 批量新增或按主键更新数据 -->
     <insert id="insertOrUpdateBatch" keyProperty="id" useGeneratedKeys="true">
-        insert into obs_info(id,project_id,bucket_name,created_time,policy,status)
-        values
+        INSERT INTO obs_info(id, project_id, bucket_name, created_time, policy, status,storage_size,storage_class,object_num)
+        VALUES
         <foreach collection="entities" item="entity" separator=",">
-            (#{entity.id},#{entity.projectId},#{entity.bucketName},#{entity.createdTime},#{entity.policy},#{entity.status})
+            (#{entity.id}, #{entity.projectId}, #{entity.bucketName},
+            #{entity.createdTime}, #{entity.policy}, #{entity.status},#{entity.storageSize},#{entity.storageClass},#{entity.objectNum})
         </foreach>
-        on duplicate key update
-        id=values(id),
-		projectId=values(projectId),
-		bucketName=values(bucketName),
-		created_time=values(create_time),
-		policy=values(policy),
-		status=values(status)
+        ON DUPLICATE KEY UPDATE
+        project_id = VALUES(project_id),
+        bucket_name = VALUES(bucket_name),
+        created_time = VALUES(created_time),
+        storage_size = VALUES(storage_size),
+        storage_class = VALUES(storage_class),
+        object_num = VALUES(object_num),
+        policy = VALUES(policy)
     </insert>
     
     <!-- 更新数据 -->

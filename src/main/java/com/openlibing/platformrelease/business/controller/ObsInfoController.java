@@ -1,14 +1,8 @@
 package com.openlibing.platformrelease.business.controller;
 
 import com.openlibing.common.pojo.response.DataResult;
-import com.openlibing.platformrelease.common.page.BasePageReqVO;
-import jakarta.servlet.http.HttpServletResponse;
-import jakarta.validation.constraints.NotBlank;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import com.openlibing.platformrelease.business.entity.ObsInfo;
 import com.openlibing.platformrelease.business.service.ObsInfoService;
@@ -58,9 +52,8 @@ public class ObsInfoController {
     @GetMapping(value = "/downloadFile")
     @ResponseBody
     public DataResult downloadFile(@RequestParam(required = true) String objectKey, @RequestParam(required = true) String bucketName
-            , @RequestParam(required = true) int projectId,@RequestParam(value = "userId") String userId,
-                                   HttpServletResponse response) {
-        return obsInfoService.downloadFile(objectKey, bucketName, projectId, userId,response);
+            , @RequestParam(required = true) int projectId,@RequestParam(value = "userId") String userId) {
+        return obsInfoService.downloadFile(objectKey, bucketName, projectId, userId);
     }
 
     /**
@@ -79,10 +72,10 @@ public class ObsInfoController {
      *
      * @return ResponseEntity
      */
-    @PostMapping(value = "/queryBuket1")
+    @PostMapping(value = "/queryBuketCron")
     @ResponseBody
     public DataResult queryBuket1() {
-        return obsInfoService.queryBuket1();
+        return obsInfoService.queryBuketCron();
     }
 
     /**
