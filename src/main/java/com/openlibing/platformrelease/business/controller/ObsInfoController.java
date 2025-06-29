@@ -46,7 +46,6 @@ public class ObsInfoController {
      * 从对象存储下载
      *
      * @param objectKey objectKey
-     * @param response  response
      * @return ResponseEntity
      */
     @GetMapping(value = "/downloadFile")

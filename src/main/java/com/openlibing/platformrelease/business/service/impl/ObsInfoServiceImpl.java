@@ -156,9 +156,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     public void syncProjectOBSBukets() {
         List<HwProjectEntity> hwProjectEntities = hwProjectInfoMapper.queryHwProjectInfo(null);
         hwProjectEntities.forEach(hwProjectEntity -> {
-            if (hwProjectEntity.getProjectId()==3){
                 getOBSBukets(hwProjectEntity);
-            }
         });
     }
 
