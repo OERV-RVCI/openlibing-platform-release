@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.openlibing.platformrelease.business.mapper.obs.ObsInfoMapper">
+    <resultMap type="com.openlibing.platformrelease.business.entity.ObsInfo" id="ObsInfoMap">
+        <result property="id" column="id" jdbcType="INTEGER"/>
+        <result property="projectId" column="project_id" jdbcType="INTEGER"/>
+        <result property="bucketName" column="bucket_name" jdbcType="VARCHAR"/>
+        <result property="createdTime" column="created_time" jdbcType="VARCHAR"/>
+        <result property="updateTime" column="update_time" jdbcType="VARCHAR"/>
+        <result property="policy" column="policy" jdbcType="VARCHAR"/>
+        <result property="status" column="status" jdbcType="VARCHAR"/>
+        <result property="storageSize" column="storage_size" jdbcType="BIGINT"/>
+        <result property="objectNum" column="object_num" jdbcType="BIGINT"/>
+        <result property="createdBy" column="created_by" jdbcType="VARCHAR"/>
+        <result property="storageClass" column="storage_class" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <!-- 通过ID查询单条数据 -->
+    <select id="queryById" resultMap="ObsInfoMap">
+        select
+            id,project_id,bucket_name,created_time,policy,status,update_time,created_by,storage_size,object_num,storage_class
+        from obs_info
+        where id = #{id}
+    </select>
+    
+    <!--分页查询指定行数据-->
+    <select id="queryAllByLimit" resultMap="ObsInfoMap">
+        select
+            id,project_id,bucket_name,created_time,policy,status,update_time,created_by,storage_size,object_num,storage_class
+        from obs_info
+        <where>
+            <if test="entity.id != null and entity.id != ''">
+                and id = #{entity.id}
+            </if>
+            <if test="entity.projectId != null and entity.projectId != ''">
+                and project_id = #{entity.projectId}
+            </if>
+            <if test="entity.bucketName != null and entity.bucketName != ''">
+                AND bucket_name LIKE CONCAT('%', #{entity.bucketName}, '%')
+            </if>
+            <if test="entity.createdTime != null and entity.createdTime != ''">
+                and create_time = #{entity.createdTime}
+            </if>
+            <if test="entity.policy != null and entity.policy != ''">
+                and policy = #{entity.policy}
+            </if>
+            <if test="entity.status != null and entity.status != ''">
+                and status = #{entity.status}
+            </if>
+        </where>
+        order by update_time desc
+        limit #{entity.offset}, #{entity.pageSize}
+    </select>
+    
+    <!--统计总行数-->
+    <select id="count" resultType="java.lang.Long">
+        select count(1)
+        from obs_info
+        <where>
+            <if test="entity.id != null and entity.id != ''">
+                and id = #{entity.id}
+            </if>
+            <if test="entity.projectId != null and entity.projectId != ''">
+                and project_id = #{entity.projectId}
+            </if>
+            <if test="entity.bucketName != null and entity.bucketName != ''">
+                AND bucket_name LIKE CONCAT('%', #{entity.bucketName}, '%')
+            </if>
+            <if test="entity.createdTime != null and entity.createdTime != ''">
+                and create_time = #{entity.createdTime}
+            </if>
+            <if test="entity.policy != null and entity.policy != ''">
+                and policy = #{entity.policy}
+            </if>
+            <if test="entity.status != null and entity.status != ''">
+                and status = #{entity.status}
+            </if>
+        </where>
+    </select>
+    
+    <!--新增数据-->
+    <insert id="insert" keyProperty="id" useGeneratedKeys="true">
+        insert into obs_info(id,project_id,bucketName,create_time,policy,status,update_time,created_by)
+        values (
+                   #{entity.id},
+                   #{entity.projectId},
+                   #{entity.bucketName},
+                   #{entity.createdTime},
+                   #{entity.policy},
+                   #{entity.status},
+                   #{entity.updateTime},
+                   #{entity.createdBy}
+               )
+    </insert>
+
+    
+    <!-- 批量新增数据 -->
+    <insert id="insertBatch" keyProperty="id" useGeneratedKeys="true">
+        insert into obs_info(id,project_id,bucket_name,create_time,policy,status)
+        values
+        <foreach collection="entities" item="entity" separator=",">
+            (#{entity.id},#{entity.projectId},#{entity.bucketName},#{entity.createdTime},#{entity.policy},#{entity.status})
+        </foreach>
+    </insert>
+    
+    <!-- 批量新增或按主键更新数据 -->
+    <insert id="insertOrUpdateBatch" keyProperty="id" useGeneratedKeys="true">
+        INSERT INTO obs_info(id, project_id, bucket_name, created_time, policy, status,storage_size,storage_class,object_num)
+        VALUES
+        <foreach collection="entities" item="entity" separator=",">
+            (#{entity.id}, #{entity.projectId}, #{entity.bucketName},
+            #{entity.createdTime}, #{entity.policy}, #{entity.status},#{entity.storageSize},#{entity.storageClass},#{entity.objectNum})
+        </foreach>
+        ON DUPLICATE KEY UPDATE
+        project_id = VALUES(project_id),
+        bucket_name = VALUES(bucket_name),
+        created_time = VALUES(created_time),
+        storage_size = VALUES(storage_size),
+        storage_class = VALUES(storage_class),
+        object_num = VALUES(object_num),
+        policy = VALUES(policy)
+    </insert>
+    
+    <!-- 更新数据 -->
+    <update id="update">
+        update obs_info
+        <set>
+            <if test="entity.projectId != null and entity.projectId != ''">
+                project_id = #{entity.projectId},
+            </if>
+            <if test="entity.bucketName != null and entity.bucketName != ''">
+                bucket_name = #{entity.bucketName},
+            </if>
+            <if test="entity.createdTime != null">
+                create_time = #{entity.createdTime},
+            </if>
+            <if test="entity.policy != null and entity.policy != ''">
+                policy = #{entity.policy},
+            </if>
+            <if test="entity.status != null and entity.status != ''">
+                status = #{entity.status},
+            </if>
+            <if test="entity.createdBy != null and entity.createdBy != ''">
+                created_by = #{entity.createdBy},
+            </if>
+            <if test="entity.updateTime != null">
+                update_time = #{entity.updateTime}
+            </if>
+        </set>
+        where id = #{entity.id}
+    </update>
+
+
+    
+    <!--通过主键删除-->
+    <delete id="deleteById">
+        delete from obs_info where id = #{entity.id}
+    </delete>
+
+
+
+</mapper>
