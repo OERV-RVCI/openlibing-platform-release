@@ -2,15 +2,14 @@ package com.openlibing.platformrelease.business.service.impl;
 
 import com.obs.services.ObsClient;
 import com.obs.services.exception.ObsException;
+import com.obs.services.model.AccessControlList;
 import com.obs.services.model.BucketMetadataInfoRequest;
 import com.obs.services.model.BucketMetadataInfoResult;
 import com.obs.services.model.BucketStorageInfo;
-import com.obs.services.model.HttpMethodEnum;
+import com.obs.services.model.GrantAndPermission;
 import com.obs.services.model.ListObjectsRequest;
 import com.obs.services.model.ObjectListing;
 import com.obs.services.model.S3Object;
-import com.obs.services.model.TemporarySignatureRequest;
-import com.obs.services.model.TemporarySignatureResponse;
 import com.obs.services.model.bpa.GetBucketPolicyPublicStatusRequest;
 import com.obs.services.model.bpa.GetBucketPolicyPublicStatusResult;
 import com.openlibing.common.pojo.response.DataResult;
@@ -30,12 +29,15 @@ import com.openlibing.platformrelease.business.entity.ObsInfo;
 import com.openlibing.platformrelease.business.mapper.obs.ObsInfoMapper;
 import com.openlibing.platformrelease.business.service.ObsInfoService;
 
+import java.text.MessageFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 /**
@@ -49,6 +51,12 @@ public class ObsInfoServiceImpl implements ObsInfoService {
 
     @Value("${obs.endpoint}")
     private String obsEndPoint;
+
+    @Value("${obs.downloadUrl}")
+    private String downloadUrl;
+
+    @Value("${obs.huawei}")
+    private String obsHuawei;
 
 
     @Value("${security.part1}")
@@ -206,7 +214,6 @@ public class ObsInfoServiceImpl implements ObsInfoService {
                 boolean contains = obj.getObjectKey().contains(obsInfo.getPrevMarker());
                 return dir && contains;
             }).collect(Collectors.toList());
-
             HashMap<String, Object> hashMap = new HashMap<>();
             // 搜索过滤
             List<String> commonPrefixes = result.getCommonPrefixes().stream().filter(obj -> {
@@ -306,13 +313,35 @@ public class ObsInfoServiceImpl implements ObsInfoService {
         if (CollectionUtils.isEmpty(hwProjectEntities)) {
             return DataResult.failureMessage("项目不存在");
         }
+        String region = hwProjectEntities.get(0).getRegion();
         ObsClient obsClient = getObsClient(hwProjectEntities.get(0));
-        //生成临时下载路径返回给前端， URL有效期，60秒
-        long expireSeconds = 60L;
-        TemporarySignatureRequest request = new TemporarySignatureRequest(HttpMethodEnum.GET, expireSeconds);
-        request.setBucketName(bucketName);
-        request.setObjectKey(objectKey);
-        TemporarySignatureResponse response = obsClient.createTemporarySignature(request);
-        return DataResult.successData(response.getSignedUrl());
+        AccessControlList acl = obsClient.getObjectAcl(bucketName, objectKey);
+        Set<GrantAndPermission> grants = acl.getGrants();
+        AtomicBoolean isPublicRead = new AtomicBoolean(false);
+        if (!grants.isEmpty()) {
+            grants.stream().forEach(grant -> {
+                if ("ALL_USERS".equals(grant.getGrantee().getIdentifier()) && "READ".equals(grant.getPermission().getPermissionString())) {
+                    isPublicRead.set(true);
+                }
+            });
+        }
+        if (isPublicRead.get()) {
+            downloadUrl = MessageFormat.format(downloadUrl, bucketName, region, objectKey);
+        }else {
+            // 去除尾随的/
+            if (objectKey.endsWith("/")) {
+                objectKey = objectKey.substring(0, objectKey.length() - 1);
+            }
+            // 查找并移除最后一个/后的内容
+            int lastIndex = objectKey.lastIndexOf("/");
+            if (lastIndex != -1) {
+                objectKey = objectKey.substring(0, lastIndex);
+            }
+            downloadUrl = MessageFormat.format(obsHuawei, region, region,bucketName, objectKey,region);
+        }
+        HashMap<String, Object> hashMap = new HashMap<>();
+        hashMap.put("isPublicRead", isPublicRead.get());
+        hashMap.put("downloadUrl", downloadUrl);
+        return DataResult.successData(hashMap);
     }
 }

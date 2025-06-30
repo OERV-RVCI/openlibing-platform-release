@@ -19,7 +19,7 @@
     <!-- 通过ID查询单条数据 -->
     <select id="queryById" resultMap="ObsInfoMap">
         select
-            id,project_id,bucket_name,created_time,policy,status,update_time,created_by
+            id,project_id,bucket_name,created_time,policy,status,update_time,created_by,storage_size,object_num,storage_class
         from obs_info
         where id = #{id}
     </select>
@@ -27,7 +27,7 @@
     <!--分页查询指定行数据-->
     <select id="queryAllByLimit" resultMap="ObsInfoMap">
         select
-            id,project_id,bucket_name,created_time,policy,status,update_time,created_by
+            id,project_id,bucket_name,created_time,policy,status,update_time,created_by,storage_size,object_num,storage_class
         from obs_info
         <where>
             <if test="entity.id != null and entity.id != ''">
