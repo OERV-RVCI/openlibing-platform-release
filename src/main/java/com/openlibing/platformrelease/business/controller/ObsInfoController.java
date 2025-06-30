@@ -1,6 +1,8 @@
 package com.openlibing.platformrelease.business.controller;
 
 import com.openlibing.common.pojo.response.DataResult;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -50,8 +52,8 @@ public class ObsInfoController {
      */
     @GetMapping(value = "/downloadFile")
     @ResponseBody
-    public DataResult downloadFile(@RequestParam(required = true) String objectKey, @RequestParam(required = true) String bucketName
-            , @RequestParam(required = true) int projectId,@RequestParam(value = "userId") String userId) {
+    public DataResult downloadFile(@NotBlank @RequestParam String objectKey, @NotBlank @RequestParam String bucketName
+            , @NotNull @RequestParam Integer projectId, @RequestParam(value = "userId") String userId) {
         return obsInfoService.downloadFile(objectKey, bucketName, projectId, userId);
     }
 
