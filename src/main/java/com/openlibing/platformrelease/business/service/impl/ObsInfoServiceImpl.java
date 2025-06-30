@@ -309,7 +309,15 @@ public class ObsInfoServiceImpl implements ObsInfoService {
         if (CollectionUtils.isEmpty(hwProjectEntities)) {
             return DataResult.failureMessage("项目不存在");
         }
-        String region = hwProjectEntities.get(0).getRegion();
+        ObsInfo obsInfo = new ObsInfo();
+        obsInfo.setBucketName(bucketName);
+        obsInfo.setProjectId(projectId);
+        List<ObsInfo> obsInfos = obsInfoMapper.queryAllByLimit(obsInfo);
+        if (CollectionUtils.isEmpty(obsInfos)) {
+            return DataResult.failureMessage("桶信息不存在");
+        }
+        String region = obsInfos.get(0).getLocation();
+        hwProjectEntities.get(0).setRegion(region);
         ObsClient obsClient = getObsClient(hwProjectEntities.get(0));
         AccessControlList acl = obsClient.getObjectAcl(bucketName, objectKey);
         Set<GrantAndPermission> grants = acl.getGrants();
@@ -323,7 +331,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
         }
         String loadUrl = "";
         if (isPublicRead.get()) {
-            loadUrl = MessageFormat.format(downloadUrl, bucketName, region, objectKey);
+            loadUrl = MessageFormat.format(downloadUrl, bucketName, obsInfos.get(0).getLocation(), objectKey);
         }else {
             // 去除尾随的/
             if (objectKey.endsWith("/")) {
