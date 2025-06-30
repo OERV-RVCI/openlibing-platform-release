@@ -44,14 +44,21 @@ public class ObsInfo implements Serializable, Cloneable {
      * 创建时间
      */
     private String updateTime;
+
     /**
      * 桶策略
      */
     private String policy;
+
     /**
      * 桶展示开关
      */
     private String status;
+
+    /**
+     * 桶所在区域
+     */
+    private String location;
 
     /**
      * 操作人

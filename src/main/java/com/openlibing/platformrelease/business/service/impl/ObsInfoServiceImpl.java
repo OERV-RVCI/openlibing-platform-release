@@ -191,6 +191,11 @@ public class ObsInfoServiceImpl implements ObsInfoService {
             if (CollectionUtils.isEmpty(hwProjectEntities)) {
                 return DataResult.failureMessage("项目信息不存在");
             }
+            List<ObsInfo> obsInfos = obsInfoMapper.queryAllByLimit(obsInfo);
+            if (CollectionUtils.isEmpty(obsInfos)) {
+                return DataResult.failureMessage("桶信息不存在");
+            }
+            hwProjectEntities.get(0).setRegion(obsInfos.get(0).getLocation());
             ObsClient obsClient = getObsClient(hwProjectEntities.get(0));
             ListObjectsRequest request = new ListObjectsRequest(obsInfo.getBucketName());
             String filePath = obsInfo.getFilePath();
@@ -273,6 +278,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
             obsInfo.setStatus(BuketStatusEnum.NO.getCode());
             obsInfo.setCreatedTime(sdf.format(new Date()));
             obsInfo.setUpdateTime(sdf.format(new Date()));
+            obsInfo.setLocation(bucket.getLocation());
             obsInfos.add(obsInfo);
         });
 

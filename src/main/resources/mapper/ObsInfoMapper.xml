@@ -14,6 +14,7 @@
         <result property="objectNum" column="object_num" jdbcType="BIGINT"/>
         <result property="createdBy" column="created_by" jdbcType="VARCHAR"/>
         <result property="storageClass" column="storage_class" jdbcType="VARCHAR"/>
+        <result property="location" column="location" jdbcType="VARCHAR"/>
     </resultMap>
 
     <!-- 通过ID查询单条数据 -->
@@ -27,7 +28,7 @@
     <!--分页查询指定行数据-->
     <select id="queryAllByLimit" resultMap="ObsInfoMap">
         select
-            id,project_id,bucket_name,created_time,policy,status,update_time,created_by,storage_size,object_num,storage_class
+            id,project_id,bucket_name,created_time,policy,status,update_time,created_by,storage_size,object_num,storage_class,location
         from obs_info
         <where>
             <if test="entity.id != null and entity.id != ''">
@@ -106,11 +107,11 @@
     
     <!-- 批量新增或按主键更新数据 -->
     <insert id="insertOrUpdateBatch" keyProperty="id" useGeneratedKeys="true">
-        INSERT INTO obs_info(id, project_id, bucket_name, created_time, policy, status,storage_size,storage_class,object_num)
+        INSERT INTO obs_info(id, project_id, bucket_name, created_time, policy, status,storage_size,storage_class,object_num,location)
         VALUES
         <foreach collection="entities" item="entity" separator=",">
             (#{entity.id}, #{entity.projectId}, #{entity.bucketName},
-            #{entity.createdTime}, #{entity.policy}, #{entity.status},#{entity.storageSize},#{entity.storageClass},#{entity.objectNum})
+            #{entity.createdTime}, #{entity.policy}, #{entity.status},#{entity.storageSize},#{entity.storageClass},#{entity.objectNum},#{entity.location})
         </foreach>
         ON DUPLICATE KEY UPDATE
         project_id = VALUES(project_id),
@@ -119,6 +120,7 @@
         storage_size = VALUES(storage_size),
         storage_class = VALUES(storage_class),
         object_num = VALUES(object_num),
+        location = VALUES(location),
         policy = VALUES(policy)
     </insert>
     
