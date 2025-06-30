@@ -105,7 +105,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     public DataResult update(ObsInfo obsInfo, String userName, String userId) {
         int checked = obsInfoMapper.checkBucketPermissionOPT(userId, obsInfo.getProjectId());
         if (checked == 0) {
-            return DataResult.successMessage("no permission");
+            return DataResult.failureMessage("no permission");
         }
         obsInfo.setUpdateTime(sdf.format(new Date()));
         obsInfo.setCreatedBy(userName);
@@ -129,7 +129,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     public DataResult downloadFile(String fileName, String bucketName, int projectId, String userId) {
         int checked = obsInfoMapper.checkBucketPermission(userId, projectId);
         if (checked == 0) {
-            return DataResult.successMessage("no permission");
+            return DataResult.failureMessage("no permission");
         }
         getOBSLoadURL(fileName, bucketName, projectId);
         return getOBSLoadURL(fileName, bucketName, projectId);
@@ -184,7 +184,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     public DataResult queryBuketFileInfo(ObsInfo obsInfo, String userName, String userId) {
         int checked = obsInfoMapper.checkBucketPermission(userId, obsInfo.getProjectId());
         if (checked == 0) {
-            return DataResult.successMessage("no permission");
+            return DataResult.failureMessage("no permission");
         }
         try {
             List<HwProjectEntity> hwProjectEntities = hwProjectInfoMapper.queryHwProjectInfo(obsInfo.getProjectId());
@@ -269,16 +269,6 @@ public class ObsInfoServiceImpl implements ObsInfoService {
                 obsInfo.setStorageClass(metadata.getBucketStorageClass().getCode());
             } catch (ObsException e) {
                 LOGGER.info("获取桶：｛｝存储类型失败" + bucket.getBucketName());
-            }
-            try {
-                // 3. 判断公开/私有桶
-                GetBucketPolicyPublicStatusRequest request = new GetBucketPolicyPublicStatusRequest();
-                request.setBucketName(bucket.getBucketName());
-                GetBucketPolicyPublicStatusResult bucketPublicStatus = obsClient.getBucketPolicyPublicStatus(request);
-                boolean isPublic = bucketPublicStatus.getPolicyStatus().getIsPublic();
-                obsInfo.setPolicy(isPublic ? "公开桶" : "私有桶");
-            } catch (ObsException e) {
-                obsInfo.setPolicy("私有桶");
             }
             obsInfo.setStatus(BuketStatusEnum.NO.getCode());
             obsInfo.setCreatedTime(sdf.format(new Date()));

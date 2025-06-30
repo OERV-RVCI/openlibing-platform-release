@@ -73,7 +73,7 @@ public class ObsInfoController {
      */
     @PostMapping(value = "/queryBuketCron")
     @ResponseBody
-    public DataResult queryBuket1() {
+    public DataResult queryBuketCron() {
         return obsInfoService.queryBuketCron();
     }
 
