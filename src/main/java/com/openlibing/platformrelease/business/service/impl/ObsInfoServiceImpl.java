@@ -325,8 +325,9 @@ public class ObsInfoServiceImpl implements ObsInfoService {
                 }
             });
         }
+        String loadUrl = "";
         if (isPublicRead.get()) {
-            downloadUrl = MessageFormat.format(downloadUrl, bucketName, region, objectKey);
+            loadUrl = MessageFormat.format(downloadUrl, bucketName, region, objectKey);
         }else {
             // 去除尾随的/
             if (objectKey.endsWith("/")) {
@@ -337,11 +338,11 @@ public class ObsInfoServiceImpl implements ObsInfoService {
             if (lastIndex != -1) {
                 objectKey = objectKey.substring(0, lastIndex);
             }
-            downloadUrl = MessageFormat.format(obsHuawei, region, region,bucketName, objectKey,region);
+            loadUrl = MessageFormat.format(obsHuawei, region, region,bucketName, objectKey,region);
         }
         HashMap<String, Object> hashMap = new HashMap<>();
         hashMap.put("isPublicRead", isPublicRead.get());
-        hashMap.put("downloadUrl", downloadUrl);
+        hashMap.put("downloadUrl", loadUrl);
         return DataResult.successData(hashMap);
     }
 }
