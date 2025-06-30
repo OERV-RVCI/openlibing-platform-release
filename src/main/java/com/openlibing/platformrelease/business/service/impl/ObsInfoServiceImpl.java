@@ -105,7 +105,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     public DataResult update(ObsInfo obsInfo, String userName, String userId) {
         int checked = obsInfoMapper.checkBucketPermissionOPT(userId, obsInfo.getProjectId());
         if (checked == 0) {
-            return DataResult.failureMessage("no permission");
+            return DataResult.userNotAuthorized("no permission");
         }
         obsInfo.setUpdateTime(sdf.format(new Date()));
         obsInfo.setCreatedBy(userName);
@@ -129,7 +129,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     public DataResult downloadFile(String fileName, String bucketName, int projectId, String userId) {
         int checked = obsInfoMapper.checkBucketPermission(userId, projectId);
         if (checked == 0) {
-            return DataResult.failureMessage("no permission");
+            return DataResult.userNotAuthorized("no permission");
         }
         getOBSLoadURL(fileName, bucketName, projectId);
         return getOBSLoadURL(fileName, bucketName, projectId);
@@ -146,7 +146,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     public DataResult queryBuket(ObsInfo obsInfo, String userId) {
         int checked = obsInfoMapper.checkBucketPermission(userId, obsInfo.getProjectId());
         if (checked == 0) {
-            return DataResult.failureMessage("no permission");
+            return DataResult.userNotAuthorized("no permission");
         }
         if (StringUtils.isBlank(obsInfo.getType())) {
             obsInfo.setStatus(BuketStatusEnum.YES.getCode());
@@ -184,7 +184,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     public DataResult queryBuketFileInfo(ObsInfo obsInfo, String userName, String userId) {
         int checked = obsInfoMapper.checkBucketPermission(userId, obsInfo.getProjectId());
         if (checked == 0) {
-            return DataResult.failureMessage("no permission");
+            return DataResult.userNotAuthorized("no permission");
         }
         try {
             List<HwProjectEntity> hwProjectEntities = hwProjectInfoMapper.queryHwProjectInfo(obsInfo.getProjectId());
