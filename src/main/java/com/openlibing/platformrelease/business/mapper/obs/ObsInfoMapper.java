@@ -19,7 +19,7 @@ public interface ObsInfoMapper{
      * @param id 主键
      * @return 实例对象
      */
-    ObsInfo queryById(Integer id);
+    ObsInfo queryObsInfo(@Param("entity") ObsInfo obsInfo);
     /** 
      * 分页查询指定行数据
      *

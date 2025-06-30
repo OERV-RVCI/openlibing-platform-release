@@ -9,13 +9,6 @@ import com.openlibing.platformrelease.business.entity.ObsInfo;
  * @date : 2025-6-25
  */
 public interface ObsInfoService{
-    /** 
-     * 通过ID查询单条数据 
-     *
-     * @param id 主键
-     * @return 实例对象
-     */
-    ObsInfo queryById(Integer id);
 
     /**
      * 更新数据
