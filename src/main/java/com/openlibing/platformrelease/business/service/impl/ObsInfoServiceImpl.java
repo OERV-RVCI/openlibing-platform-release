@@ -10,8 +10,6 @@ import com.obs.services.model.GrantAndPermission;
 import com.obs.services.model.ListObjectsRequest;
 import com.obs.services.model.ObjectListing;
 import com.obs.services.model.S3Object;
-import com.obs.services.model.bpa.GetBucketPolicyPublicStatusRequest;
-import com.obs.services.model.bpa.GetBucketPolicyPublicStatusResult;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.common.utils.ObsUtil;
@@ -93,6 +91,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
      * @param userId
      * @return 实例对象
      */
+    @Override
     public DataResult update(ObsInfo obsInfo, String userName, String userId) {
         int checked = obsInfoMapper.checkBucketPermissionOPT(userId, obsInfo.getProjectId());
         if (checked == 0) {
@@ -255,7 +254,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
                 obsInfo.setStorageSize(storageInfo.getSize());
                 obsInfo.setObjectNum(storageInfo.getObjectNumber());// 单位:字节
             } catch (ObsException e) {
-                LOGGER.info("获取桶：｛｝存储信息失败" + bucket.getBucketName());
+                LOGGER.warn("buket get storageInfo:{} error" + bucket.getBucketName());
             }
 
             try {
@@ -264,7 +263,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
                 BucketMetadataInfoResult metadata = obsClient.getBucketMetadata(request);
                 obsInfo.setStorageClass(metadata.getBucketStorageClass().getCode());
             } catch (ObsException e) {
-                LOGGER.info("获取桶：｛｝存储类型失败" + bucket.getBucketName());
+                LOGGER.warn("buket get setStorageClass:{} error" + bucket.getBucketName());
             }
             obsInfo.setStatus(BuketStatusEnum.NO.getCode());
             obsInfo.setCreatedTime(sdf.format(new Date()));
