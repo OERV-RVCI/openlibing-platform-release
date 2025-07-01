@@ -332,11 +332,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
             if (lastIndex != -1) {
                 objectKey = objectKey.substring(0, lastIndex);
             }
-            if (objectKey.contains("/")){
-                loadUrl = MessageFormat.format(obsHuawei, region, region,bucketName, objectKey,region);
-            }else {
-                loadUrl = MessageFormat.format(obsHuawei, region, region,bucketName, objectKey,region);
-            }
+            loadUrl = MessageFormat.format(obsHuawei, region, region,bucketName, objectKey,region);
         }
         HashMap<String, Object> hashMap = new HashMap<>();
         hashMap.put("isPublicRead", isPublicRead.get());
