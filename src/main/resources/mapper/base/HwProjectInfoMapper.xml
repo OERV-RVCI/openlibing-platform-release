@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.openlibing.platformrelease.business.mapper.obs.HwProjectInfoMapper">
+
+    <resultMap type="com.openlibing.platformrelease.business.entity.base.HwProjectEntity" id="hwProjectMap">
+        <result property="id" column="id" jdbcType="INTEGER"/>
+        <result property="projectId" column="project_id" jdbcType="INTEGER"/>
+        <result property="hwProjectId" column="hw_project_id" jdbcType="INTEGER"/>
+        <result property="ak" column="ak" jdbcType="VARCHAR"/>
+        <result property="sk" column="sk" jdbcType="INTEGER"/>
+        <result property="accountName" column="account_name" jdbcType="VARCHAR"/>
+        <result property="userName" column="user_name" jdbcType="VARCHAR"/>
+        <result property="region" column="region" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <!-- 通过ID查询单条数据 -->
+    <select id="queryHwProjectInfo" resultMap="hwProjectMap">
+        select id,
+               project_id,
+               hw_project_id,
+               ak,
+               sk,
+               account_name,
+               user_name,
+               region
+        from hw_project_info
+        <if test="projectId != null">
+            where project_id = #{projectId}
+        </if>
+
+    </select>
+
+</mapper>
