@@ -1,6 +1,9 @@
 package com.openlibing.platformrelease.common.config;
 
 import com.openlibing.common.security.security.SecurityUtil;
+import org.redisson.Redisson;
+import org.redisson.api.RedissonClient;
+import org.redisson.config.Config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -56,5 +59,17 @@ public class RedisConfig {
         redisTemplate.setKeySerializer(new StringRedisSerializer()); // 序列化方式
         redisTemplate.setValueSerializer(new StringRedisSerializer()); // 序列化方式
         return redisTemplate;
+    }
+
+    /**
+     * 配置redisson,用于redisson分布式事务锁
+     *
+     * @return RedissonClient
+     */
+    @Bean
+    public RedissonClient redissonClient() {
+        Config config = new Config();
+        config.useSingleServer().setAddress("redis://" + host + ":" + port).setPassword(SecurityUtil.decrypt(password, part1));
+        return Redisson.create(config);
     }
 }
