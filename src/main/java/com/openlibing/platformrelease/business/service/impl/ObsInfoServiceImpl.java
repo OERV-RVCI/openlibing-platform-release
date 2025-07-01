@@ -91,6 +91,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
      * @param userId
      * @return 实例对象
      */
+    @Override
     public DataResult update(ObsInfo obsInfo, String userName, String userId) {
         int checked = obsInfoMapper.checkBucketPermissionOPT(userId, obsInfo.getProjectId());
         if (checked == 0) {
@@ -253,7 +254,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
                 obsInfo.setStorageSize(storageInfo.getSize());
                 obsInfo.setObjectNum(storageInfo.getObjectNumber());// 单位:字节
             } catch (ObsException e) {
-                LOGGER.warn("buket get storageInfo：｛｝ error" + bucket.getBucketName());
+                LOGGER.warn("buket get storageInfo:{} error" + bucket.getBucketName());
             }
 
             try {
@@ -262,7 +263,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
                 BucketMetadataInfoResult metadata = obsClient.getBucketMetadata(request);
                 obsInfo.setStorageClass(metadata.getBucketStorageClass().getCode());
             } catch (ObsException e) {
-                LOGGER.warn("buket get setStorageClass：｛｝ error" + bucket.getBucketName());
+                LOGGER.warn("buket get setStorageClass:{} error" + bucket.getBucketName());
             }
             obsInfo.setStatus(BuketStatusEnum.NO.getCode());
             obsInfo.setCreatedTime(sdf.format(new Date()));
