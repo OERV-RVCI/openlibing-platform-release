@@ -73,15 +73,6 @@ public class ObsInfoServiceImpl implements ObsInfoService {
 
     private static final SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
 
-    /**
-     * 通过ID查询单条数据
-     *
-     * @param id 主键
-     * @return 实例对象
-     */
-    public ObsInfo queryById(Integer id) {
-        return obsInfoMapper.queryById(id);
-    }
 
     /**
      * 新增数据
@@ -191,11 +182,11 @@ public class ObsInfoServiceImpl implements ObsInfoService {
             if (CollectionUtils.isEmpty(hwProjectEntities)) {
                 return DataResult.failureMessage("项目信息不存在");
             }
-            List<ObsInfo> obsInfos = obsInfoMapper.queryAllByLimit(obsInfo);
-            if (CollectionUtils.isEmpty(obsInfos)) {
+            ObsInfo obsInfoNew = obsInfoMapper.queryObsInfo(obsInfo);
+            if (StringUtils.isBlank(obsInfoNew.getBucketName())){
                 return DataResult.failureMessage("桶信息不存在");
             }
-            hwProjectEntities.get(0).setRegion(obsInfos.get(0).getLocation());
+            hwProjectEntities.get(0).setRegion(obsInfoNew.getLocation());
             ObsClient obsClient = getObsClient(hwProjectEntities.get(0));
             ListObjectsRequest request = new ListObjectsRequest(obsInfo.getBucketName());
             String filePath = obsInfo.getFilePath();
@@ -309,7 +300,16 @@ public class ObsInfoServiceImpl implements ObsInfoService {
         if (CollectionUtils.isEmpty(hwProjectEntities)) {
             return DataResult.failureMessage("项目不存在");
         }
-        String region = hwProjectEntities.get(0).getRegion();
+        ObsInfo obsInfo = new ObsInfo();
+        obsInfo.setBucketName(bucketName);
+        obsInfo.setProjectId(projectId);
+        ObsInfo obsInfoNew = obsInfoMapper.queryObsInfo(obsInfo);
+        if (StringUtils.isBlank(obsInfoNew.getBucketName())){
+            return DataResult.failureMessage("桶信息不存在");
+        }
+        hwProjectEntities.get(0).setRegion(obsInfoNew.getLocation());
+        String region = obsInfoNew.getLocation();
+        hwProjectEntities.get(0).setRegion(region);
         ObsClient obsClient = getObsClient(hwProjectEntities.get(0));
         AccessControlList acl = obsClient.getObjectAcl(bucketName, objectKey);
         Set<GrantAndPermission> grants = acl.getGrants();

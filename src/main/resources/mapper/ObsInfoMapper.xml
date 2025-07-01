@@ -18,11 +18,30 @@
     </resultMap>
 
     <!-- 通过ID查询单条数据 -->
-    <select id="queryById" resultMap="ObsInfoMap">
+    <select id="queryObsInfo" resultMap="ObsInfoMap">
         select
-            id,project_id,bucket_name,created_time,policy,status,update_time,created_by,storage_size,object_num,storage_class
+            id,project_id,bucket_name,created_time,policy,status,update_time,created_by,storage_size,object_num,storage_class,location
         from obs_info
-        where id = #{id}
+        <where>
+            <if test="entity.id != null and entity.id != ''">
+                and id = #{entity.id}
+            </if>
+            <if test="entity.projectId != null and entity.projectId != ''">
+                and project_id = #{entity.projectId}
+            </if>
+            <if test="entity.bucketName != null and entity.bucketName != ''">
+                AND bucket_name= #{entity.bucketName}
+            </if>
+            <if test="entity.createdTime != null and entity.createdTime != ''">
+                and create_time = #{entity.createdTime}
+            </if>
+            <if test="entity.policy != null and entity.policy != ''">
+                and policy = #{entity.policy}
+            </if>
+            <if test="entity.status != null and entity.status != ''">
+                and status = #{entity.status}
+            </if>
+        </where>
     </select>
     
     <!--分页查询指定行数据-->

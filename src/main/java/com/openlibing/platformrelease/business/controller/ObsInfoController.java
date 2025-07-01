@@ -22,17 +22,6 @@ public class ObsInfoController {
     private ObsInfoService obsInfoService;
 
     /**
-     * 通过ID查询单条数据
-     *
-     * @param id 主键
-     * @return 实例对象
-     */
-    @GetMapping("{id}")
-    public ResponseEntity<ObsInfo> queryById(Integer id) {
-        return ResponseEntity.ok(obsInfoService.queryById(id));
-    }
-
-    /**
      * 更新数据
      *
      * @param obsInfo 实例对象
