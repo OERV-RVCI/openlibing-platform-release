@@ -321,9 +321,14 @@ public class ObsInfoServiceImpl implements ObsInfoService {
             });
         }
         String loadUrl = "";
+        // 是否桶内第一层的文件
+        boolean isFirstFile = false;
         if (isPublicRead.get()) {
             loadUrl = MessageFormat.format(downloadUrl, bucketName, region, objectKey);
         }else {
+            if (objectKey.contains("/")){
+                isFirstFile = true;
+            }
             // 去除尾随的/
             if (objectKey.endsWith("/")) {
                 objectKey = objectKey.substring(0, objectKey.length() - 1);
@@ -334,6 +339,10 @@ public class ObsInfoServiceImpl implements ObsInfoService {
                 objectKey = objectKey.substring(0, lastIndex);
             }
             loadUrl = MessageFormat.format(obsHuawei, region, region,bucketName, objectKey,region);
+            // 如果是桶内第一层文件，进入上一层文件夹
+            if(isFirstFile){
+                loadUrl.replace(objectKey+"/&","");
+            }
         }
         HashMap<String, Object> hashMap = new HashMap<>();
         hashMap.put("isPublicRead", isPublicRead.get());
