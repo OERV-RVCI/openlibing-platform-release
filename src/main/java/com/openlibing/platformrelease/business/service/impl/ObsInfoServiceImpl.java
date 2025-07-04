@@ -9,6 +9,7 @@ import com.obs.services.model.BucketStorageInfo;
 import com.obs.services.model.GrantAndPermission;
 import com.obs.services.model.ListObjectsRequest;
 import com.obs.services.model.ObjectListing;
+import com.obs.services.model.ObsObject;
 import com.obs.services.model.S3Object;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.common.security.security.SecurityUtil;
@@ -196,8 +197,15 @@ public class ObsInfoServiceImpl implements ObsInfoService {
                 request.setPrefix(filePath);
             }
             request.setDelimiter("/");
-            ObjectListing result = obsClient.listObjects(request);
-            List<S3Object> objectSummaries = result.getObjectSummaries();
+            ObjectListing result = null;
+            List<S3Object> objectSummaries = new ArrayList<>();
+            List<String> commonPrefixes = new ArrayList<>();
+            do {
+                result = obsClient.listObjects(request);
+                objectSummaries.addAll(result.getObjectSummaries());
+                commonPrefixes.addAll(result.getCommonPrefixes());
+                request.setMarker(result.getNextMarker());
+            } while (result.isTruncated());
             String finalFilePath = filePath;
             objectSummaries = objectSummaries.stream().filter(obj -> {
                 // 去掉返回的第一个空的文件夹
@@ -211,7 +219,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
             }).collect(Collectors.toList());
             HashMap<String, Object> hashMap = new HashMap<>();
             // 搜索过滤
-            List<String> commonPrefixes = result.getCommonPrefixes().stream().filter(obj -> {
+            commonPrefixes = commonPrefixes.stream().filter(obj -> {
                 if (StringUtils.isBlank(obsInfo.getPrevMarker())) {
                     return true;
                 }
