@@ -326,7 +326,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
         if (isPublicRead.get()) {
             loadUrl = MessageFormat.format(downloadUrl, bucketName, region, objectKey);
         }else {
-            if (objectKey.contains("/")){
+            if (!objectKey.contains("/")){
                 isFirstFile = true;
             }
             // 去除尾随的/
@@ -341,7 +341,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
             loadUrl = MessageFormat.format(obsHuawei, region, region,bucketName, objectKey,region);
             // 如果是桶内第一层文件，进入上一层文件夹
             if(isFirstFile){
-                loadUrl.replace(objectKey+"/&","");
+                loadUrl = loadUrl.replace("prefix="+objectKey+"/&","");
             }
         }
         HashMap<String, Object> hashMap = new HashMap<>();
