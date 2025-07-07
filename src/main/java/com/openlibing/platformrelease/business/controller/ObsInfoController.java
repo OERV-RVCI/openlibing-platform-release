@@ -11,7 +11,6 @@ import com.openlibing.platformrelease.business.service.ObsInfoService;
 /**
  * obs_info;(obs_info)表控制层
  *
- * @author : http://www.chiner.pro
  * @date : 2025-6-25
  */
 @RestController

@@ -21,8 +21,8 @@ import java.util.concurrent.TimeUnit;
  */
 @Configuration
 @EnableScheduling
-public class FrameworkJobs {
-    private static final Logger LOGGER = LoggerFactory.getLogger(FrameworkJobs.class);
+public class PlatformWorkJobs {
+    private static final Logger LOGGER = LoggerFactory.getLogger(PlatformWorkJobs.class);
 
     @Autowired
     RedissonClient redissonClient;
