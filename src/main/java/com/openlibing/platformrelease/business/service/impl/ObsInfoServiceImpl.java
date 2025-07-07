@@ -153,11 +153,9 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     @Override
     public void syncProjectOBSBukets() {
         List<HwProjectEntity> hwProjectEntities = hwProjectInfoMapper.queryHwProjectInfo(null);
-        hwProjectEntities.forEach(hwProjectEntity -> {
-            if (hwProjectEntity.getProjectId() == 1) {
-                getOBSBukets(hwProjectEntity);
-            }
-        });
+        hwProjectEntities.forEach(hwProjectEntity ->
+                getOBSBukets(hwProjectEntity)
+        );
     }
 
     /**
@@ -192,21 +190,29 @@ public class ObsInfoServiceImpl implements ObsInfoService {
             ObsClient obsClient = getObsClient(hwProjectEntities.get(0));
             ListObjectsRequest request = new ListObjectsRequest(obsInfo.getBucketName());
             String filePath = obsInfo.getFilePath();
-            if (StringUtils.isNotBlank(filePath)) {
+            // prefix如果前缀匹配为空，表示进入目录，如果不为空则是进行前缀搜索
+            if (StringUtils.isBlank(obsInfo.getPrefix())) {
                 if (!filePath.endsWith("/")) {
                     filePath += "/";
                 }
+            } else {
+                // 如果路径为空，说明进行桶内第一层搜索，直接搜索
+                if (StringUtils.isBlank(obsInfo.getFilePath())) {
+                    filePath = obsInfo.getPrefix();
+                } else {
+                    if (!filePath.endsWith("/")) {
+                        filePath += "/";
+                    }
+                    filePath = filePath + obsInfo.getPrefix();
+                }
+            }
+
+            if (StringUtils.isNotBlank(filePath)) {
                 request.setPrefix(filePath);
             }
+
             // 只返回当前目录下的第一级数据
             request.setDelimiter("/");
-//            do {
-//                result = obsClient.listObjects(request);
-//                objectSummaries.addAll(result.getObjectSummaries());
-//                commonPrefixes.addAll(result.getCommonPrefixes());
-//                request.setMarker(result.getNextMarker());
-//            } while (result.isTruncated());
-
             request.setMaxKeys(obsInfo.getPageSize());
             request.setMarker(obsInfo.getPrevMarker());
             ObjectListing result = obsClient.listObjects(request);
@@ -214,22 +220,9 @@ public class ObsInfoServiceImpl implements ObsInfoService {
             List<S3Object> objectSummaries = result.getObjectSummaries().stream().filter(obj -> {
                 // 去掉返回的第一个空的文件夹
                 boolean dir = !obj.getObjectKey().equals(finalFilePath);
-//                // 如果没有搜索直接返回
-//                if (StringUtils.isBlank(obsInfo.getPrevMarker())) {
-//                    return dir;
-//                }
-//                boolean contains = obj.getObjectKey().contains(obsInfo.getPrevMarker());
-//                return dir && contains;
                 return dir;
             }).collect(Collectors.toList());
             HashMap<String, Object> hashMap = new HashMap<>();
-            // 搜索过滤
-//            List<String> commonPrefixes = result.getCommonPrefixes().stream().filter(obj -> {
-//                if (StringUtils.isBlank(obsInfo.getPrevMarker())) {
-//                    return true;
-//                }
-//                return obj.contains(obsInfo.getPrevMarker());
-//            }).collect(Collectors.toList());
             // 合并文件和文件夹
             List<Object> allItems = new ArrayList<>();
             allItems.addAll(result.getCommonPrefixes());
