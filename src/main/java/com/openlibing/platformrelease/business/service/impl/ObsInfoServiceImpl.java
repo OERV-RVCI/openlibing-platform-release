@@ -27,6 +27,8 @@ import com.openlibing.platformrelease.business.entity.ObsInfo;
 import com.openlibing.platformrelease.business.mapper.obs.ObsInfoMapper;
 import com.openlibing.platformrelease.business.service.ObsInfoService;
 
+import java.io.UnsupportedEncodingException;
+import java.net.URLDecoder;
 import java.text.MessageFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -121,7 +123,6 @@ public class ObsInfoServiceImpl implements ObsInfoService {
         if (checked == 0) {
             return DataResult.userNotAuthorized("no permission");
         }
-        getOBSLoadURL(fileName, bucketName, projectId);
         return getOBSLoadURL(fileName, bucketName, projectId);
     }
 
@@ -318,7 +319,12 @@ public class ObsInfoServiceImpl implements ObsInfoService {
         String region = obsInfoNew.getLocation();
         hwProjectEntities.get(0).setRegion(region);
         ObsClient obsClient = getObsClient(hwProjectEntities.get(0));
-        AccessControlList acl = obsClient.getObjectAcl(bucketName, objectKey);
+        AccessControlList acl = null;
+        try {
+            acl = obsClient.getObjectAcl(bucketName, URLDecoder.decode(objectKey, "UTF-8"));
+        } catch (UnsupportedEncodingException e) {
+            LOGGER.warn("objectKey get :{} error" + objectKey);
+        }
         Set<GrantAndPermission> grants = acl.getGrants();
         AtomicBoolean isPublicRead = new AtomicBoolean(false);
         if (!grants.isEmpty()) {
