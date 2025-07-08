@@ -96,4 +96,7 @@ public class ObsInfo implements Serializable, Cloneable {
 
     @TableField(exist = false)
     private String type;
+
+    @TableField(exist = false)
+    private String prefix;
 }

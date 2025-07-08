@@ -27,6 +27,8 @@ import com.openlibing.platformrelease.business.entity.ObsInfo;
 import com.openlibing.platformrelease.business.mapper.obs.ObsInfoMapper;
 import com.openlibing.platformrelease.business.service.ObsInfoService;
 
+import java.io.UnsupportedEncodingException;
+import java.net.URLDecoder;
 import java.text.MessageFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -36,12 +38,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 /**
  * obs_info;(obs_info)表服务实现类
  *
- * @author : http://www.chiner.pro
  * @date : 2025-6-25
  */
 @Service
@@ -109,20 +111,18 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     /**
      * obs对象下载
      *
-     * @param fileName
      * @param bucketName
      * @param projectId
      * @param userId
      * @return
      */
     @Override
-    public DataResult downloadFile(String fileName, String bucketName, int projectId, String userId) {
+    public DataResult downloadFile(String objectKey, String bucketName, int projectId, String userId) {
         int checked = obsInfoMapper.checkBucketPermission(userId, projectId);
         if (checked == 0) {
             return DataResult.userNotAuthorized("no permission");
         }
-        getOBSLoadURL(fileName, bucketName, projectId);
-        return getOBSLoadURL(fileName, bucketName, projectId);
+        return getOBSLoadURL(objectKey, bucketName, projectId);
     }
 
     /**
@@ -153,9 +153,9 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     @Override
     public void syncProjectOBSBukets() {
         List<HwProjectEntity> hwProjectEntities = hwProjectInfoMapper.queryHwProjectInfo(null);
-        hwProjectEntities.forEach(hwProjectEntity -> {
-            getOBSBukets(hwProjectEntity);
-        });
+        hwProjectEntities.forEach(hwProjectEntity ->
+                getOBSBukets(hwProjectEntity)
+        );
     }
 
     /**
@@ -182,52 +182,55 @@ public class ObsInfoServiceImpl implements ObsInfoService {
                 return DataResult.failureMessage("项目信息不存在");
             }
             ObsInfo obsInfoNew = obsInfoMapper.queryObsInfo(obsInfo);
-            if (StringUtils.isBlank(obsInfoNew.getBucketName())){
+            if (StringUtils.isBlank(obsInfoNew.getBucketName())) {
                 return DataResult.failureMessage("桶信息不存在");
             }
+            // 使用桶的区域数据获取obsClient
             hwProjectEntities.get(0).setRegion(obsInfoNew.getLocation());
             ObsClient obsClient = getObsClient(hwProjectEntities.get(0));
             ListObjectsRequest request = new ListObjectsRequest(obsInfo.getBucketName());
             String filePath = obsInfo.getFilePath();
-            if (StringUtils.isNotBlank(filePath)) {
-                if (!filePath.endsWith("/")) {
+            // prefix如果前缀匹配为空，表示进入目录，如果不为空则是进行前缀搜索
+            if (StringUtils.isBlank(obsInfo.getPrefix())) {
+                if (StringUtils.isNotBlank(filePath)&&!filePath.endsWith("/")) {
                     filePath += "/";
                 }
+            } else {
+                // 如果路径为空，说明进行桶内第一层搜索，直接搜索
+                if (StringUtils.isBlank(obsInfo.getFilePath())) {
+                    filePath = obsInfo.getPrefix();
+                } else {
+                    if (!filePath.endsWith("/")) {
+                        filePath += "/";
+                    }
+                    filePath = filePath + obsInfo.getPrefix();
+                }
+            }
+
+            if (StringUtils.isNotBlank(filePath)) {
                 request.setPrefix(filePath);
             }
+
+            // 只返回当前目录下的第一级数据
             request.setDelimiter("/");
+            request.setMaxKeys(obsInfo.getPageSize());
+            request.setMarker(obsInfo.getPrevMarker());
             ObjectListing result = obsClient.listObjects(request);
-            List<S3Object> objectSummaries = result.getObjectSummaries();
             String finalFilePath = filePath;
-            objectSummaries = objectSummaries.stream().filter(obj -> {
+            List<S3Object> objectSummaries = result.getObjectSummaries().stream().filter(obj -> {
                 // 去掉返回的第一个空的文件夹
                 boolean dir = !obj.getObjectKey().equals(finalFilePath);
-                // 如果没有搜索直接返回
-                if (StringUtils.isBlank(obsInfo.getPrevMarker())) {
-                    return dir;
-                }
-                boolean contains = obj.getObjectKey().contains(obsInfo.getPrevMarker());
-                return dir && contains;
+                return dir;
             }).collect(Collectors.toList());
             HashMap<String, Object> hashMap = new HashMap<>();
-            // 搜索过滤
-            List<String> commonPrefixes = result.getCommonPrefixes().stream().filter(obj -> {
-                if (StringUtils.isBlank(obsInfo.getPrevMarker())) {
-                    return true;
-                }
-                return obj.contains(obsInfo.getPrevMarker());
-            }).collect(Collectors.toList());
             // 合并文件和文件夹
             List<Object> allItems = new ArrayList<>();
-            allItems.addAll(commonPrefixes);
+            allItems.addAll(result.getCommonPrefixes());
             allItems.addAll(objectSummaries);
             hashMap.put("total", allItems.size());
-            int fromIndex = (obsInfo.getPageNum() - 1) * obsInfo.getPageSize();
-            int toIndex = Math.min(fromIndex + obsInfo.getPageSize(), allItems.size());
-            if (fromIndex > toIndex) {
-                return DataResult.failureMessage("OBS分页异常");
-            }
-            hashMap.put("pageData", allItems.subList(fromIndex, toIndex));
+            hashMap.put("pageData", allItems);
+            hashMap.put("nextMarker", result.getNextMarker());
+            hashMap.put("isTruncated", result.isTruncated());
             return DataResult.successData(hashMap);
         } catch (ObsException e) {
             return DataResult.failureMessage("OBS操作失败: " + e.getErrorMessage());
@@ -241,16 +244,20 @@ public class ObsInfoServiceImpl implements ObsInfoService {
      * 定时任务获取项目的桶数据
      */
     public void getOBSBukets(HwProjectEntity hwProjectEntity) {
-        ObsClient obsClient = getObsClient(hwProjectEntity);
+        AtomicReference<ObsClient> obsClient = new AtomicReference<>(getObsClient(hwProjectEntity));
         ArrayList<ObsInfo> obsInfos = new ArrayList<>();
-        obsClient.listBuckets().forEach(bucket -> {
+        obsClient.get().listBuckets().forEach(bucket -> {
             ObsInfo obsInfo = new ObsInfo();
             obsInfo.setBucketName(bucket.getBucketName());
             obsInfo.setProjectId(hwProjectEntity.getProjectId());
-
+            //  如果项目对应obs的区域和桶的区域不相同，使用桶的区域，获取桶对应的数据
+            if (!bucket.getLocation().equals(hwProjectEntity.getRegion())) {
+                hwProjectEntity.setRegion(bucket.getLocation());
+                obsClient.set(getObsClient(hwProjectEntity));
+            }
             // 1. 获取桶存储用量
             try {
-                BucketStorageInfo storageInfo = obsClient.getBucketStorageInfo(bucket.getBucketName());
+                BucketStorageInfo storageInfo = obsClient.get().getBucketStorageInfo(bucket.getBucketName());
                 obsInfo.setStorageSize(storageInfo.getSize());
                 obsInfo.setObjectNum(storageInfo.getObjectNumber());// 单位:字节
             } catch (ObsException e) {
@@ -260,11 +267,12 @@ public class ObsInfoServiceImpl implements ObsInfoService {
             try {
                 // 2. 获取桶存储类型
                 BucketMetadataInfoRequest request = new BucketMetadataInfoRequest(bucket.getBucketName());
-                BucketMetadataInfoResult metadata = obsClient.getBucketMetadata(request);
+                BucketMetadataInfoResult metadata = obsClient.get().getBucketMetadata(request);
                 obsInfo.setStorageClass(metadata.getBucketStorageClass().getCode());
             } catch (ObsException e) {
                 LOGGER.warn("buket get setStorageClass:{} error" + bucket.getBucketName());
             }
+            // 默认设置桶不可见
             obsInfo.setStatus(BuketStatusEnum.NO.getCode());
             obsInfo.setCreatedTime(sdf.format(new Date()));
             obsInfo.setUpdateTime(sdf.format(new Date()));
@@ -303,14 +311,19 @@ public class ObsInfoServiceImpl implements ObsInfoService {
         obsInfo.setBucketName(bucketName);
         obsInfo.setProjectId(projectId);
         ObsInfo obsInfoNew = obsInfoMapper.queryObsInfo(obsInfo);
-        if (StringUtils.isBlank(obsInfoNew.getBucketName())){
+        if (StringUtils.isBlank(obsInfoNew.getBucketName())) {
             return DataResult.failureMessage("桶信息不存在");
         }
         hwProjectEntities.get(0).setRegion(obsInfoNew.getLocation());
         String region = obsInfoNew.getLocation();
         hwProjectEntities.get(0).setRegion(region);
         ObsClient obsClient = getObsClient(hwProjectEntities.get(0));
-        AccessControlList acl = obsClient.getObjectAcl(bucketName, objectKey);
+        AccessControlList acl = null;
+        try {
+            acl = obsClient.getObjectAcl(bucketName, URLDecoder.decode(objectKey, "UTF-8"));
+        } catch (UnsupportedEncodingException e) {
+            LOGGER.warn("objectKey get :{} error" + objectKey);
+        }
         Set<GrantAndPermission> grants = acl.getGrants();
         AtomicBoolean isPublicRead = new AtomicBoolean(false);
         if (!grants.isEmpty()) {
@@ -321,9 +334,14 @@ public class ObsInfoServiceImpl implements ObsInfoService {
             });
         }
         String loadUrl = "";
+        // 是否桶内第一层的文件
+        boolean isFirstFile = false;
         if (isPublicRead.get()) {
             loadUrl = MessageFormat.format(downloadUrl, bucketName, region, objectKey);
-        }else {
+        } else {
+            if (!objectKey.contains("/")) {
+                isFirstFile = true;
+            }
             // 去除尾随的/
             if (objectKey.endsWith("/")) {
                 objectKey = objectKey.substring(0, objectKey.length() - 1);
@@ -333,7 +351,11 @@ public class ObsInfoServiceImpl implements ObsInfoService {
             if (lastIndex != -1) {
                 objectKey = objectKey.substring(0, lastIndex);
             }
-            loadUrl = MessageFormat.format(obsHuawei, region, region,bucketName, objectKey,region);
+            loadUrl = MessageFormat.format(obsHuawei, region, region, bucketName, objectKey, region);
+            // 如果是桶内第一层文件，进入上一层文件夹
+            if (isFirstFile) {
+                loadUrl = loadUrl.replace("prefix=" + objectKey + "/&", "");
+            }
         }
         HashMap<String, Object> hashMap = new HashMap<>();
         hashMap.put("isPublicRead", isPublicRead.get());
