@@ -192,7 +192,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
             String filePath = obsInfo.getFilePath();
             // prefix如果前缀匹配为空，表示进入目录，如果不为空则是进行前缀搜索
             if (StringUtils.isBlank(obsInfo.getPrefix())) {
-                if (!filePath.endsWith("/")) {
+                if (StringUtils.isNotBlank(filePath)&&!filePath.endsWith("/")) {
                     filePath += "/";
                 }
             } else {
