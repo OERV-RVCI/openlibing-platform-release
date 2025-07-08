@@ -23,13 +23,12 @@ public interface ObsInfoService {
     /**
      * 下载obs文件
      *
-     * @param fileName
      * @param bucketName
      * @param projectId
      * @param userId
      * @return
      */
-    DataResult downloadFile(String fileName, String bucketName, int projectId, String userId);
+    DataResult downloadFile(String objectKey, String bucketName, int projectId, String userId);
 
     /**
      * 获取桶信息

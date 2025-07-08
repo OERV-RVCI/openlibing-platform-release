@@ -111,19 +111,18 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     /**
      * obs对象下载
      *
-     * @param fileName
      * @param bucketName
      * @param projectId
      * @param userId
      * @return
      */
     @Override
-    public DataResult downloadFile(String fileName, String bucketName, int projectId, String userId) {
+    public DataResult downloadFile(String objectKey, String bucketName, int projectId, String userId) {
         int checked = obsInfoMapper.checkBucketPermission(userId, projectId);
         if (checked == 0) {
             return DataResult.userNotAuthorized("no permission");
         }
-        return getOBSLoadURL(fileName, bucketName, projectId);
+        return getOBSLoadURL(objectKey, bucketName, projectId);
     }
 
     /**
