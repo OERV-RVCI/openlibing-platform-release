@@ -227,18 +227,29 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
      * @return
      */
     @Override
-    public DataResult<ReleaseReviewVo> queryReleaseReviewDetail(String userId, String projectId, Integer reviewId) {
-        // 查询更新发布流水线结果
-        releaseDecisionServiceImpl.getPipelineRunDetail(projectId, reviewId);
+    public DataResult<ReleaseReviewVo> queryReleaseReviewDetail(String userId, String projectId, Integer reviewId, String cicdPipelineId, String cicdPipelineRunId) {
         // 查询发布评审单
-        ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(
-                new LambdaQueryWrapper<ReleaseReviewEntity>()
-                        .eq(ReleaseReviewEntity::getId, reviewId)
-                        .eq(ReleaseReviewEntity::getProjectId, projectId)
-        );
+        LambdaQueryWrapper<ReleaseReviewEntity> queryWrapper = new LambdaQueryWrapper<ReleaseReviewEntity>()
+                .eq(ReleaseReviewEntity::getProjectId, projectId);
+
+        if (reviewId != null) {
+            queryWrapper.eq(ReleaseReviewEntity::getId, reviewId);
+        } else if (StringUtils.isNotBlank(cicdPipelineId) && StringUtils.isNotBlank(cicdPipelineRunId)) {
+            queryWrapper.eq(ReleaseReviewEntity::getCicdPipelineId, cicdPipelineId)
+                    .eq(ReleaseReviewEntity::getCicdPipelineRunId, cicdPipelineRunId);
+        } else {
+            return DataResult.failureMessage("发布评审单不存在");
+        }
+
+        queryWrapper.last("LIMIT 1");
+        ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(queryWrapper);
         if (reviewEntity == null) {
             return DataResult.failureMessage("发布评审单不存在");
         }
+        
+        // 查询更新发布流水线结果
+        releaseDecisionServiceImpl.getPipelineRunDetail(projectId, reviewEntity);
+        
         ReleaseReviewVo reviewVo = ConvertUtils.sourceToTarget(reviewEntity, ReleaseReviewVo.class);
 
         // 查询病毒扫描结果
