@@ -32,7 +32,7 @@ public interface ReleaseBaseService {
 
     DataResult<PageData<ReleaseReviewVo>> queryReleaseReviewPage(String userId, String projectId, ReviewPageQuery query);
 
-    DataResult<ReleaseReviewVo> queryReleaseReviewDetail(String userId, String projectId, Integer reviewId);
+    DataResult<ReleaseReviewVo> queryReleaseReviewDetail(String userId, String projectId, Integer reviewId, String cicdPipelineId, String cicdPipelineRunId);
 
     DataResult<Integer> updateFieldItemsReview(String userId, String projectId, ReleaseFieldItemsReviewDTO dto);
 }

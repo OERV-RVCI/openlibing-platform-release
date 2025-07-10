@@ -387,10 +387,9 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      * 重新触发流水线
      *
      * @param projectId  项目id
-     * @param reviewId 发布评审单
+     * @param reviewEntity 发布评审单
      */
-    public void getPipelineRunDetail(String projectId, Integer reviewId) {
-        ReleaseReviewEntity reviewEntity = releaseReviewDao.selectById(reviewId);
+    public void getPipelineRunDetail(String projectId, ReleaseReviewEntity reviewEntity) {
         try {
             if (reviewEntity == null) {
                 LOGGER.error("getPipelineRunDetail:Review order not found.");

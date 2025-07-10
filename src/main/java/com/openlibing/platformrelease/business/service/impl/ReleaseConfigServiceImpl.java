@@ -167,10 +167,6 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
 
     private void saveFieldLink(Integer templateId, String userId, String projectId, List<ReleaseFieldItemsVo> newList, Map<Integer, String> reviewerIdsMap) {
         String creatorName = releaseReviewDao.queryUserName(userId);
-        // 删除旧数据
-        releaseFieldItemLinkDao.delete(new LambdaQueryWrapper<ReleaseFieldItemsLinkEntity>()
-                .eq(ReleaseFieldItemsLinkEntity::getProjectId, projectId)
-                .eq(ReleaseFieldItemsLinkEntity::getTemplateId, templateId));
         // 插入新增权限的记录
         if (CollectionUtils.isNotEmpty(newList)) {
             List<ReleaseFieldItemsLinkEntity> linkEntities = new ArrayList<>();
@@ -227,7 +223,10 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
                     .eq(ReleaseTemplateRepoEntity::getTemplateId, dto.getId()));
             this.saveBatch(templateRepoEntityList);
 
-            // 新增发布领域和发布评审项关联
+            // 删除旧数据, 重新添加发布领域和发布评审项关联
+            releaseFieldItemLinkDao.delete(new LambdaQueryWrapper<ReleaseFieldItemsLinkEntity>()
+                    .eq(ReleaseFieldItemsLinkEntity::getProjectId, projectId)
+                    .eq(ReleaseFieldItemsLinkEntity::getTemplateId, templateEntity.getId()));
             if (YesOrNoEnum.YES.getCode().equals(dto.getHaveReview())) {
                 this.saveFieldItemsLink(templateEntity.getId(), dto.getFieldVoList(), userId, projectId);
             }

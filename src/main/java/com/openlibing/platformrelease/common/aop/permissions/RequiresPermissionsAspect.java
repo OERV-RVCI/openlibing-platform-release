@@ -29,7 +29,7 @@ public class RequiresPermissionsAspect {
     @Resource
     private ReleaseReviewDao releaseReviewDao;
 
-    private static final DataResult<Void> USER_NOT_PERMISSION = DataResult.userNotPermission();
+    private static final DataResult<Void> USER_NOT_AUTHORIZED = DataResult.userNotAuthorized();
 
     @Pointcut("@annotation(com.openlibing.platformrelease.common.aop.permissions.RequiresPermissions)")
     public void RequiresPermissions() {
@@ -81,7 +81,7 @@ public class RequiresPermissionsAspect {
         Boolean hasPermissions = releaseReviewDao.queryHasPermissions(userId, projectId, requiresPermissions.role());
 
         if (!hasPermissions) {
-            return USER_NOT_PERMISSION;
+            return USER_NOT_AUTHORIZED;
         }
 
         return joinPoint.proceed();
