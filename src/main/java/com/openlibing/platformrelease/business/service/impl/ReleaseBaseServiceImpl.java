@@ -256,7 +256,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         List<ReleaseReviewVirusScanEntity> virusScanEntityList = releaseReviewVirusScanDao.selectList(
                 new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
                         .eq(ReleaseReviewVirusScanEntity::getDelFlag, DelFlagEnum.NO.getCode())
-                        .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId)
+                        .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewEntity.getId())
         );
         if (!CollectionUtils.isEmpty(virusScanEntityList)) {
             List<ReleaseReviewVirusScanVo> virusScanVoList = ConvertUtils.sourceToTarget(virusScanEntityList, ReleaseReviewVirusScanVo.class);
@@ -272,13 +272,13 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             List<ReleaseFieldReviewEntity> fieldReviewEntityList = releaseFieldReviewDao.selectList(
                     new LambdaQueryWrapper<ReleaseFieldReviewEntity>()
                             .eq(ReleaseFieldReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
-                            .eq(ReleaseFieldReviewEntity::getReviewId, reviewId)
+                            .eq(ReleaseFieldReviewEntity::getReviewId, reviewEntity.getId())
             );
             // 查询多人评审项
             List<ReleaseFieldItemsReviewEntity> fieldItemsReviewEntityList = releaseFieldItemReviewDao.selectList(
                     new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>()
                             .eq(ReleaseFieldItemsReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
-                            .eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewId)
+                            .eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewEntity.getId())
             );
             // 构建并设置多人评审内容
             if (CollectionUtils.isNotEmpty(fieldReviewEntityList) && CollectionUtils.isNotEmpty(fieldItemsReviewEntityList)) {
