@@ -93,6 +93,15 @@ public class ReleaseReviewVo implements Serializable {
 	// 是否执行多人评审（0：否，1：是）
 	private Integer haveReview;
 
+	/**
+	 * 构建流水线编号
+	 */
+	private String cicdPipelineId;
+	/**
+	 * 构建流水线运行编号
+	 */
+	private String cicdPipelineRunId;
+
 
 	// 病毒扫描结果
 	private Map<String, Integer> ScanVirusScanVoSum;
