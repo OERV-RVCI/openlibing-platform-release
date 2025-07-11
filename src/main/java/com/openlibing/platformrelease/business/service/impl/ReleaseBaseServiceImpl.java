@@ -227,25 +227,36 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
      * @return
      */
     @Override
-    public DataResult<ReleaseReviewVo> queryReleaseReviewDetail(String userId, String projectId, Integer reviewId) {
-        // 查询更新发布流水线结果
-        releaseDecisionServiceImpl.getPipelineRunDetail(projectId, reviewId);
+    public DataResult<ReleaseReviewVo> queryReleaseReviewDetail(String userId, String projectId, Integer reviewId, String cicdPipelineId, String cicdPipelineRunId) {
         // 查询发布评审单
-        ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(
-                new LambdaQueryWrapper<ReleaseReviewEntity>()
-                        .eq(ReleaseReviewEntity::getId, reviewId)
-                        .eq(ReleaseReviewEntity::getProjectId, projectId)
-        );
+        LambdaQueryWrapper<ReleaseReviewEntity> queryWrapper = new LambdaQueryWrapper<ReleaseReviewEntity>()
+                .eq(ReleaseReviewEntity::getProjectId, projectId);
+
+        if (reviewId != null) {
+            queryWrapper.eq(ReleaseReviewEntity::getId, reviewId);
+        } else if (StringUtils.isNotBlank(cicdPipelineId) && StringUtils.isNotBlank(cicdPipelineRunId)) {
+            queryWrapper.eq(ReleaseReviewEntity::getCicdPipelineId, cicdPipelineId)
+                    .eq(ReleaseReviewEntity::getCicdPipelineRunId, cicdPipelineRunId);
+        } else {
+            return DataResult.failureMessage("发布评审单不存在");
+        }
+
+        queryWrapper.last("LIMIT 1");
+        ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(queryWrapper);
         if (reviewEntity == null) {
             return DataResult.failureMessage("发布评审单不存在");
         }
+        
+        // 查询更新发布流水线结果
+        releaseDecisionServiceImpl.getPipelineRunDetail(projectId, reviewEntity);
+        
         ReleaseReviewVo reviewVo = ConvertUtils.sourceToTarget(reviewEntity, ReleaseReviewVo.class);
 
         // 查询病毒扫描结果
         List<ReleaseReviewVirusScanEntity> virusScanEntityList = releaseReviewVirusScanDao.selectList(
                 new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
                         .eq(ReleaseReviewVirusScanEntity::getDelFlag, DelFlagEnum.NO.getCode())
-                        .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId)
+                        .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewEntity.getId())
         );
         if (!CollectionUtils.isEmpty(virusScanEntityList)) {
             List<ReleaseReviewVirusScanVo> virusScanVoList = ConvertUtils.sourceToTarget(virusScanEntityList, ReleaseReviewVirusScanVo.class);
@@ -261,13 +272,13 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             List<ReleaseFieldReviewEntity> fieldReviewEntityList = releaseFieldReviewDao.selectList(
                     new LambdaQueryWrapper<ReleaseFieldReviewEntity>()
                             .eq(ReleaseFieldReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
-                            .eq(ReleaseFieldReviewEntity::getReviewId, reviewId)
+                            .eq(ReleaseFieldReviewEntity::getReviewId, reviewEntity.getId())
             );
             // 查询多人评审项
             List<ReleaseFieldItemsReviewEntity> fieldItemsReviewEntityList = releaseFieldItemReviewDao.selectList(
                     new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>()
                             .eq(ReleaseFieldItemsReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
-                            .eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewId)
+                            .eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewEntity.getId())
             );
             // 构建并设置多人评审内容
             if (CollectionUtils.isNotEmpty(fieldReviewEntityList) && CollectionUtils.isNotEmpty(fieldItemsReviewEntityList)) {
