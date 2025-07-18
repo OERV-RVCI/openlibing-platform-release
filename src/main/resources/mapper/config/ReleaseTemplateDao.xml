@@ -76,16 +76,6 @@
         where repo_id = #{repoId}
     </select>
 
-    <select id="queryDecisionUser" resultType="com.openlibing.platformrelease.business.vo.config.UserVo">
-        select
-            t.user_id as userId,
-            MAX(a.user_name) as userName
-        from user_role_info t
-        inner join user_basic_info a on t.user_id = a.user_id
-        where t.project_id = #{projectId} and a.user_id = #{decisionUserId} and a.user_name = #{decisionUserName}
-        group by t.user_id
-    </select>
-
     <select id="queryReleaseFieldItemsPage"
             resultType="com.openlibing.platformrelease.business.vo.config.ReleaseFieldItemsVo">
         select
@@ -119,6 +109,30 @@
             </foreach>
         </if>
         group by t.user_id
+    </select>
+
+    <select id="queryByRoleType" resultType="com.openlibing.platformrelease.business.entity.config.RoleInfoEntity">
+        select
+            id,role,role_name,type
+        from role_type_info
+        where
+            type =#{roleType}
+    </select>
+    <select id="queryByRole" resultType="com.openlibing.platformrelease.business.entity.config.RoleInfoEntity">
+        SELECT
+        t.id,
+        t.role,
+        t.role_name,
+        t.type
+        FROM role_type_info t
+        <where>
+            <if test="roleSet != null and roleSet.size() > 0">
+                AND t.role IN
+                <foreach collection="roleSet" separator="," open="(" close=")" item="role">
+                    #{role}
+                </foreach>
+            </if>
+        </where>
     </select>
 
 </mapper>

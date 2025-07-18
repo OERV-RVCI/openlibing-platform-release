@@ -5,6 +5,7 @@ import com.openlibing.platformrelease.business.dto.config.ReleaseFieldDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldItemsDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseGroupDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseTemplateConfigDTO;
+import com.openlibing.platformrelease.business.entity.config.RoleInfoEntity;
 import com.openlibing.platformrelease.business.query.ReleaseFieldItemsPageQuery;
 import com.openlibing.platformrelease.business.query.RepoListQuery;
 import com.openlibing.platformrelease.business.query.UserPageQuery;
@@ -60,4 +61,6 @@ public interface ReleaseConfigService {
     DataResult<PageData<ReleaseFieldItemsVo>> queryReleaseFieldItemsPage(String userId, String projectId, ReleaseFieldItemsPageQuery query);
 
     DataResult<List<ReleaseFieldVo>> queryReleaseFieldItemsList(String userId, String projectId, Integer templateId);
+
+    DataResult<List<RoleInfoEntity>> queryRepoUserRole(String userId, String projectId);
 }

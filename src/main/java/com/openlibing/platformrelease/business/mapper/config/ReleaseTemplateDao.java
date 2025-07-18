@@ -3,6 +3,7 @@ package com.openlibing.platformrelease.business.mapper.config;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.openlibing.platformrelease.business.entity.config.ReleaseTemplateEntity;
+import com.openlibing.platformrelease.business.entity.config.RoleInfoEntity;
 import com.openlibing.platformrelease.business.query.ReleaseFieldItemsPageQuery;
 import com.openlibing.platformrelease.business.query.RepoListQuery;
 import com.openlibing.platformrelease.business.query.UserPageQuery;
@@ -42,11 +43,6 @@ public interface ReleaseTemplateDao extends BaseMapper<ReleaseTemplateEntity> {
     // 查询仓库
     RepoVo queryRepoById(@Param("repoId") Integer repoId);
 
-    // 验证决策人是否在该项目下
-    List<UserVo> queryDecisionUser(@Param("projectId") String projectId,
-                                   @Param("decisionUserId") String decisionUserId,
-                                   @Param("decisionUserName") String decisionUserName);
-
     // 查询发布评审项列表分页
     List<ReleaseFieldItemsVo> queryReleaseFieldItemsPage(Page<Object> page,
                                                          @Param("query") ReleaseFieldItemsPageQuery query,
@@ -55,4 +51,10 @@ public interface ReleaseTemplateDao extends BaseMapper<ReleaseTemplateEntity> {
     // 验证人是否在该项目下
     List<UserVo> queryUserList(@Param("projectId") String projectId,
                                @Param("userIdSet") Set<String> userIdSet);
+
+    // 查询角色
+    List<RoleInfoEntity> queryByRoleType(String roleType);
+
+    // 查询角色
+    List<RoleInfoEntity> queryByRole(@Param("roleSet") Set<String> roleSet);
 }

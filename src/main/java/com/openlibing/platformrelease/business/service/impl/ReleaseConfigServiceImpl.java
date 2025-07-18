@@ -314,9 +314,10 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
             return DataResult.failureMessage(repoUrls + "仓库已绑定模板");
         }
         // 验证决策人是否在该项目下
-        List<UserVo> userVos = releaseTemplateDao.queryDecisionUser(projectId, dto.getDecisionUserId(), dto.getDecisionUserName());
-        if (CollectionUtils.isEmpty(userVos)) {
-            return DataResult.failureMessage("决策人不存在");
+        Set<String> roleSet = dto.getRoleInfoEntities().stream().map(RoleInfoEntity::getRole).collect(Collectors.toSet());
+        List<RoleInfoEntity> roleInfoEntities = releaseTemplateDao.queryByRole(roleSet);
+        if (CollectionUtils.isEmpty(roleInfoEntities) || roleInfoEntities.size() != roleSet.size()) {
+            return DataResult.failureMessage("决策仓库角色不存在");
         }
         // 验证发布分组是否在该项目下
         if (dto.getGroupId() != null) {
@@ -335,8 +336,23 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
 
     // 转换并加密敏感数据
     private ReleaseTemplateEntity convertAndEncryptTemplate(ReleaseTemplateConfigDTO dto) {
-        ReleaseTemplateEntity templateEntity = ConvertUtils.sourceToTarget(dto, ReleaseTemplateEntity.class);
+        // 设置决策角色
+        Set<String> roleSet = dto.getRoleInfoEntities()
+                .stream()
+                .map(RoleInfoEntity::getRole)
+                .collect(Collectors.toSet());
 
+        // 直接根据角色查询数据
+        List<RoleInfoEntity> roleInfoEntities = releaseTemplateDao.queryByRole(roleSet);
+        // 角色和角色名称集合
+        Set<String> roleNameSet = roleInfoEntities
+                .stream()
+                .map(RoleInfoEntity::getRoleName)
+                .collect(Collectors.toSet());
+        dto.setDecisionUserId(String.join(",", roleSet));
+        dto.setDecisionUserName(String.join(",", roleNameSet));
+
+        ReleaseTemplateEntity templateEntity = ConvertUtils.sourceToTarget(dto, ReleaseTemplateEntity.class);
         Optional.ofNullable(templateEntity.getObsAk())
                 .filter(StringUtils::isNotBlank)
                 .ifPresent(ak -> templateEntity.setObsAk(SecurityUtil.encrypt(ak, part1)));
@@ -898,6 +914,17 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
                 ));
         // 设置评审领域的 reviewerIds 评审人
         releaseFieldVoList.forEach(vo -> vo.setReviewerIds(fieldReviewersMap.getOrDefault(vo.getId(), null)));
+    }
+
+    /**
+     * 查询仓库用户角色
+     *
+     * @return 仓库用户角色
+     */
+    @Override
+    public DataResult<List<RoleInfoEntity>> queryRepoUserRole(String userId, String projectId) {
+        List<RoleInfoEntity> roleInfoEntities = releaseTemplateDao.queryByRoleType("repo");
+        return DataResult.successData(roleInfoEntities);
     }
 
 }
