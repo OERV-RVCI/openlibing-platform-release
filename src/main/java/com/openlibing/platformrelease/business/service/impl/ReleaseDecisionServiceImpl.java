@@ -92,7 +92,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         Set<String> roleList = Arrays.stream(reviewEntity.getDecisionUserId().split(","))
                 .collect(Collectors.toSet());
         if (userRoleList.stream().noneMatch(roleList::contains)) {
-            return DataResult.failureMessage("您不是该发布评审单的发布决策人，无权限操作");
+            return DataResult.failureMessage("您不是该发布评审单的发布决策角色，无权限操作");
         }
         if (reviewEntity.getDecisionStatus() == 1 || reviewEntity.getReviewStatus() != 0) {
             return DataResult.failureMessage("该发布评审单已发布决策，请勿重复操作");
