@@ -38,7 +38,9 @@ import jakarta.annotation.Resource;
 import jakarta.ws.rs.HttpMethod;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
@@ -86,8 +88,11 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             return DataResult.failureMessage("发布评审单不存在");
         }
         // 2.校验操作人是否是发布决策人
-        if (!userId.equals(reviewEntity.getDecisionUserId())) {
-            return DataResult.failureMessage("您不是该发布评审单的发布决策人，无权限操作");
+        List<String> userRoleList = releaseReviewDao.queryUserRole(userId, reviewEntity.getRepoId(), projectId);
+        Set<String> roleList = Arrays.stream(reviewEntity.getDecisionUserId().split(","))
+                .collect(Collectors.toSet());
+        if (userRoleList.stream().noneMatch(roleList::contains)) {
+            return DataResult.failureMessage("您不是该发布评审单的发布决策角色，无权限操作");
         }
         if (reviewEntity.getDecisionStatus() == 1 || reviewEntity.getReviewStatus() != 0) {
             return DataResult.failureMessage("该发布评审单已发布决策，请勿重复操作");
