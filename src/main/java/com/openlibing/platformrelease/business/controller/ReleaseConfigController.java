@@ -7,6 +7,7 @@ import com.openlibing.platformrelease.business.dto.config.ReleaseFieldDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldItemsDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseGroupDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseTemplateConfigDTO;
+import com.openlibing.platformrelease.business.entity.config.RoleInfoEntity;
 import com.openlibing.platformrelease.business.query.ReleaseFieldItemsPageQuery;
 import com.openlibing.platformrelease.business.query.RepoListQuery;
 import com.openlibing.platformrelease.business.query.UserPageQuery;
@@ -345,4 +346,17 @@ public class ReleaseConfigController {
         return releaseConfigService.queryReleaseFieldItemsList(userId, projectId, templateId);
     }
 
+    /**
+     * 获取仓库角色
+     *
+     * @param userId 用户ID
+     * @param projectId 项目ID
+     * @return 仓库角色
+     */
+    @RequiresPermissions
+    @PostMapping("/queryRepoUserRole")
+    public DataResult<List<RoleInfoEntity>> queryRepoUserRole(@RequestParam(value = "userId") String userId,
+                                                              @RequestParam(value = "projectId") String projectId) {
+        return releaseConfigService.queryRepoUserRole(userId, projectId);
+    }
 }

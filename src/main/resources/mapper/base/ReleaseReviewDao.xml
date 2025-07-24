@@ -117,4 +117,11 @@
         </if>
         )
     </select>
+
+    <select id="queryUserRole" resultType="java.lang.String">
+        select
+            role
+        from user_role_info
+        where user_id = #{userId} and repo_id = #{repoId} and project_id = #{projectId}
+    </select>
 </mapper>
