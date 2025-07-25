@@ -77,4 +77,8 @@ public class ReleaseTemplateConfigDTO implements Serializable {
 	@NotEmpty(message = "模板关联的仓库用户角色不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private List<RoleInfoEntity> roleInfoEntities;
 
+	// 是否启用自动评审（0：否，1：是）
+	@NotNull(message = "是否启用自动评审不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
+	private Integer autoReview;
+
 }
