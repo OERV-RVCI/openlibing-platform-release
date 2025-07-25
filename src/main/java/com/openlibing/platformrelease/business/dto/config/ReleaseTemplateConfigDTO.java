@@ -1,5 +1,6 @@
 package com.openlibing.platformrelease.business.dto.config;
 
+import com.openlibing.platformrelease.business.entity.config.RoleInfoEntity;
 import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import com.openlibing.platformrelease.business.vo.config.ReleaseFieldVo;
 import jakarta.validation.constraints.NotBlank;
@@ -34,11 +35,9 @@ public class ReleaseTemplateConfigDTO implements Serializable {
 	private String templateName;
 
 	// 发布决策人ID
-	@NotBlank(message = "决策人不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private String decisionUserId;
 
 	// 发布决策人名称
-	@NotBlank(message = "决策人不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private String decisionUserName;
 
 	// 发布流水线ID
@@ -73,5 +72,9 @@ public class ReleaseTemplateConfigDTO implements Serializable {
 	// 模板关联的仓库ID
 	@NotEmpty(message = "模板关联的仓库ID不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private Set<Integer> repoIdSet;
+
+	// 模板关联的仓库用户角色
+	@NotEmpty(message = "模板关联的仓库用户角色不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
+	private List<RoleInfoEntity> roleInfoEntities;
 
 }
