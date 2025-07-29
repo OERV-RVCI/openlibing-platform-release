@@ -12,4 +12,6 @@ import com.openlibing.platformrelease.business.dto.base.ReleaseReviewDTO;
 public interface ExternalInterfaceService {
 
     DataResult<Integer> addReleaseReview(ReleaseReviewDTO dto);
+
+    DataResult<Integer> retryAutoReview(ReleaseReviewDTO dto);
 }

@@ -216,7 +216,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      * @param hwProjectInfoEntity HwProjectInfoEntity
      * @return CodeArtsPipelineClient初始化后的客户端，如果输入为null或无效，则返回null
      */
-    private CodeArtsPipelineClient auth(HwProjectInfoEntity hwProjectInfoEntity) {
+    public CodeArtsPipelineClient auth(HwProjectInfoEntity hwProjectInfoEntity) {
         // 构建认证信息
         try {
             ICredential auth = new BasicCredentials().withAk(SecurityUtil.decrypt(hwProjectInfoEntity.getAk(), part1))
