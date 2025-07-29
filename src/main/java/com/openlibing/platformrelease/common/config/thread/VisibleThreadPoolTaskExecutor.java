@@ -27,7 +27,7 @@ public class VisibleThreadPoolTaskExecutor extends ThreadPoolTaskExecutor {
             return;
         }
 
-        log.info("线程池：{}, 执行方法：{}, 任务数量 [{}], 完成任务数量 [{}], 活跃线程数 [{}], 队列长度 [{}]",
+        log.info("Thread Pool: {}, Execution Method: {}, Task Count [{}], Completed Tasks [{}], Active Threads [{}], Queue Size [{}]",
                 this.getThreadNamePrefix(),
                 method,
                 threadPoolExecutor.getTaskCount(),

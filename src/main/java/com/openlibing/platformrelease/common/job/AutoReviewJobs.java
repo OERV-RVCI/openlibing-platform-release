@@ -55,7 +55,7 @@ public class AutoReviewJobs {
 
     @Scheduled(cron = "0 */2 * * * *")
     public void autoReview() throws Exception {
-        log.info("开始执行自动执行发布评审单任务");
+        log.info("Starting automatic release review task execution");
 
         //查询待处理的任务
         List<ReleaseReviewEntity> reviewList = releaseReviewDao.selectList(
@@ -67,10 +67,10 @@ public class AutoReviewJobs {
 
         //任务数量
         int size = reviewList.size();
-        log.info("取到自动评审任务数:{}", size);
+        log.info("Retrieved {} automatic review tasks", size);
 
         if (size == 0) {
-            log.info("没有待处理的任务");
+            log.info("No pending tasks to process");
             return;
         }
 
@@ -82,7 +82,7 @@ public class AutoReviewJobs {
 
         //阻塞,指定最大限制的等待时间，阻塞最多等待一定的时间后就解除阻塞
         countDownLatch.await(5, TimeUnit.MINUTES);
-        log.info("自动执行发布评审单任务结束");
+        log.info("Automatic release review task execution completed");
     }
 
     private void processReview(ReleaseReviewEntity reviewEntity, CountDownLatch countDownLatch) {
@@ -108,7 +108,7 @@ public class AutoReviewJobs {
                     .set(ReleaseReviewEntity::getAutoReviewStatus, ExecuteStatusEnum.SUCCESS.getCode())
                     .eq(ReleaseReviewEntity::getId, reviewEntity.getId()));
         } catch (Exception e) {
-            log.error("自动执行发布评审单任务失败：{}", reviewEntity.getId(), e);
+            log.error("Automatic release review task execution failed, review ID: {}", reviewEntity.getId(), e);
             releaseReviewDao.update(new LambdaUpdateWrapper<ReleaseReviewEntity>()
                     .set(ReleaseReviewEntity::getAutoReviewStatus, ExecuteStatusEnum.FAIL.getCode())
                     .set(ReleaseReviewEntity::getAutoReviewFailCount, reviewEntity.getAutoReviewFailCount() + 1)
@@ -127,7 +127,7 @@ public class AutoReviewJobs {
                 .le(ReleaseReviewEntity::getAutoReviewFailCount, 3));
 
         if (update <= 0) {
-            log.info("抢占任务失败,任务id:{}", reviewEntity.getId());
+            log.warn("Failed to acquire task lock for task ID: {}, current status: {}.", reviewEntity.getId(), reviewEntity.getAutoReviewStatus());
             return false;
         }
         return true;
