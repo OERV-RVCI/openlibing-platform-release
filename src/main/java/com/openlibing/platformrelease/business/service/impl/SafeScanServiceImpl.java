@@ -7,6 +7,7 @@ import com.openlibing.platformrelease.business.dto.base.ReleaseReviewVirusScanDT
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewVirusScanEntity;
 import com.openlibing.platformrelease.business.enums.ExecuteStatusEnum;
+import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.platformrelease.business.service.SafeScanService;
@@ -16,12 +17,13 @@ import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
 import com.openlibing.platformrelease.common.utils.ConvertUtils;
 import com.openlibing.platformrelease.common.utils.ExecCmdUtil;
 import com.openlibing.platformrelease.common.utils.LinuxCommandInjectCheck;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import jakarta.annotation.Resource;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
@@ -65,6 +67,10 @@ public class SafeScanServiceImpl implements SafeScanService {
             return DataResult.failureMessage("发布评审单不存在");
         }
 
+        if (!YesOrNoEnum.YES.getCode().equals(reviewEntity.getHaveVirusScan())) {
+            return DataResult.failureMessage("未开启执行病毒扫描");
+        }
+
         if (Objects.equals(reviewEntity.getVirusScanStatus(), ExecuteStatusEnum.EXECUTING.getCode())) {
             return DataResult.failureMessage("病毒扫描正在执行中");
         }
@@ -75,6 +81,15 @@ public class SafeScanServiceImpl implements SafeScanService {
             return DataResult.failureMessage("仓库不存在");
         }
 
+        CompletableFuture.runAsync(() -> performVirusScan(projectId, reviewEntity));
+
+        return DataResult.successData(reviewEntity.getId());
+    }
+
+    // 病毒扫描
+    @Transactional(rollbackFor = Exception.class)
+    public boolean performVirusScan(String projectId, ReleaseReviewEntity reviewEntity) {
+        Integer reviewId = reviewEntity.getId();
         // 更新病毒扫描状态为执行中
         releaseReviewDao.update(
                 null,
@@ -83,16 +98,8 @@ public class SafeScanServiceImpl implements SafeScanService {
                         .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.EXECUTING.getCode())
         );
 
-        CompletableFuture.runAsync(() -> performVirusScan(projectId, reviewEntity, reviewId, repoName, runNumber));
-
-        return DataResult.successData(reviewEntity.getId());
-    }
-
-    // 病毒扫描
-    @Transactional(rollbackFor = Exception.class)
-    public void performVirusScan(String projectId, ReleaseReviewEntity reviewEntity, Integer reviewId, String repoName, Integer runNumber) {
         String localFolder = LOCAL_FOLDER + projectId + File.separator;
-        String deleteFolder = localFolder + repoName + File.separator + runNumber;
+        String deleteFolder = localFolder + reviewEntity.getRepoName() + File.separator + reviewEntity.getRunNumber();
 
         try {
             // 防止路径穿越校验
@@ -107,6 +114,9 @@ public class SafeScanServiceImpl implements SafeScanService {
             // 删除发布评审病毒扫描详情表，重新添加
             releaseReviewVirusScanDao.delete(new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
                     .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId));
+            if (CollectionUtils.isEmpty(downloadUrlList)) {
+                throw new BusinessException("没有可扫描的文件", 400);
+            }
             for (String downloadUrl : downloadUrlList) {
                 // Linux命令注入校验
                 if (!LinuxCommandInjectCheck.checkCommand(downloadUrl)) {
@@ -132,6 +142,7 @@ public class SafeScanServiceImpl implements SafeScanService {
                             .eq(ReleaseReviewEntity::getId, reviewId)
                             .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.SUCCESS.getCode())
             );
+            return true;
         } catch (Exception e) {
             log.error("Virus scan failed", e);
             // 更新病毒扫描状态为失败
@@ -141,6 +152,7 @@ public class SafeScanServiceImpl implements SafeScanService {
                             .eq(ReleaseReviewEntity::getId, reviewId)
                             .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.FAIL.getCode())
             );
+            return false;
         } finally {
             cleanUpTempFiles(deleteFolder);
         }

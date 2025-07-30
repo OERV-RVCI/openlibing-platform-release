@@ -112,7 +112,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      * @param dto
      * @return void
      */
-    private void updateReleaseDecisionInfo(ReleaseDecisionDTO dto) {
+    public void updateReleaseDecisionInfo(ReleaseDecisionDTO dto) {
         LambdaUpdateWrapper<ReleaseReviewEntity> wrapper = new LambdaUpdateWrapper<>();
         wrapper.eq(ReleaseReviewEntity::getId, dto.getReviewId())
                 .set(ReleaseReviewEntity::getDecisionContent, dto.getDecisionContent())
@@ -128,19 +128,21 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      * @param reviewEntity 发布评审单
      * @return DataResult
      */
-    private DataResult<Void> runReleasePipeline(String projectId, ReleaseReviewEntity reviewEntity) {
+    public DataResult<Void> runReleasePipeline(String projectId, ReleaseReviewEntity reviewEntity) {
 
         // 1.查询项目信息
         LambdaQueryWrapper<HwProjectInfoEntity> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(HwProjectInfoEntity::getProjectId, projectId);
         HwProjectInfoEntity hwProjectInfoEntity = hwProjectInfoDao.selectOne(wrapper);
         if (hwProjectInfoEntity == null) {
+            LOGGER.error("No such HW Cloud project information found");
             return DataResult.success();
         }
 
         // 2.构造华为云auth
         CodeArtsPipelineClient client = this.auth(hwProjectInfoEntity);
         if (client == null) {
+            LOGGER.error("HW Cloud auth failed.");
             return DataResult.success();
         }
         // 3.构建启动流水线的请求
@@ -151,11 +153,13 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         //3.1查询cicd流水线参数
         ListRunVariablesRespDTO cicdPipelineRunVars = this.getCicdPipelineRunVars(hwProjectInfoEntity, reviewEntity.getCicdPipelineId(), reviewEntity.getCicdPipelineRunId());
         if (cicdPipelineRunVars == null) {
+            LOGGER.error("Failed to retrieve pipeline parameters");
             return DataResult.failureMessage("构建流水线参数获取异常");
         }
         List<RunVariablesDTO> define = cicdPipelineRunVars.getDefine();
         //3.2添加流水线自定义参数
         if (CollectionUtils.isEmpty(define)) {
+            LOGGER.error("No such pipeline parameters found");
             return DataResult.failureMessage("构建流水线自定义参数获取异常");
         }
         define.forEach(defineVar -> {
@@ -168,6 +172,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         // 3.3添加流水线build_params参数
         List<RunVariablesDTO> system = cicdPipelineRunVars.getSystem();
         if (CollectionUtils.isEmpty(system)) {
+            LOGGER.error("Failed to retrieve system pipeline parameters");
             return DataResult.failureMessage("构建流水线系统参数获取异常");
         }
 
@@ -217,7 +222,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      * @param hwProjectInfoEntity HwProjectInfoEntity
      * @return CodeArtsPipelineClient初始化后的客户端，如果输入为null或无效，则返回null
      */
-    private CodeArtsPipelineClient auth(HwProjectInfoEntity hwProjectInfoEntity) {
+    public CodeArtsPipelineClient auth(HwProjectInfoEntity hwProjectInfoEntity) {
         // 构建认证信息
         try {
             ICredential auth = new BasicCredentials().withAk(SecurityUtil.decrypt(hwProjectInfoEntity.getAk(), part1))
