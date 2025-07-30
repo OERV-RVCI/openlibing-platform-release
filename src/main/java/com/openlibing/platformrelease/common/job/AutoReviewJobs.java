@@ -179,9 +179,12 @@ public class AutoReviewJobs {
             }
         }
         // 2.执行发布决策
+        // 更新评审单发布决策内容和决策状态
         ReleaseDecisionDTO decisionDTO = new ReleaseDecisionDTO();
         decisionDTO.setReviewId(reviewEntity.getId());
         decisionDTO.setDecisionContent("自动通过");
-        releaseDecisionServiceImpl.releaseDecision(reviewEntity.getCreatorId(), reviewEntity.getProjectId(), decisionDTO);
+        releaseDecisionServiceImpl.updateReleaseDecisionInfo(decisionDTO);
+        // 触发发布流水线
+        releaseDecisionServiceImpl.runReleasePipeline(reviewEntity.getProjectId(), reviewEntity);
     }
 }
