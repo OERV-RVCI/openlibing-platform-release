@@ -1,6 +1,7 @@
 package com.openlibing.platformrelease.business.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.platformrelease.business.dto.base.ReleaseReviewDTO;
 import com.openlibing.platformrelease.business.entity.base.ReleaseFieldItemsReviewEntity;
@@ -117,6 +118,10 @@ public class ExternalInterfaceServiceImpl implements ExternalInterfaceService {
         reviewEntity.setDecisionStatus(YesOrNoEnum.NO.getCode());
         reviewEntity.setVirusScanStatus(ExecuteStatusEnum.WAIT.getCode());
         reviewEntity.setReleaseReviewStatus(ExecuteStatusEnum.WAIT.getCode());
+        if (YesOrNoEnum.YES.getCode().equals(reviewEntity.getAutoReview())) {
+            reviewEntity.setAutoReviewStatus(ExecuteStatusEnum.WAIT.getCode());
+            reviewEntity.setAutoReviewFailCount(0);
+        }
         RepoVo repoVo = releaseTemplateDao.queryRepoById(reviewEntity.getRepoId());
         if (repoVo != null) {
             reviewEntity.setRepoName(repoVo.getRepoName());
@@ -221,5 +226,40 @@ public class ExternalInterfaceServiceImpl implements ExternalInterfaceService {
             }
         }
     }
+
+    /**
+     * 重试自动评审
+     * @param dto 发布评审单
+     * @return 发布评审单ID
+     */
+    @Override
+    public DataResult<Integer> retryAutoReview(ReleaseReviewDTO dto) {
+        // 查询发布评审单
+        ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(
+                new LambdaQueryWrapper<ReleaseReviewEntity>()
+                        .eq(ReleaseReviewEntity::getCicdPipelineId, dto.getCicdPipelineId())
+                        .eq(ReleaseReviewEntity::getCicdPipelineRunId, dto.getCicdPipelineRunId())
+                        .last("LIMIT 1")
+        );
+
+        if (reviewEntity == null) {
+            return DataResult.failureMessage("发布评审单不存在");
+        }
+
+        // 检查是否支持自动评审
+        if (!YesOrNoEnum.YES.getCode().equals(reviewEntity.getAutoReview())) {
+            return DataResult.failureMessage("该评审单不支持自动评审");
+        }
+
+        // 重置自动评审状态和失败次数
+       releaseReviewDao.update(new LambdaUpdateWrapper<ReleaseReviewEntity>()
+                .set(ReleaseReviewEntity::getUpdaterId, dto.getCreatorId())
+                .set(ReleaseReviewEntity::getAutoReviewStatus, ExecuteStatusEnum.WAIT.getCode())
+                .set(ReleaseReviewEntity::getAutoReviewFailCount, 0)
+                .eq(ReleaseReviewEntity::getId, reviewEntity.getId()));
+
+        return DataResult.successData(reviewEntity.getId());
+    }
+
 
 }

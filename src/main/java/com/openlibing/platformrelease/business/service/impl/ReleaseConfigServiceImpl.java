@@ -258,6 +258,10 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
                 return DataResult.failureMessage("请填写软件包下载途径配置");
             }
         }
+        // 验证多人评审和自动评审不能同时开启
+        if (YesOrNoEnum.YES.getCode().equals(dto.getHaveReview()) && YesOrNoEnum.YES.getCode().equals(dto.getAutoReview())) {
+            return DataResult.failureMessage("多人评审和自动评审不能同时开启");
+        }
         // 验证多人评审
         if (YesOrNoEnum.YES.getCode().equals(dto.getHaveReview())) {
             List<ReleaseFieldVo> fieldVoList = dto.getFieldVoList();

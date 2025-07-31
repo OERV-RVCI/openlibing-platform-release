@@ -65,4 +65,7 @@ public class ReleaseTemplateVo implements Serializable {
 
 	// 仓库ID集合
 	private List<Integer> repoIdList;
+
+	// 是否启用自动评审（0：否，1：是）
+	private Integer autoReview;
 }

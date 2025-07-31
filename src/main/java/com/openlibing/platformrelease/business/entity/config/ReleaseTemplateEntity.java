@@ -68,4 +68,8 @@ public class ReleaseTemplateEntity extends BaseEntity {
      * obs桶名称
      */
     private String obsBucketName;
+    /**
+     * 是否启用自动评审（0：否，1：是）
+     */
+    private Integer autoReview;
 }

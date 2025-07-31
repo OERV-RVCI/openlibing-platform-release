@@ -123,4 +123,16 @@ public class ReleaseReviewEntity extends BaseEntity {
      * obs桶名称
      */
     private String obsBucketName;
+    /**
+     * 是否启用自动评审（0：否，1：是）
+     */
+    private Integer autoReview;
+    /**
+     * 自动评审执行状态（0：待执行，1：执行中，2：执行成功，3：执行失败）
+     */
+    private Integer autoReviewStatus;
+    /**
+     * 自动评审失败次数
+     */
+    private Integer autoReviewFailCount;
 }
