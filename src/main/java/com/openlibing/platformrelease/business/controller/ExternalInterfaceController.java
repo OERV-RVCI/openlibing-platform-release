@@ -34,4 +34,14 @@ public class ExternalInterfaceController {
     public DataResult<Integer> addReleaseReview(@RequestBody @Validated(CommonGroups.addReleaseReviewAuto.class) ReleaseReviewDTO dto) {
         return externalInterfaceService.addReleaseReview(dto);
     }
+
+    /**
+     * 重试自动评审
+     * @param dto 发布评审单
+     * @return 发布评审单ID
+     */
+    @PostMapping("/retryAutoReview")
+    public DataResult<Integer> retryAutoReview(@RequestBody ReleaseReviewDTO dto) {
+        return externalInterfaceService.retryAutoReview(dto);
+    }
 }
