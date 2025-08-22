@@ -26,6 +26,27 @@ RUN umask 077 && mkdir -p  $PROJECT_HOME && \
     #安装依赖
     yum install -y git shadow passwd
 
+# 更新 Yum 包并安装 clamav-update
+RUN yum -y update \
+    && yum install -y clamav-update \
+    && yum clean all
+
+# 配置 clamav
+RUN touch /etc/clamd.d/scan.conf \
+    && chmod 755 /etc/clamd.d/scan.conf \
+    && echo 'LogFile /var/log/clamav/scan.log' >> /etc/clamd.d/scan.conf \
+    && echo 'LogFileMaxSize 0' >> /etc/clamd.d/scan.conf \
+    && echo 'LogTime yes' >> /etc/clamd.d/scan.conf \
+    && echo 'LogSyslog yes' >> /etc/clamd.d/scan.conf \
+    && echo 'DatabaseDirectory /var/lib/clamav' >> /etc/clamd.d/scan.conf \
+    && echo 'ScanArchive yes' >> /etc/clamd.d/scan.conf \
+    && echo 'MaxFileSize 500M' >> /etc/clamd.d/scan.conf \
+    && echo 'MaxRecursion 16' >> /etc/clamd.d/scan.conf \
+    && echo 'MaxFiles 10000' >> /etc/clamd.d/scan.conf \
+    && echo 'MaxEmbeddedPE 10M' >> /etc/clamd.d/scan.conf \
+    && echo 'MaxHTMLNormalize 10M' >> /etc/clamd.d/scan.conf \
+    && freshclam
+
 #将项目文件添加进容器中
 COPY . $PROJECT_HOME/$PROJECT_NAME
 #WORKDIR 设置容器工作目录
@@ -129,6 +150,7 @@ RUN  adduser $USER_NAME && \
     # 删除链接符号
     mkdir -p /opt/app/openlibing/str && \
     mkdir -p /opt/app/openlibing/rasp/runtime && \
+    mkdir -p /opt/app/openlibing/scan && \
     # 设置容器用户
     chown -R $USER_NAME:$GROUP_NAME /opt && \
     mkdir -p /var/logs/openlibing-platform-release && \
