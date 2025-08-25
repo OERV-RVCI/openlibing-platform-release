@@ -12,6 +12,7 @@
         template_name,
         decision_user_id,
         decision_user_name,
+        release_method,
         pipeline_id,
         have_virus_scan,
         have_review,

@@ -335,6 +335,9 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
                 return DataResult.failureMessage("分组不存在");
             }
         }
+        if (Integer.valueOf(1).equals(dto.getReleaseMethod()) && StringUtils.isBlank(dto.getPipelineId())) {
+            return DataResult.failureMessage("请填写流水线ID");
+        }
         return null; // 验证通过
     }
 
