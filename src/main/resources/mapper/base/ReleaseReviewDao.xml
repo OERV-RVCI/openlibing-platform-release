@@ -126,4 +126,13 @@
         from user_role_info
         where user_id = #{userId} and repo_id = #{repoId} and project_id = #{projectId}
     </select>
+
+    <select id="queryProjectCommonAccountInfoEntity"
+            resultType="com.openlibing.platformrelease.business.entity.decision.ProjectCommonAccountInfoEntity"
+           >
+        select
+            id,project_id,gitee_login,gitee_token,gitcode_login,gitcode_token
+        from project_common_account_info
+        where project_id = #{projectId}
+    </select>
 </mapper>

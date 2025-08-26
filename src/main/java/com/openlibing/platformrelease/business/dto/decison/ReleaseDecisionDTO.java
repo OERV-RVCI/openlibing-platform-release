@@ -26,4 +26,17 @@ public class ReleaseDecisionDTO {
      */
     private String decisionContent;
 
+    /**
+     * tag名称
+     */
+    private String tagName;
+    /**
+     * Release名称
+     */
+    private String releaseName;
+    /**
+     * Release描述
+     */
+    private String releaseDescription;
+
 }
