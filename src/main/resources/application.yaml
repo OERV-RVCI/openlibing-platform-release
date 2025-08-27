@@ -19,6 +19,15 @@ spring:
 app:
   id: openlibing
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: shutdown,health,info
+  endpoint:
+    shutdown:
+      enabled: true
+
 mybatis:
   mapper-locations: classpath:mapper/*.xml
   type-aliases-package: com.openlibing.business.dto,com.openlibing.business.vo
