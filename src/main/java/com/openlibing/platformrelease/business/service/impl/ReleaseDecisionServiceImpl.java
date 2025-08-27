@@ -95,8 +95,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
 
     private static final String HW_CLOUD_URL_SUFFIX = ".myhuaweicloud.com/v5/";
 
-//    public static final String LOCAL_FOLDER = "/opt/app/openlibing/scan/";
-    public static final String LOCAL_FOLDER = "D:\\scan\\";
+    public static final String LOCAL_FOLDER = "/opt/app/openlibing/scan/";
 
     @Override
     public DataResult<Void> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto) {
