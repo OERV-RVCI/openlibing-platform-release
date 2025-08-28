@@ -30,4 +30,6 @@ public class LogOperationAndModule {
     // 发布评审
     public static final String OPERATION_MODULE_RELEASE_REVIEW = "发布评审";
     public static final String UPDATE_RELEASE_FIELD_ITEMS_REVIEW = "评审评审单评审项";
+    public static final String UPDATE_RELEASE_VIRUS_SCAN_REVIEW = "病毒扫描";
+    public static final String UPDATE_RELEASE_DECISION_REVIEW = "发布决策";
 }
