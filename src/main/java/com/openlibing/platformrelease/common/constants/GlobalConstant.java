@@ -96,4 +96,14 @@ public class GlobalConstant {
      * 环境信息
      */
     public static final String ENV_VALUE = "--spring.profiles.active";
+
+    /**
+     * 仓库类型gitee
+     */
+    public static final String GITEE = "gitee.com";
+
+    /**
+     * 仓库类型gitcode
+     */
+    public static final String GITCODE = "gitcode.com";
 }

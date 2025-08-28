@@ -135,6 +135,9 @@ public class AutoReviewJobs {
 
     // 获取构建流水线运行详情
     public String getPipelineRunDetail(ReleaseReviewEntity reviewEntity) throws Exception {
+        if (reviewEntity.getCicdPipelineId() == null || reviewEntity.getCicdPipelineRunId() == null) {
+            throw new BusinessException("No pipeline information found.", 500);
+        }
         // 查询项目信息
         LambdaQueryWrapper<HwProjectInfoEntity> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(HwProjectInfoEntity::getProjectId, reviewEntity.getProjectId());
@@ -183,8 +186,11 @@ public class AutoReviewJobs {
         ReleaseDecisionDTO decisionDTO = new ReleaseDecisionDTO();
         decisionDTO.setReviewId(reviewEntity.getId());
         decisionDTO.setDecisionContent("自动通过");
-        releaseDecisionServiceImpl.updateReleaseDecisionInfo(decisionDTO);
-        // 触发发布流水线
-        releaseDecisionServiceImpl.runReleasePipeline(reviewEntity.getProjectId(), reviewEntity);
+        decisionDTO.setTagName("tag名称");
+        decisionDTO.setReleaseName("release名称");
+        decisionDTO.setReleaseDescription("release描述");
+        releaseDecisionServiceImpl.updateReleaseDecisionInfo(decisionDTO, reviewEntity);
+        // 触发发布
+        releaseDecisionServiceImpl.runRelease(reviewEntity.getProjectId(), reviewEntity, decisionDTO);
     }
 }

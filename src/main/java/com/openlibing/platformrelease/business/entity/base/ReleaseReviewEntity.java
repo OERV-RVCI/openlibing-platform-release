@@ -45,7 +45,7 @@ public class ReleaseReviewEntity extends BaseEntity {
      */
 	private String targetBranch;
     /**
-     * 状态（0：评审中，1：完成）
+     * 状态（0：评审中，1：发布中，2：发布失败，3：发布成功）
      */
 	private Integer reviewStatus;
     /**
@@ -79,6 +79,10 @@ public class ReleaseReviewEntity extends BaseEntity {
      * 发布决策人名称
      */
 	private String decisionUserName;
+    /**
+     * 发布方式（1：华为云流水线，2：代码仓发行版）
+     */
+    private Integer releaseMethod;
     /**
      * 发布流水线ID
      */
@@ -135,4 +139,16 @@ public class ReleaseReviewEntity extends BaseEntity {
      * 自动评审失败次数
      */
     private Integer autoReviewFailCount;
+    /**
+     * tag名称
+     */
+    private String tagName;
+    /**
+     * Release名称
+     */
+    private String releaseName;
+    /**
+     * Release描述
+     */
+    private String releaseDescription;
 }
