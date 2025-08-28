@@ -31,6 +31,7 @@ import com.openlibing.platformrelease.common.constants.pipeline.PipelineConstant
 import com.openlibing.platformrelease.common.constants.pipeline.SSLCipherSuiteUtil;
 import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
+import com.openlibing.platformrelease.common.job.AutoReviewJobs;
 import com.openlibing.platformrelease.common.utils.HttpRequestUtil;
 import jakarta.annotation.Resource;
 import jakarta.ws.rs.HttpMethod;
@@ -78,6 +79,9 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     @Autowired
     private SafeScanServiceImpl safeScanServiceImpl;
 
+    @Autowired
+    private AutoReviewJobs autoReviewJobs;
+
     @Value("${hwcloud.url_prefix}")
     private String HW_CLOUD_URL_PREFIX;
 
@@ -98,7 +102,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     public static final String LOCAL_FOLDER = "/opt/app/openlibing/scan/";
 
     @Override
-    public DataResult<Void> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto) {
+    public DataResult<Integer> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto) {
         // 1.查询发布评审单
         ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(
                 new LambdaQueryWrapper<ReleaseReviewEntity>()
@@ -116,6 +120,18 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             return DataResult.failureMessage("您不是该发布评审单的发布决策角色，无权限操作");
         }
 
+        // 3.校验构建流水线是否完成
+        if (StringUtils.isNotBlank(reviewEntity.getCicdPipelineId()) && StringUtils.isNotBlank(reviewEntity.getCicdPipelineRunId())) {
+            try {
+                String pipelineStatus = autoReviewJobs.getPipelineRunDetail(reviewEntity);
+                if (!"COMPLETED".equals(pipelineStatus)) {
+                    return DataResult.failureMessage("构建流水线未完成");
+                }
+            } catch (Exception e) {
+                return DataResult.failureMessage("获取构建流水线运行状态异常");
+            }
+        }
+
         // 3.更新评审单发布决策内容和决策状态
         this.updateReleaseDecisionInfo(dto, reviewEntity);
         // 4.触发发布
@@ -127,7 +143,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      * @param projectId
      * @param reviewEntity
      */
-    public DataResult<Void> runRelease(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
+    public DataResult<Integer> runRelease(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
         if (Integer.valueOf(1).equals(reviewEntity.getReleaseMethod())) {
             if (StringUtils.isBlank(reviewEntity.getPipelineRunId())) {
                 // 重新触发流水线
@@ -140,7 +156,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                         () -> this.retryPipeline(projectId, reviewEntity)
                 );
             }
-            return DataResult.success();
+            return DataResult.successData(reviewEntity.getId());
         } else if (Integer.valueOf(2).equals(reviewEntity.getReleaseMethod())) {
             // 触发代码仓发行版
             return this.runReleaseCodeRepo(projectId, reviewEntity, dto);
@@ -149,7 +165,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         }
     }
 
-    public DataResult<Void> runReleaseCodeRepo(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
+    public DataResult<Integer> runReleaseCodeRepo(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
         this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 1);
         String localFolder = LOCAL_FOLDER + projectId + File.separator;
         String deleteFolder = localFolder + reviewEntity.getRepoName() + File.separator + reviewEntity.getRunNumber();
@@ -177,7 +193,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
 
             // 更新发布信息
             this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 3);
-            return DataResult.success();
+            return DataResult.successData(reviewEntity.getId());
         } catch (Exception e) {
             this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 2);
             LOGGER.error("触发代码仓发行版", e);
