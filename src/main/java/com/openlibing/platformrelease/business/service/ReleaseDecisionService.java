@@ -14,7 +14,7 @@ import com.openlibing.platformrelease.business.dto.decison.ReleaseDecisionDTO;
 
 public interface ReleaseDecisionService {
 
-    DataResult<Void> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto);
+    DataResult<Integer> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto);
 
     DataResult<Void> reRunRelsesePipeline(String userId, String projectId, String reviewId);
 

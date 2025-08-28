@@ -37,6 +37,10 @@ public class ReleaseTemplateEntity extends BaseEntity {
      */
 	private String decisionUserName;
     /**
+     * 发布方式（1：华为云流水线，2：代码仓发行版）
+     */
+    private Integer releaseMethod;
+    /**
      * 发布流水线ID
      */
     private String pipelineId;

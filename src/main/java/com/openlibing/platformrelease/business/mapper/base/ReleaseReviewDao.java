@@ -3,6 +3,7 @@ package com.openlibing.platformrelease.business.mapper.base;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
+import com.openlibing.platformrelease.business.entity.decision.ProjectCommonAccountInfoEntity;
 import com.openlibing.platformrelease.business.query.RepoPageQuery;
 import com.openlibing.platformrelease.business.query.ReviewPageQuery;
 import com.openlibing.platformrelease.business.query.TemplatePageQuery;
@@ -52,4 +53,6 @@ public interface ReleaseReviewDao extends BaseMapper<ReleaseReviewEntity> {
     List<String> queryUserRole(@Param("userId") String userId,
                                @Param("repoId") Integer repoId,
                                @Param("projectId") String projectId);
+
+    ProjectCommonAccountInfoEntity queryProjectCommonAccountInfoEntity(@Param("projectId") String projectId);
 }

@@ -1,5 +1,6 @@
 package com.openlibing.platformrelease.business.controller;
 
+import com.openlibing.common.aspect.logapi.LogApi;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.platformrelease.business.service.SafeScanService;
 import com.openlibing.platformrelease.common.aop.permissions.RequiresPermissions;
@@ -8,6 +9,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import static com.openlibing.platformrelease.common.constants.LogOperationAndModule.*;
 
 /**
  * Description: 安全扫描
@@ -31,6 +34,8 @@ public class SafeScanController {
      * @return
      */
     @RequiresPermissions
+    @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_REVIEW, operation =
+            UPDATE_RELEASE_VIRUS_SCAN_REVIEW)
     @PostMapping("/virusScan")
     public DataResult<Integer> virusScan(@RequestParam(value = "userId") String userId,
                                 @RequestParam(value = "projectId") String projectId,

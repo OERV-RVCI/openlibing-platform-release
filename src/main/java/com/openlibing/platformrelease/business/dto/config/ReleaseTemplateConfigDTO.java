@@ -40,8 +40,11 @@ public class ReleaseTemplateConfigDTO implements Serializable {
 	// 发布决策人名称
 	private String decisionUserName;
 
+	// 发布方式（1：华为云流水线，2：代码仓发行版）
+	@NotNull(message = "发布方式不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
+	private Integer releaseMethod;
+
 	// 发布流水线ID
-	@NotBlank(message = "发布流水线ID不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private String pipelineId;
 
 	// 是否执行病毒扫描（0：否，1：是）

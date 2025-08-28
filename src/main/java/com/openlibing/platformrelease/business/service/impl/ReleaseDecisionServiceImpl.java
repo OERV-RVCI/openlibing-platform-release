@@ -1,10 +1,13 @@
 package com.openlibing.platformrelease.business.service.impl;
 
+import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.cloud.apigateway.sdk.utils.Client;
 import com.cloud.apigateway.sdk.utils.Request;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 import com.huaweicloud.sdk.codeartspipeline.v2.CodeArtsPipelineClient;
 import com.huaweicloud.sdk.codeartspipeline.v2.model.*;
 import com.huaweicloud.sdk.codeartspipeline.v2.region.CodeArtsPipelineRegion;
@@ -17,12 +20,23 @@ import com.openlibing.platformrelease.business.dto.pipeline.ListRunVariablesResp
 import com.openlibing.platformrelease.business.dto.pipeline.RunVariablesDTO;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.decision.HwProjectInfoEntity;
+import com.openlibing.platformrelease.business.entity.decision.ProjectCommonAccountInfoEntity;
+import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.decision.HwProjectInfoDao;
 import com.openlibing.platformrelease.business.service.ReleaseDecisionService;
+import com.openlibing.platformrelease.business.service.SoftwareDownloadService;
+import com.openlibing.platformrelease.common.constants.GlobalConstant;
 import com.openlibing.platformrelease.common.constants.pipeline.PipelineConstant;
 import com.openlibing.platformrelease.common.constants.pipeline.SSLCipherSuiteUtil;
+import com.openlibing.platformrelease.common.exception.BusinessException;
+import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
+import com.openlibing.platformrelease.common.job.AutoReviewJobs;
+import com.openlibing.platformrelease.common.utils.HttpRequestUtil;
+import jakarta.annotation.Resource;
+import jakarta.ws.rs.HttpMethod;
 import lombok.extern.slf4j.Slf4j;
+import okhttp3.Response;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.http.HttpEntity;
@@ -31,16 +45,13 @@ import org.apache.http.client.methods.HttpRequestBase;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import jakarta.annotation.Resource;
-import jakarta.ws.rs.HttpMethod;
+import java.io.File;
 import java.io.InputStream;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
@@ -65,6 +76,12 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     @Resource
     private HwProjectInfoDao hwProjectInfoDao;
 
+    @Autowired
+    private SafeScanServiceImpl safeScanServiceImpl;
+
+    @Autowired
+    private AutoReviewJobs autoReviewJobs;
+
     @Value("${hwcloud.url_prefix}")
     private String HW_CLOUD_URL_PREFIX;
 
@@ -74,10 +91,18 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     @Value("${security.part1}")
     private String part1;
 
+    @Value("${gitee.url.prefix}")
+    private String GITEE_URL_PREFIX;
+
+    @Value("${gitcode.url.prefix}")
+    private String GITCODE_URL_PREFIX;
+
     private static final String HW_CLOUD_URL_SUFFIX = ".myhuaweicloud.com/v5/";
 
+    public static final String LOCAL_FOLDER = "/opt/app/openlibing/scan/";
+
     @Override
-    public DataResult<Void> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto) {
+    public DataResult<Integer> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto) {
         // 1.查询发布评审单
         ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(
                 new LambdaQueryWrapper<ReleaseReviewEntity>()
@@ -94,15 +119,331 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         if (userRoleList.stream().noneMatch(roleList::contains)) {
             return DataResult.failureMessage("您不是该发布评审单的发布决策角色，无权限操作");
         }
-        if (reviewEntity.getDecisionStatus() == 1 || reviewEntity.getReviewStatus() != 0) {
-            return DataResult.failureMessage("该发布评审单已发布决策，请勿重复操作");
-        }
-        // 3.触发发布流水线
-        CompletableFuture.runAsync(() -> this.runReleasePipeline(projectId, reviewEntity));
 
-        // 4.更新评审单发布决策内容和决策状态
-        this.updateReleaseDecisionInfo(dto);
-        return DataResult.success();
+        // 3.校验构建流水线是否完成
+        if (StringUtils.isNotBlank(reviewEntity.getCicdPipelineId()) && StringUtils.isNotBlank(reviewEntity.getCicdPipelineRunId())) {
+            try {
+                String pipelineStatus = autoReviewJobs.getPipelineRunDetail(reviewEntity);
+                if (!"COMPLETED".equals(pipelineStatus)) {
+                    return DataResult.failureMessage("构建流水线未完成");
+                }
+            } catch (Exception e) {
+                return DataResult.failureMessage("获取构建流水线运行状态异常");
+            }
+        }
+
+        // 3.更新评审单发布决策内容和决策状态
+        this.updateReleaseDecisionInfo(dto, reviewEntity);
+        // 4.触发发布
+        return this.runRelease(projectId, reviewEntity, dto);
+    }
+
+    /**
+     * 触发发布
+     * @param projectId
+     * @param reviewEntity
+     */
+    public DataResult<Integer> runRelease(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
+        if (Integer.valueOf(1).equals(reviewEntity.getReleaseMethod())) {
+            if (StringUtils.isBlank(reviewEntity.getPipelineRunId())) {
+                // 重新触发流水线
+                CompletableFuture.runAsync(
+                        () -> this.runReleasePipeline(projectId, reviewEntity)
+                );
+            } else {
+                // 重新运行流水线运行实例
+                CompletableFuture.runAsync(
+                        () -> this.retryPipeline(projectId, reviewEntity)
+                );
+            }
+            return DataResult.successData(reviewEntity.getId());
+        } else if (Integer.valueOf(2).equals(reviewEntity.getReleaseMethod())) {
+            // 触发代码仓发行版
+            return this.runReleaseCodeRepo(projectId, reviewEntity, dto);
+        } else {
+            return DataResult.failureMessage("发布方式错误");
+        }
+    }
+
+    public DataResult<Integer> runReleaseCodeRepo(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
+        this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 1);
+        String localFolder = LOCAL_FOLDER + projectId + File.separator;
+        String deleteFolder = localFolder + reviewEntity.getRepoName() + File.separator + reviewEntity.getRunNumber();
+        try {
+            // 防止路径穿越校验
+            if (!safeScanServiceImpl.validatePathDir(deleteFolder, LOCAL_FOLDER)) {
+                throw new BusinessException("dir check fail", 400);
+            }
+            // 下载软件包
+            SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(reviewEntity.getSoftwareDownloadType());
+            List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
+
+            String repoUrl = reviewEntity.getRepoUrl();
+            String owner = repoUrl.split("/")[3];
+            String repo = repoUrl.split("/")[4].replace(".git", "");
+
+            ProjectCommonAccountInfoEntity projectCommonAccountInfoEntity = releaseReviewDao.queryProjectCommonAccountInfoEntity(projectId);
+            if (repoUrl.contains(GlobalConstant.GITEE)) {
+                handleGiteeRelease(projectCommonAccountInfoEntity, reviewEntity, dto, owner, repo, downloadUrlList);
+            } else if (repoUrl.contains(GlobalConstant.GITCODE)) {
+                handleGitcodeRelease(projectCommonAccountInfoEntity, reviewEntity, dto, owner, repo, downloadUrlList);
+            } else {
+                throw new BusinessException("不支持的仓库类型", 400);
+            }
+
+            // 更新发布信息
+            this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 3);
+            return DataResult.successData(reviewEntity.getId());
+        } catch (Exception e) {
+            this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 2);
+            LOGGER.error("触发代码仓发行版", e);
+            return DataResult.failureMessage("触发代码仓发行版失败：" + e.getMessage());
+        } finally {
+            safeScanServiceImpl.cleanUpTempFiles(deleteFolder);
+        }
+    }
+
+    /**
+     * 处理Gitee仓库发行版创建和文件上传
+     */
+    private void handleGiteeRelease(ProjectCommonAccountInfoEntity projectCommonAccountInfoEntity,
+                                    ReleaseReviewEntity reviewEntity,
+                                    ReleaseDecisionDTO dto,
+                                    String owner,
+                                    String repo,
+                                    List<String> downloadUrlList) throws Exception {
+        // 参数校验
+        if (projectCommonAccountInfoEntity == null || reviewEntity == null || dto == null ||
+                StringUtils.isBlank(owner) || StringUtils.isBlank(repo)) {
+            throw new BusinessException("必要参数不能为空", 400);
+        }
+
+        String accessToken = SecurityUtil.decrypt(projectCommonAccountInfoEntity.getGiteeToken(), part1);
+        if (StringUtils.isBlank(accessToken)) {
+            throw new BusinessException("Gitee访问令牌获取失败", 400);
+        }
+
+        // 1.创建仓库Release
+        String createReleaseUrl = GITEE_URL_PREFIX + "repos/" + owner + "/" + repo + "/releases" + "?access_token=" + accessToken;
+        Map<String, String> requestMap = new HashMap<>();
+        requestMap.put("tag_name", StringUtils.defaultString(dto.getTagName()));
+        requestMap.put("name", StringUtils.defaultString(dto.getReleaseName()));
+        requestMap.put("body", StringUtils.defaultString(dto.getReleaseDescription()));
+        requestMap.put("target_commitish", StringUtils.defaultString(reviewEntity.getTargetBranch()));
+
+        try (Response createReleaseResponse = HttpRequestUtil.postResponse(createReleaseUrl, requestMap)) {
+            if (createReleaseResponse.body() == null) {
+                throw new BusinessException("创建Release失败：响应体为空", 400);
+            }
+
+            String createReleaseResponseString = createReleaseResponse.body().string();
+            JsonObject createReleaseResponseJson = new Gson().fromJson(createReleaseResponseString, JsonObject.class);
+
+            // 根据HTTP状态码判断请求是否成功
+            if (createReleaseResponse.code() != 201) {
+                String errorMessage = "未知错误";
+                if (createReleaseResponseJson.has("message") && !createReleaseResponseJson.get("message").isJsonNull()) {
+                    errorMessage = createReleaseResponseJson.get("message").getAsString();
+                }
+                throw new BusinessException("创建Release失败: " + errorMessage, createReleaseResponse.code());
+            }
+
+            // 2.上传附件到仓库指定 Release
+            if (CollectionUtils.isNotEmpty(downloadUrlList)) {
+                String releaseId = "";
+                if (createReleaseResponseJson.has("id") && !createReleaseResponseJson.get("id").isJsonNull()) {
+                    releaseId = createReleaseResponseJson.get("id").getAsString();
+                }
+
+                if (StringUtils.isBlank(releaseId)) {
+                    throw new BusinessException("获取Release ID失败", 400);
+                }
+
+                for (String downloadUrl : downloadUrlList) {
+                    String uploadAttachmentUrl = GITEE_URL_PREFIX + "repos/" + owner + "/" + repo + "/releases/" + releaseId + "/attach_files";
+                    Map<String, String> paramsMap = new HashMap<>();
+                    paramsMap.put("access_token", accessToken);
+
+                    // 创建文件映射
+                    Map<String, File> fileMap = new HashMap<>();
+                    File file = new File(downloadUrl);
+                    if (!file.exists()) {
+                        LOGGER.warn("待上传文件不存在: {}", downloadUrl);
+                        continue; // 跳过不存在的文件而不是中断整个过程
+                    }
+                    fileMap.put("file", file);
+
+                    try (Response uploadAttachmentResponse = HttpRequestUtil.postResponse(uploadAttachmentUrl, paramsMap, fileMap)) {
+                        if (uploadAttachmentResponse.code() != 201) {
+                            String errorMsg = "文件上传失败";
+                            if (uploadAttachmentResponse.body() != null) {
+                                try {
+                                    String errorBody = uploadAttachmentResponse.body().string();
+                                    JsonObject errorJson = new Gson().fromJson(errorBody, JsonObject.class);
+                                    if (errorJson.has("message") && !errorJson.get("message").isJsonNull()) {
+                                        errorMsg = errorJson.get("message").getAsString();
+                                    }
+                                } catch (Exception parseException) {
+                                    LOGGER.warn("解析错误响应失败", parseException);
+                                }
+                            }
+                            LOGGER.error("文件上传失败: {} (状态码: {})", errorMsg, uploadAttachmentResponse.code());
+                            throw new BusinessException(errorMsg, uploadAttachmentResponse.code());
+                        }
+                    } catch (Exception uploadException) {
+                        LOGGER.error("文件上传过程中发生异常", uploadException);
+                        if (uploadException instanceof BusinessException) {
+                            throw uploadException;
+                        } else {
+                            throw new BusinessException("文件上传过程中发生异常: " + uploadException.getMessage(), 400);
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            LOGGER.error("处理Gitee Release时发生错误", e);
+            if (e instanceof BusinessException) {
+                throw e;
+            } else {
+                throw new BusinessException("处理Gitee Release时发生未知错误: " + e.getMessage(), 500);
+            }
+        }
+    }
+
+    /**
+     * 处理Gitcode仓库发行版创建和文件上传
+     */
+    private void handleGitcodeRelease(ProjectCommonAccountInfoEntity projectCommonAccountInfoEntity,
+                                      ReleaseReviewEntity reviewEntity,
+                                      ReleaseDecisionDTO dto,
+                                      String owner,
+                                      String repo,
+                                      List<String> downloadUrlList) throws Exception {
+        // 参数校验
+        if (projectCommonAccountInfoEntity == null || reviewEntity == null || dto == null ||
+                StringUtils.isBlank(owner) || StringUtils.isBlank(repo)) {
+            throw new BusinessException("必要参数不能为空", 400);
+        }
+
+        String accessToken = SecurityUtil.decrypt(projectCommonAccountInfoEntity.getGitcodeToken(), part1);
+        if (StringUtils.isBlank(accessToken)) {
+            throw new BusinessException("Gitcode访问令牌获取失败", 400);
+        }
+
+        // 1.创建仓库Release
+        String createReleaseUrl = GITCODE_URL_PREFIX + "repos/" + owner + "/" + repo + "/releases" + "?access_token=" + accessToken;
+        Map<String, String> requestMap = new HashMap<>();
+        requestMap.put("tag_name", StringUtils.defaultString(dto.getTagName()));
+        requestMap.put("name", StringUtils.defaultString(dto.getReleaseName()));
+        requestMap.put("body", StringUtils.defaultString(dto.getReleaseDescription()));
+        requestMap.put("target_commitish", StringUtils.defaultString(reviewEntity.getTargetBranch()));
+        String requestMapString = JSON.toJSONString(requestMap);
+
+        try (Response createReleaseResponse = HttpRequestUtil.postResponse(createReleaseUrl, requestMapString)) {
+            // 增强响应检查
+            if (createReleaseResponse.body() == null) {
+                throw new BusinessException("创建Release失败：响应体为空", 400);
+            }
+
+            String createReleaseResponseString = createReleaseResponse.body().string();
+            JsonObject createReleaseResponseJson = new Gson().fromJson(createReleaseResponseString, JsonObject.class);
+
+            // 根据HTTP状态码判断请求是否成功
+            if (createReleaseResponse.code() != 200) {
+                String errorMessage = "未知错误";
+                if (createReleaseResponseJson.has("error_message") && !createReleaseResponseJson.get("error_message").isJsonNull()) {
+                    errorMessage = createReleaseResponseJson.get("error_message").getAsString();
+                }
+                throw new BusinessException("创建Release失败: " + errorMessage, createReleaseResponse.code());
+            }
+
+            if (CollectionUtils.isNotEmpty(downloadUrlList)) {
+                String tagName = "";
+                if (createReleaseResponseJson.has("tag_name") && !createReleaseResponseJson.get("tag_name").isJsonNull()) {
+                    tagName = createReleaseResponseJson.get("tag_name").getAsString();
+                }
+
+                if (StringUtils.isBlank(tagName)) {
+                    throw new BusinessException("获取tag名称失败", 400);
+                }
+
+                // 2.批量上传附件
+                for (String downloadUrl : downloadUrlList) {
+                    // 2.1获取Release附件上传地址
+                    File file = new File(downloadUrl);
+                    if (!file.exists()) {
+                        LOGGER.warn("待上传文件不存在: {}", downloadUrl);
+                        continue; // 跳过不存在的文件而不是中断整个过程
+                    }
+
+                    String getUploadUrl = GITCODE_URL_PREFIX + "repos/" + owner + "/" + repo + "/releases/" + tagName + "/upload_url"
+                            + "?access_token=" + accessToken + "&file_name=" + file.getName();
+
+                    try (Response getUploadResponse = HttpRequestUtil.getResponse(getUploadUrl)) {
+                        if (getUploadResponse.code() != 200 || getUploadResponse.body() == null) {
+                            String errorMsg = "获取文件上传地址失败";
+                            if (getUploadResponse.body() != null) {
+                                try {
+                                    String errorBody = getUploadResponse.body().string();
+                                    JsonObject errorJson = new Gson().fromJson(errorBody, JsonObject.class);
+                                    if (errorJson.has("error_message") && !errorJson.get("error_message").isJsonNull()) {
+                                        errorMsg = errorJson.get("error_message").getAsString();
+                                    }
+                                } catch (Exception parseException) {
+                                    LOGGER.warn("解析错误响应失败", parseException);
+                                }
+                            }
+                            LOGGER.error("获取上传地址失败: {} (状态码: {})", errorMsg, getUploadResponse.code());
+                            throw new BusinessException(errorMsg, getUploadResponse.code());
+                        }
+
+                        // 解析上传信息
+                        String getUploadResponseString = getUploadResponse.body().string();
+                        JsonObject uploadInfoObject = new Gson().fromJson(getUploadResponseString, JsonObject.class);
+
+                        String uploadUrl = "";
+                        if (uploadInfoObject.has("url") && !uploadInfoObject.get("url").isJsonNull()) {
+                            uploadUrl = uploadInfoObject.get("url").getAsString();
+                        }
+
+                        if (StringUtils.isBlank(uploadUrl)) {
+                            throw new BusinessException("获取上传URL失败", 400);
+                        }
+
+                        // 2.2提取headers对象并放入Map中
+                        Map<String, String> headers = new HashMap<>();
+                        if (uploadInfoObject.has("headers") && !uploadInfoObject.get("headers").isJsonNull()) {
+                            JsonObject headersObject = uploadInfoObject.getAsJsonObject("headers");
+                            if (headersObject != null) {
+                                for (String key : headersObject.keySet()) {
+                                    if (!headersObject.get(key).isJsonNull()) {
+                                        headers.put(key, headersObject.get(key).getAsString());
+                                    }
+                                }
+                            }
+                        }
+
+                        // 上传附件
+                        try (Response uploadFileResponse = HttpRequestUtil.putResponse(uploadUrl, headers, file)) {
+                            if (uploadFileResponse.code() != 200 || uploadFileResponse.body() == null) {
+                                LOGGER.error("文件上传失败,状态码: {}", uploadFileResponse.code());
+                                throw new BusinessException("文件上传失败", uploadFileResponse.code());
+                            }
+                        }
+                    } catch (Exception getUploadException) {
+                        LOGGER.error("获取上传地址过程中发生异常", getUploadException);
+                        throw new BusinessException("获取上传地址过程中发生异常: " + getUploadException.getMessage(), 400);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            LOGGER.error("处理Gitcode Release时发生错误", e);
+            if (e instanceof BusinessException) {
+                throw e;
+            } else {
+                throw new BusinessException("处理Gitcode Release时发生未知错误: " + e.getMessage(), 500);
+            }
+        }
     }
 
     /**
@@ -111,17 +452,24 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      * @param dto
      * @return void
      */
-    public void updateReleaseDecisionInfo(ReleaseDecisionDTO dto) {
+    public void updateReleaseDecisionInfo(ReleaseDecisionDTO dto, ReleaseReviewEntity reviewEntity) {
         LambdaUpdateWrapper<ReleaseReviewEntity> wrapper = new LambdaUpdateWrapper<>();
         wrapper.eq(ReleaseReviewEntity::getId, dto.getReviewId())
-                .set(ReleaseReviewEntity::getDecisionContent, dto.getDecisionContent())
-                .set(ReleaseReviewEntity::getDecisionStatus, 1);
+                .set(StringUtils.isNotBlank(dto.getTagName()), ReleaseReviewEntity::getTagName, dto.getTagName())
+                .set(StringUtils.isNotBlank(dto.getReleaseName()), ReleaseReviewEntity::getReleaseName, dto.getReleaseName())
+                .set(StringUtils.isNotBlank(dto.getReleaseDescription()), ReleaseReviewEntity::getReleaseDescription, dto.getReleaseDescription())
+                .set(StringUtils.isNotBlank(dto.getDecisionContent()), ReleaseReviewEntity::getDecisionContent, dto.getDecisionContent())
+                .set(ReleaseReviewEntity::getDecisionStatus, YesOrNoEnum.YES.getCode());
+        // 设置发布仓地址
+        if (Integer.valueOf(2).equals(reviewEntity.getReleaseMethod()) && StringUtils.isNotBlank(reviewEntity.getRepoUrl())) {
+            wrapper.set(ReleaseReviewEntity::getReleaseUrl, reviewEntity.getRepoUrl().replace(".git", "/releases"));
+        }
         releaseReviewDao.update(null, wrapper);
     }
 
 
     /**
-     * 运行流水线
+     * 触发发布流水线
      *
      * @param projectId    项目id
      * @param reviewEntity 发布评审单
@@ -135,14 +483,14 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         HwProjectInfoEntity hwProjectInfoEntity = hwProjectInfoDao.selectOne(wrapper);
         if (hwProjectInfoEntity == null) {
             LOGGER.error("No such HW Cloud project information found");
-            return DataResult.success();
+            return DataResult.failureMessage("No such HW Cloud project information found");
         }
 
         // 2.构造华为云auth
         CodeArtsPipelineClient client = this.auth(hwProjectInfoEntity);
         if (client == null) {
             LOGGER.error("HW Cloud auth failed.");
-            return DataResult.success();
+            return DataResult.failureMessage("HW Cloud auth failed.");
         }
         // 3.构建启动流水线的请求
         RunPipelineRequest request = new RunPipelineRequest();
@@ -393,7 +741,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     }
 
     /**
-     * 重新触发流水线
+     * 查询更新发布流水线结果
      *
      * @param projectId  项目id
      * @param reviewEntity 发布评审单
@@ -406,6 +754,10 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             }
             //1.判断发布状态是否是在发布中
             if (reviewEntity.getReviewStatus() != 1) {
+                return;
+            }
+            // 判断发布方式
+            if (!Integer.valueOf(1).equals(reviewEntity.getReleaseMethod())) {
                 return;
             }
             // 2.查询项目信息
