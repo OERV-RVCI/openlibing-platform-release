@@ -2,21 +2,30 @@ package com.openlibing.platformrelease.common.aop.log;
 
 
 import com.alibaba.fastjson2.JSON;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.openlibing.common.aspect.logapi.AbstractLogHandler;
 import com.openlibing.common.aspect.logapi.LoggerAspect;
 import com.openlibing.common.constants.ResultStatusConstant;
 import com.openlibing.common.pojo.vo.LogsDetailVO;
 import com.openlibing.platformrelease.business.dto.base.ReleaseFieldItemsReviewDTO;
+import com.openlibing.platformrelease.business.dto.decison.ReleaseDecisionDTO;
 import com.openlibing.platformrelease.business.entity.base.ReleaseFieldItemsReviewEntity;
+import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
+import com.openlibing.platformrelease.business.entity.base.ReleaseReviewVirusScanEntity;
+import com.openlibing.platformrelease.business.enums.DelFlagEnum;
 import com.openlibing.platformrelease.business.mapper.GetLogsMapper;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseFieldItemsReviewDao;
+import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
+import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.platformrelease.common.constants.LogOperationAndModule;
+import com.openlibing.platformrelease.common.utils.ConvertUtils;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.util.ObjectUtils;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -36,6 +45,10 @@ public class ReleaseReviewHandler extends AbstractLogHandler {
 
     @Resource
     private ReleaseFieldItemsReviewDao releaseFieldItemReviewDao;// 评审单评审项表
+    @Resource
+    private ReleaseReviewDao releaseReviewDao;// 发布评审单
+    @Resource
+    private ReleaseReviewVirusScanDao releaseReviewVirusScanDao; // 发布评审单病毒扫描详情
 
     /**
      * 注册handler
@@ -63,6 +76,25 @@ public class ReleaseReviewHandler extends AbstractLogHandler {
                 ReleaseFieldItemsReviewDTO dto = (ReleaseFieldItemsReviewDTO) paramsMap.get("dto");
                 ReleaseFieldItemsReviewEntity oldEntity = releaseFieldItemReviewDao.selectById(dto.getId());
                 return JSON.toJSONString(oldEntity);
+            }
+        }
+        // 病毒扫描
+        else if (LogOperationAndModule.UPDATE_RELEASE_VIRUS_SCAN_REVIEW.equals(operation)) {
+            String reviewId = String.valueOf(paramsMap.get("reviewId"));
+            List<ReleaseReviewVirusScanEntity> oldVirusScanEntityList = releaseReviewVirusScanDao.selectList(
+                    new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
+                            .eq(ReleaseReviewVirusScanEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                            .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId)
+            );
+            return JSON.toJSONString(oldVirusScanEntityList);
+        }
+        // 发布决策
+        else if (LogOperationAndModule.UPDATE_RELEASE_DECISION_REVIEW.equals(operation)) {
+            if (paramsMap.get("dto") instanceof ReleaseDecisionDTO) {
+                ReleaseDecisionDTO dto = (ReleaseDecisionDTO) paramsMap.get("dto");
+                ReleaseReviewEntity oldEntity = releaseReviewDao.selectById(dto.getReviewId());
+                ReleaseDecisionDTO oldDecisionDTO = ConvertUtils.sourceToTarget(oldEntity, ReleaseDecisionDTO.class);
+                return JSON.toJSONString(oldDecisionDTO);
             }
         }
         return "";
@@ -96,6 +128,33 @@ public class ReleaseReviewHandler extends AbstractLogHandler {
             if (!ObjectUtils.isEmpty(resultMap.get("data"))) {
                 ReleaseFieldItemsReviewEntity newEntity = releaseFieldItemReviewDao.selectById(resultMap.get("data").toString());
                 logsDetailVO.setNewData(JSON.toJSONString(newEntity));
+            }
+        }
+        // 病毒扫描
+        else if (LogOperationAndModule.UPDATE_RELEASE_VIRUS_SCAN_REVIEW.equals(operation)) {
+            logsDetailVO.setIsDetail("true");
+            String remark = "病毒扫描";
+            logsDetailVO.setRemark(remark);
+            logsDetailVO.setOldData(oldDataJsonString);
+            if (!ObjectUtils.isEmpty(resultMap.get("data"))) {
+                List<ReleaseReviewVirusScanEntity> newVirusScanEntityList = releaseReviewVirusScanDao.selectList(
+                        new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
+                                .eq(ReleaseReviewVirusScanEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                                .eq(ReleaseReviewVirusScanEntity::getReviewId, resultMap.get("data").toString())
+                );
+                logsDetailVO.setNewData(JSON.toJSONString(newVirusScanEntityList));
+            }
+        }
+        // 发布决策
+        else if (LogOperationAndModule.UPDATE_RELEASE_DECISION_REVIEW.equals(operation)) {
+            logsDetailVO.setIsDetail("true");
+            String remark = "发布决策";
+            logsDetailVO.setRemark(remark);
+            logsDetailVO.setOldData(oldDataJsonString);
+            if (!ObjectUtils.isEmpty(resultMap.get("data"))) {
+                ReleaseReviewEntity newEntity = releaseReviewDao.selectById(resultMap.get("data").toString());
+                ReleaseDecisionDTO newDecisionDTO = ConvertUtils.sourceToTarget(newEntity, ReleaseDecisionDTO.class);
+                logsDetailVO.setNewData(JSON.toJSONString(newDecisionDTO));
             }
         }
     }

@@ -84,6 +84,11 @@ public class ReleaseReviewVo implements Serializable {
 	// 发布决策人名称
 	private String decisionUserName;
 
+	/**
+	 * 发布方式（1：华为云流水线，2：代码仓发行版）
+	 */
+	private Integer releaseMethod;
+
 	// 发布流水线ID
 	private String pipelineId;
 
@@ -101,6 +106,19 @@ public class ReleaseReviewVo implements Serializable {
 	 * 构建流水线运行编号
 	 */
 	private String cicdPipelineRunId;
+
+	/**
+	 * tag名称
+	 */
+	private String tagName;
+	/**
+	 * Release名称
+	 */
+	private String releaseName;
+	/**
+	 * Release描述
+	 */
+	private String releaseDescription;
 
 
 	// 病毒扫描结果

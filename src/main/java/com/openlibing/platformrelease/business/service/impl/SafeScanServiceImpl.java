@@ -14,6 +14,7 @@ import com.openlibing.platformrelease.business.service.SafeScanService;
 import com.openlibing.platformrelease.business.service.SoftwareDownloadService;
 import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
+import com.openlibing.platformrelease.common.job.AutoReviewJobs;
 import com.openlibing.platformrelease.common.utils.ConvertUtils;
 import com.openlibing.platformrelease.common.utils.ExecCmdUtil;
 import com.openlibing.platformrelease.common.utils.LinuxCommandInjectCheck;
@@ -21,6 +22,7 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,6 +46,9 @@ public class SafeScanServiceImpl implements SafeScanService {
     private ReleaseReviewDao releaseReviewDao;// 发布评审单
     @Resource
     private ReleaseReviewVirusScanDao releaseReviewVirusScanDao; // 发布评审单病毒扫描详情
+
+    @Autowired
+    private AutoReviewJobs autoReviewJobs;
 
     public static final String LOCAL_FOLDER = "/opt/app/openlibing/scan/";
 
@@ -79,6 +84,17 @@ public class SafeScanServiceImpl implements SafeScanService {
         Integer runNumber = reviewEntity.getRunNumber();
         if (repoName == null || runNumber == null) {
             return DataResult.failureMessage("仓库不存在");
+        }
+
+        if (StringUtils.isNotBlank(reviewEntity.getCicdPipelineId()) && StringUtils.isNotBlank(reviewEntity.getCicdPipelineRunId())) {
+            try {
+                String pipelineStatus = autoReviewJobs.getPipelineRunDetail(reviewEntity);
+                if (!"COMPLETED".equals(pipelineStatus)) {
+                    return DataResult.failureMessage("构建流水线未完成");
+                }
+            } catch (Exception e) {
+                return DataResult.failureMessage("获取构建流水线运行状态异常");
+            }
         }
 
         CompletableFuture.runAsync(() -> performVirusScan(projectId, reviewEntity));
@@ -159,7 +175,7 @@ public class SafeScanServiceImpl implements SafeScanService {
     }
 
     // 删除临时文件
-    private void cleanUpTempFiles(String deleteFolder) {
+    public void cleanUpTempFiles(String deleteFolder) {
         try {
             // Linux命令注入校验
             if (!LinuxCommandInjectCheck.checkCommand(deleteFolder)) {
