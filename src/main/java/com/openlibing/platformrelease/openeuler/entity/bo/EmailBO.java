@@ -1,7 +1,6 @@
 package com.openlibing.platformrelease.openeuler.entity.bo;
 
 import com.alibaba.fastjson2.JSONObject;
-import com.netflix.config.DynamicPropertyFactory;
 import com.openlibing.common.security.security.SecurityUtil;
 import lombok.Data;
 import lombok.ToString;
@@ -25,6 +24,9 @@ public class EmailBO {
 
     @Value("${security.part1}")
     private String part1;
+
+    @Value("${email.account}")
+    private String emailAccount;
 
     /**
      * 邮件软件/服务器ip
@@ -95,8 +97,6 @@ public class EmailBO {
         // 设值
         EmailBO emailBO = null;
         // 获取配置中心的邮箱账户配置
-        String emailAccount = DynamicPropertyFactory.getInstance()
-            .getStringProperty("email_account", "").get();
         if (StringUtils.isBlank(emailAccount)) {
             return emailBO;
         }

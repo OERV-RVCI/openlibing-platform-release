@@ -300,13 +300,6 @@ public class HttpRequestUtil {
         return response;
     }
 
-    /**
-     * put
-     *
-     * @param url url
-     * @param map map
-     * @return Response
-     */
     public static Response putResponse(String url, Map<String, String> headers, File file) {
         Response response = null;
         try {
@@ -330,6 +323,41 @@ public class HttpRequestUtil {
             response = client.newCall(request).execute();
         } catch (IOException e) {
             logger.info(e.getMessage());
+        }
+        return response;
+    }
+
+    /**
+     * post vss 漏洞扫描 form-data
+     *
+     * @param url url
+     * @param map map
+     * @param iamToken iamToken
+     * @param chunkFile 文件
+     * @return Response
+     */
+    public static Response postVssResponse(String url, Map<String, String> map, String iamToken, File chunkFile) {
+        Response response = null;
+        try {
+            MultipartBody.Builder builder = new MultipartBody.Builder();
+            builder.setType(MultipartBody.FORM);
+            for (Map.Entry<String, String> entry : map.entrySet()) {
+                builder.addFormDataPart(entry.getKey(), entry.getValue());
+            }
+            // 添加文件
+            builder.addFormDataPart("file", chunkFile.getName(), RequestBody.create(MediaType.parse("multipart/octet-stream"), chunkFile));
+            Request request = new Request.Builder().addHeader("X-Auth-Token", iamToken)
+                    .url(url)
+                    .method("POST", builder.build())
+                    .build();
+            OkHttpClient client = new OkHttpClient().newBuilder()
+                    .connectTimeout(1, TimeUnit.MINUTES)
+                    .readTimeout(1, TimeUnit.MINUTES)
+                    .writeTimeout(1, TimeUnit.MINUTES)
+                    .build();
+            response = client.newCall(request).execute();
+        } catch (IOException e) {
+            logger.info("漏扫文件上传异常被终止: {}", e.getMessage());
         }
         return response;
     }
