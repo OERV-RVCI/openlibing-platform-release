@@ -4,11 +4,10 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.google.common.collect.Lists;
-import com.netflix.config.DynamicPropertyFactory;
-import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.platformrelease.common.utils.DateUtil;
 import com.openlibing.platformrelease.common.utils.HttpRequestUtil;
 import com.openlibing.platformrelease.common.utils.RedisOperateUtils;
+import com.openlibing.platformrelease.common.utils.SecurityManagerUtil;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.po.JenkinsJobConfig;
 import com.openlibing.platformrelease.openeuler.entity.vo.CveScanVo;
@@ -95,9 +94,6 @@ public class VssDelegateImpl {
      */
     @Value("${vss.scan.report.url}")
     private String VSS_SCAN_REPORT_URL;
-
-    @Value("${security.part1}")
-    private String part1;
 
     /**
      * 华为云账号
@@ -1657,9 +1653,9 @@ public class VssDelegateImpl {
      * @return String
      */
     public String getIamToken() {
-        if (redisOperateUtils.hasKey("iam-token")) { // 如果存在直接返回
+        if (redisOperateUtils.hasKey("vss-scan-iam-token")) { // 如果存在直接返回
             try {
-                return SecurityUtil.decrypt((String) redisOperateUtils.get("iam-token"), part1);
+                return SecurityManagerUtil.decrypt((String) redisOperateUtils.get("vss-scan-iam-token"));
             } catch (Exception e) {
                 logger.error("----解密失败-----");
             }
@@ -1671,7 +1667,7 @@ public class VssDelegateImpl {
         Map<String, Object> user = new HashMap<>();
         user.put("domain", domain);
         user.put("name", hwstaffTenant);
-        user.put("password", SecurityUtil.decrypt(hwstaffPassword, part1));
+        user.put("password", SecurityManagerUtil.decrypt(hwstaffPassword));
         Map<String, Object> password = new HashMap<>();
         password.put("user", user);
         Map<String, Object> identity = new HashMap<>();
@@ -1690,8 +1686,7 @@ public class VssDelegateImpl {
 
         JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("vss_iam_token_url");
         String iamTokenUrl = jenkinsJobConfig.getJenkinsUrl();
-        String IAM_URL = DynamicPropertyFactory.getInstance().getStringProperty("iam.rul", iamTokenUrl).get();
-        Response response = HttpRequestUtil.sendPost(IAM_URL, JSON.toJSON(requestBody).toString(), null);
+        Response response = HttpRequestUtil.sendPost(iamTokenUrl, JSON.toJSON(requestBody).toString(), null);
         String iamToken = response.header("X-Subject-Token");
         if (response.code() != 201 || Objects.isNull(iamToken)) {
             response.close();
@@ -1701,7 +1696,7 @@ public class VssDelegateImpl {
         response.close();
         // 存入缓存中，并设置过期时间
         try {
-            redisOperateUtils.set("iam-token", SecurityUtil.encrypt(iamToken, part1), 12 * 3600, TimeUnit.SECONDS);
+            redisOperateUtils.set("vss-scan-iam-token", SecurityManagerUtil.encrypt(iamToken), 12 * 3600, TimeUnit.SECONDS);
         } catch (Exception e) {
             logger.error("----加密失败----");
         }

@@ -1,6 +1,6 @@
 package com.openlibing.platformrelease.openeuler.service;
 
-import com.openlibing.common.security.security.SecurityUtil;
+import com.openlibing.platformrelease.common.utils.SecurityManagerUtil;
 import com.openlibing.platformrelease.openeuler.entity.model.ReviewFileItemModel;
 import com.openlibing.platformrelease.openeuler.entity.po.PublishConfig;
 import com.openlibing.platformrelease.openeuler.entity.po.PublishPO;
@@ -53,7 +53,7 @@ public interface PublishService {
      * @param config config
      * @return default result
      */
-    default PublishPO getCommonPublish(PublishConfig config, String part1) {
+    default PublishPO getCommonPublish(PublishConfig config) {
         SbomPO sbom = new SbomPO();
         sbom.setPublishSbomUrl(config.getPublishSbomFileUrl());
         sbom.setGenerateSbomUrl(config.getGenerateSbomUrl());
@@ -61,12 +61,12 @@ public interface PublishService {
         PublishPO result = new PublishPO();
         result.setSbom(sbom);
         result.setGpgKeyUrl(config.getGpgUrl());
-        result.setKeyFileName(SecurityUtil.decrypt(config.getGpgName(), part1));
+        result.setKeyFileName(SecurityManagerUtil.decrypt(config.getGpgName()));
         result.setUploadType(config.getUploadType());
-        result.setRpmKey(SecurityUtil.decrypt(config.getRpmKey(), part1));
+        result.setRpmKey(SecurityManagerUtil.decrypt(config.getRpmKey()));
         result.setConflict(config.getConflict());
         result.setObsUrl(config.getObsUrl());
-        result.setFileKey(SecurityUtil.decrypt(config.getFileKey(), part1));
+        result.setFileKey(SecurityManagerUtil.decrypt(config.getFileKey()));
         SimpleDateFormat dateFormat = new SimpleDateFormat("yyyyMMddHHmmss", Locale.ROOT);
         result.setTempDir(REPO_TEMP + dateFormat.format(new Date()) + URL_SPLIT);
         return result;

@@ -1,11 +1,12 @@
 package com.openlibing.platformrelease.openeuler.entity.bo;
 
 import com.alibaba.fastjson2.JSONObject;
-import com.openlibing.common.security.security.SecurityUtil;
+import com.openlibing.platformrelease.common.utils.SecurityManagerUtil;
 import lombok.Data;
 import lombok.ToString;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 
 import java.util.Date;
 import java.util.List;
@@ -20,12 +21,10 @@ import java.util.Objects;
  */
 @Data
 @ToString
+@Component
 public class EmailBO {
 
-    @Value("${security.part1}")
-    private String part1;
-
-    @Value("${email.account}")
+    @Value("${email_account}")
     private String emailAccount;
 
     /**
@@ -112,7 +111,7 @@ public class EmailBO {
             ? emailAccountMap.get("account").toString().trim() : null;
         // 发件人邮件密码--（授权密码）
         String sendPassword = Objects.nonNull(emailAccountMap.get("password"))
-            ? SecurityUtil.decrypt(emailAccountMap.get("password").toString().trim(), part1) : null;
+            ? SecurityManagerUtil.decrypt(emailAccountMap.get("password").toString().trim()) : null;
         // 判断配置中心的是否为空
         if (StringUtils.isBlank(sendHost)
             || StringUtils.isBlank(sendAddress)

@@ -1,9 +1,9 @@
 package com.openlibing.platformrelease.openeuler.service;
 
 import com.google.gson.Gson;
-import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.platformrelease.common.utils.FileFromRepoUtil;
 import com.openlibing.platformrelease.common.utils.HttpRequestUtil;
+import com.openlibing.platformrelease.common.utils.SecurityManagerUtil;
 import com.openlibing.platformrelease.openeuler.entity.model.FileFromRepoModel;
 import com.openlibing.platformrelease.openeuler.entity.model.ReviewFileItemModel;
 import com.openlibing.platformrelease.openeuler.entity.po.PublishConfig;
@@ -16,6 +16,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
 import java.io.IOException;
@@ -30,10 +31,8 @@ import java.util.Map;
  * @Author xiongfengbo
  * @since 2022/06/11
  */
+@Component
 public class OpenEulerPublishService implements PublishService {
-
-    @Value("${security.part1}")
-    private String part1;
 
     @Value("${platform.release.verification.service.token}")
     private String verificationToken;
@@ -102,7 +101,7 @@ public class OpenEulerPublishService implements PublishService {
         PublishPO result = getPublish(files, config);
         String json = new Gson().toJson(result);
         Map<String, String> headerMap = new HashMap<>(1);
-        headerMap.put("accessToken", SecurityUtil.decrypt(verificationToken, part1));
+        headerMap.put("accessToken", SecurityManagerUtil.decrypt(verificationToken));
         Response response = HttpRequestUtil.sendPost(config.getPublishService(), json, headerMap);
         String string;
         try {
@@ -122,7 +121,7 @@ public class OpenEulerPublishService implements PublishService {
      */
     @Override
     public PublishPO getPublish(List<ReviewFileItemModel> files, PublishConfig config) {
-        PublishPO result = getCommonPublish(config, part1);
+        PublishPO result = getCommonPublish(config);
         result.setPublishId(files.get(0).getReviewId());
         result.setRemoteRepoIp(config.getRemoteIp());
         for (ReviewFileItemModel file : files) {
