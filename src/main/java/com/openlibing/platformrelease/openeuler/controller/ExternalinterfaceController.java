@@ -16,20 +16,14 @@ public class ExternalinterfaceController {
     @Autowired
     private ExternalinterfaceDelegate userExternalinterfaceDelegate;
 
-    @RequestMapping(value = "/queryReleaseVersion",
-        produces = { "application/json" }, 
-        consumes = { "application/json" },
-        method = RequestMethod.POST)
+    @RequestMapping(value = "/queryReleaseVersion", method = RequestMethod.POST)
     public MultiResponse queryReleaseVersion(){
 
         return userExternalinterfaceDelegate.queryReleaseVersion();
     }
 
 
-    @RequestMapping(value = "/saveCveCallbackResult",
-        produces = { "application/json" }, 
-        consumes = { "application/json" },
-        method = RequestMethod.POST)
+    @RequestMapping(value = "/saveCveCallbackResult", method = RequestMethod.POST)
     public MultiResponse saveCveCallbackResult( @RequestBody CallbackResultModel callbackResultModel){
 
         return userExternalinterfaceDelegate.saveCveCallbackResult(callbackResultModel);

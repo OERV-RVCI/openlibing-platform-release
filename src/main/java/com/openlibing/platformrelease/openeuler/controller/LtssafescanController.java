@@ -13,40 +13,28 @@ public class LtssafescanController {
     @Autowired
     private LtssafescanDelegate userLtssafescanDelegate;
 
-    @RequestMapping(value = "/addRoundScan",
-        produces = { "application/json" }, 
-        consumes = { "application/json" },
-        method = RequestMethod.POST)
+    @RequestMapping(value = "/addRoundScan", method = RequestMethod.POST)
     public MultiResponse addRoundScan(@RequestBody LtsReviewRoundScanModel ltsReviewRoundScanModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtssafescanDelegate.addRoundScan(ltsReviewRoundScanModel, userId);
     }
 
 
-    @RequestMapping(value = "/deleteRoundScan",
-        produces = { "application/json" }, 
-        consumes = { "application/json" },
-        method = RequestMethod.POST)
+    @RequestMapping(value = "/deleteRoundScan", method = RequestMethod.POST)
     public MultiResponse deleteRoundScan( @RequestParam(value = "roundId", required = true) String roundId, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtssafescanDelegate.deleteRoundScan(roundId, userId);
     }
 
 
-    @RequestMapping(value = "/executeScanTask",
-        produces = { "application/json" }, 
-        consumes = { "application/json" },
-        method = RequestMethod.POST)
+    @RequestMapping(value = "/executeScanTask", method = RequestMethod.POST)
     public MultiResponse executeScanTask( @RequestParam(value = "userId", required = true) String userId, @RequestParam(value = "scanTaskId", required = false) String scanTaskId){
 
         return userLtssafescanDelegate.executeScanTask(userId, scanTaskId);
     }
 
 
-    @RequestMapping(value = "/queryRoundScanDetails",
-        produces = { "application/json" }, 
-        consumes = { "application/json" },
-        method = RequestMethod.POST)
+    @RequestMapping(value = "/queryRoundScanDetails", method = RequestMethod.POST)
     public MultiResponse queryRoundScanDetails( @RequestParam(value = "roundId", required = true) String roundId, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtssafescanDelegate.queryRoundScanDetails(roundId, userId);

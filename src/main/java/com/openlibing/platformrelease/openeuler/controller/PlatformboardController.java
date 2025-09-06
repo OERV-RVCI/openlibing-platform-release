@@ -13,28 +13,19 @@ public class PlatformboardController {
     @Autowired
     private PlatformboardDelegate platformboardDelegate;
 
-    @RequestMapping(value = "/queryBugFixesList",
-        produces = { "application/json" }, 
-        consumes = { "application/json" },
-        method = RequestMethod.POST)
+    @RequestMapping(value = "/queryBugFixesList", method = RequestMethod.POST)
     public MultiResponse queryBugFixesList(@RequestBody PlatformBoardQueryModel queryModel, @RequestParam(value = "userId", required = true) String userId){
 
         return platformboardDelegate.queryBugFixesList(queryModel, userId);
     }
 
-    @RequestMapping(value = "/queryPlatformCveOrBugfixSumList",
-        produces = { "application/json" }, 
-        consumes = { "application/json" },
-        method = RequestMethod.POST)
+    @RequestMapping(value = "/queryPlatformCveOrBugfixSumList", method = RequestMethod.POST)
     public MultiResponse queryPlatformCveOrBugfixSumList( @RequestBody PlatformBoardQueryModel queryModel, @RequestParam(value = "userId", required = true) String userId){
 
         return platformboardDelegate.queryPlatformCveOrBugfixSumList(queryModel, userId);
     }
 
-    @RequestMapping(value = "/querySigProportionList",
-        produces = { "application/json" }, 
-        consumes = { "application/json" },
-        method = RequestMethod.POST)
+    @RequestMapping(value = "/querySigProportionList", method = RequestMethod.POST)
     public MultiResponse querySigProportionList( @RequestBody PlatformBoardQueryModel queryModel, @RequestParam(value = "userId", required = true) String userId){
 
         return platformboardDelegate.querySigProportionList(queryModel, userId);
