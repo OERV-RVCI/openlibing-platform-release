@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <link rel="icon" type="image/x-icon" href="/static/img/favicon.ico">
+    <title>openEuler {updateTime}版本发布公告</title>
+    <style>
+    .container{
+      font-family: '微软雅黑';
+      font-size: 14px;
+    }
+    .part{
+      margin-bottom: 30px;
+    }
+    .headTitle{
+      font-weight: bold;
+      color: #000;
+      font-size: 16px;
+      margin-bottom: 10px;
+    }
+    .title{
+      font-weight: bold;
+      color: #000;
+      margin-bottom: 10px;
+    }
+    .num{
+      color: #4971FF;
+      margin: 0 5px;
+    }
+    a{
+      color: #4971FF;
+      display: block;
+      margin-bottom: 10px;
+    }
+    table tr th{
+      background-color: bisque;
+      min-width: 200px;
+      font-weight: bold;
+      text-align: left;
+      padding: 5px 10px;
+    }
+    table tr td{
+      text-align: left;
+      padding: 5px 10px;
+      background-color: #f2f4fc;
+    }
+
+
+
+
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="part">
+        <div class="txt">
+            Dear all,
+            经社区Release SIG、QA SIG及CICD SIG评估，{allBranch}版本满足版本出口质量，现进行发布公示。
+        </div>
+            {publicityContent}
+        <div class="txt">
+            本次update版本发布后，下一版本里程碑点提供{nextTime}版本。
+        </div>
+    </div>
+    {allBranchContent}
+    <div class="part">
+        <div class="headTitle">社区待修复漏洞：</div>
+        <div class="txt">
+            openEuler社区根据漏洞严重等级采取差异化的修复策略，请各个SIG关注涉及CVE组件的修复情况。
+        </div>
+        <table>
+            <tr>
+                <th>严重等级（Severity Rating）</th>
+                <th>漏洞修复时长</th>
+            </tr>
+            <tr>
+                <td>致命（Critical）</td>
+                <td>7天</td>
+            </tr>
+            <tr>
+                <td>高（High）</td>
+                <td>14天</td>
+            </tr>
+            <tr>
+                <td>中（Medium）</td>
+                <td>30天</td>
+            </tr>
+            <tr>
+                <td>低（Low）</td>
+                <td>30天</td>
+            </tr>
+        </table>
+    </div>
+    <div class="part">
+        <div class="title">可参考社区安全委员会漏洞：</div>
+        <div>
+            <a href="{giteeUrlPrefix}openeuler/security-committee/wikis/%E7%A4%BE%E5%8C%BA%E6%BC%8F%E6%B4%9E%E7%AE%A1%E7%90%86" target="_blank">{giteeUrlPrefix}openeuler/security-committee/wikis/%E7%A4%BE%E5%8C%BA%E6%BC%8F%E6%B4%9E%E7%AE%A1%E7%90%86</a>
+        </div>
+    </div>
+    <div class="part">
+        <div class="title">近14天将超期CVE：</div>
+        <table>
+            <tr>
+                <th>漏洞编号</th>
+                <th>Issue ID</th>
+                <th>剩余天数</th>
+                <th>CVSS 评分</th>
+                <th>软件包</th>
+                <th>责任 SIG</th>
+            </tr>
+            {overdueCve}
+        </table>
+    </div>
+    <div class="part">
+        <div class="headTitle">openEuler 社区指导文档及开放平台连接：</div>
+        <div class="title">openEuler 版本分支维护规范：</div>
+        <div>
+            <a href="{giteeUrlPrefix}openeuler/release-management/blob/master/openEuler%E7%89%88%E6%9C%AC%E5%88%86%E6%94%AF%E7%BB%B4%E6%8A%A4%E8%A7%84%E8%8C%83.md"
+               target="_blank">{giteeUrlPrefix}openeuler/release-management/blob/master/openEuler%E7%89%88%E6%9C%AC%E5%88%86%E6%94%AF%E7%BB%B4%E6%8A%A4%E8%A7%84%E8%8C%83.md</a>
+        </div>
+        <div class="title">openEuler release-management版本分支PR指导：</div>
+        <div>
+            <a href="{giteeUrlPrefix}openeuler/release-management/blob/master/openEuler%E5%BC%80%E5%8F%91%E8%80%85%E6%8F%90%E4%BA%A4PR%E6%8C%87%E5%AF%BC%E6%96%87%E6%A1%A3.md"
+               target="_blank">{giteeUrlPrefix}openeuler/release-management/blob/master/openEuler%E5%BC%80%E5%8F%91%E8%80%85%E6%8F%90%E4%BA%A4PR%E6%8C%87%E5%AF%BC%E6%96%87%E6%A1%A3.md</a>
+        </div>
+        <div class="title">社区QA版本测试提单规范：</div>
+        <div>
+            <a href="{giteeUrlPrefix}openeuler/QA/blob/839f952696f271f83c018ccf3218cf493b92d651/%E7%A4%BE%E5%8C%BA%E7%89%88%E6%9C%ACissue.%E5%88%9B%E5%BB%BA%E5%A4%84%E7%90%86%E6%B5%81%E7%A8%8B%E4%B8%8E%E8%A7%84%E8%8C%83.md"
+               target="_blank"{giteeUrlPrefix}openeuler/QA/blob/839f952696f271f83c018ccf3218cf493b92d651/%E7%A4%BE%E5%8C%BA%E7%89%88%E6%9C%ACissue.%E5%88%9B%E5%BB%BA%E5%A4%84%E7%90%86%E6%B5%81%E7%A8%8B%E4%B8%8E%E8%A7%84%E8%8C%83.md</a>
+        </div>
+        <div class="title">社区QA测试平台 radiaTest：</div>
+        <div>
+            <a href="{radiatestOpeneuleUrl}" target="_blank">{radiatestOpeneuleUrl}</a>
+        </div>
+    </div>
+</div>
+</body>
+</html>
