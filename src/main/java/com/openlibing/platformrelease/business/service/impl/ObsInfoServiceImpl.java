@@ -62,6 +62,9 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     @Value("${security.part1}")
     private String part1;
 
+    @Value("${security.part2}")
+    private String part2;
+
     @Autowired
     private ObsInfoMapper obsInfoMapper;
 
