@@ -51,6 +51,9 @@ public class DataSourceConfig {
     @Value("${security.part1}")
     private String part1;
 
+    @Value("${security.part2}")
+    private String part2;
+
     @Bean
     public DataSource dataSource() {
         HikariConfig hikariConfig = new HikariConfig();
