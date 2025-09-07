@@ -19,14 +19,8 @@ spring:
 app:
   id: openlibing
 
-management:
-  endpoints:
-    web:
-      exposure:
-        include: shutdown,health,info
-  endpoint:
-    shutdown:
-      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 1s
 
 mybatis:
   mapper-locations: classpath:mapper/*.xml

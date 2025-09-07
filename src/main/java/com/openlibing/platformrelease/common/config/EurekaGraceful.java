@@ -36,6 +36,6 @@ public class EurekaGraceful {
                 self.getAppName(), self.getInstanceId());
         DiscoveryManager.getInstance().shutdownComponent();
         logger.info("Eureka instance unregistered immediately2---------------------------");
-        Thread.sleep(300000); // 等待请求处理完毕
+        Thread.sleep(30000); // 等待请求处理完毕
     }
 }
