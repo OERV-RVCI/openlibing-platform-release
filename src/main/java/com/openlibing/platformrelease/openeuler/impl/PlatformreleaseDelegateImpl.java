@@ -15,9 +15,11 @@ import com.openlibing.platformrelease.openeuler.entity.bo.EmailBO;
 import com.openlibing.platformrelease.openeuler.entity.model.*;
 import com.openlibing.platformrelease.openeuler.entity.po.*;
 import com.openlibing.platformrelease.openeuler.entity.vo.CveModelVo;
+import com.openlibing.platformrelease.openeuler.entity.vo.OverdueCveVo;
 import com.openlibing.platformrelease.openeuler.entity.vo.ProblemTableVo;
 import com.openlibing.platformrelease.openeuler.entity.vo.TriggerQueryBugfixVo;
 import com.openlibing.platformrelease.openeuler.enums.*;
+import com.openlibing.platformrelease.openeuler.feign.VulnerabilityClient;
 import com.openlibing.platformrelease.openeuler.operation.*;
 import lombok.extern.log4j.Log4j2;
 import okhttp3.OkHttpClient;
@@ -101,6 +103,9 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
 
     @Autowired
     private RedisOperateUtils redisOperateUtils;
+
+    @Autowired
+    private VulnerabilityClient vulnerabilityClient;
 
     /**
      * 保存责任田
@@ -1268,65 +1273,63 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 + giteeUrlPrefix +"security-committee/wikis/%E7%A4%BE%E5%8C%BA%E6%BC%8F%E6%B4%9E%E7%AE%A1%E7%90%86</a>";
         overdueCve.append("<p>" + committee + "</p>");
         overdueCve.append("<h3>近14天将超期CVE（" + new SimpleDateFormat("yyyy-MM-dd").format(new Date()) + "）日数据</h3>");
-        // todo 获取超期cve清单表格
-//        overdueCve.append(this.getOverdueCveTable());
+        // 获取超期cve清单表格
+        overdueCve.append(this.getOverdueCveTable());
         return overdueCve.toString();
     }
 
     //获取超期cve清单表格
-//    public String getOverdueCveTable() {
-//        try {
-//            Map<String, Object> map = new HashMap<>();
-//            List<String> repositoryType = new ArrayList<>();
-//            repositoryType.add("baseOS");
-//            map.put("repositoryType", repositoryType);
-//            Query query = new Query();
-//            query.addCriteria(Criteria.where("project_id").is("openeuler"));
-//            List<ReleaseVersionInfoPO> infoPOList = releaseConfigurationOperation.queryReleaseVersionInfo(query);
-//            List<String> branchesName = infoPOList.stream().map(ReleaseVersionInfoPO::getVersionNumber).collect(Collectors.toList());
-//            map.put("branchesName", branchesName);
-//            JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("get-overdue-cve-table");
-//            String url = jenkinsJobConfig.getJenkinsUrl();
-//            MultiResponse multiResponse = RestTemplateUtil.postForObject(url, map, MultiResponse.class);
-//            if (Objects.isNull(multiResponse) || multiResponse.getCode() != 200 || Objects.isNull(multiResponse.getResult())){
-//                return "";
-//            }
-//            Object dataObject = multiResponse.getResult();
-//            List<OverdueCveVo> overdueCveVoList = JSONObject.parseArray( JSON.toJSONString(dataObject), OverdueCveVo.class);
-//            Collections.reverse(overdueCveVoList);
-//
-//            StringBuilder overdueCveTable = new StringBuilder();
-//            if (CollectionUtils.isNotEmpty(overdueCveVoList)) {
-//                overdueCveTable.append("<table style=\"width: 100%; overflow-x: scroll; font-size: 14px;\" border=\"1\" cellspacing=\"0\">" ) ;
-//                overdueCveTable.append("<tr bgcolor=\"#FFCA28\" align=\"center\">" +
-//                        "<td><b>序号</b></td>" +
-//                        "<td><b>漏洞编号</b></td>" +
-//                        "<td><b>Issue ID</b></td>" +
-//                        "<td><b>剩余天数</b></td>" +
-//                        "<td><b>cvss评分</b></td>" +
-//                        "<td><b>软件包</b></td>" +
-//                        "<td><b>责任SIG</b></td>" +
-//                        "</tr>");
-//                int num = 1;
-//                for (OverdueCveVo overdueCveVo : overdueCveVoList) {
-//                    overdueCveTable.append("<tr bgcolor=\"#FFFFFF\" align=\"center\">" +
-//                            "<td>" + num++ + "</td>" +
-//                            "<td>" + overdueCveVo.getCveNum() + "</td>" +
-//                            "<td><a href= " + overdueCveVo.getIssueUrl() + ">" + overdueCveVo.getIssueId() + "</a></td>" +
-//                            "<td>" + overdueCveVo.getOverdueWarningTime() + "</td>" +
-//                            "<td>" + overdueCveVo.getCvssScore() + "</td>" +
-//                            "<td>" + overdueCveVo.getAffectedSoftware() + "</td>" +
-//                            "<td>" + overdueCveVo.getSig() + "</td>" +
-//                            "</tr>");
-//                }
-//                overdueCveTable.append("</table>");
-//            }
-//            return overdueCveTable.toString();
-//        } catch (Exception e) {
-//            log.error("获取超期cve清单表格异常", e);
-//            return null;
-//        }
-//    }
+    public String getOverdueCveTable() {
+        try {
+            Map<String, Object> map = new HashMap<>();
+            List<String> repositoryType = new ArrayList<>();
+            repositoryType.add("baseOS");
+            map.put("repositoryType", repositoryType);
+            Query query = new Query();
+            query.addCriteria(Criteria.where("project_id").is("openeuler"));
+            List<ReleaseVersionInfoPO> infoPOList = releaseConfigurationOperation.queryReleaseVersionInfo(query);
+            List<String> branchesName = infoPOList.stream().map(ReleaseVersionInfoPO::getVersionNumber).collect(Collectors.toList());
+            map.put("branchesName", branchesName);
+            MultiResponse multiResponse = vulnerabilityClient.getOverdueInfoToRelease(map);
+            if (Objects.isNull(multiResponse) || multiResponse.getCode() != 200 || Objects.isNull(multiResponse.getResult())){
+                return "";
+            }
+            Object dataObject = multiResponse.getResult();
+            List<OverdueCveVo> overdueCveVoList = JSON.parseArray( JSON.toJSONString(dataObject), OverdueCveVo.class);
+            Collections.reverse(overdueCveVoList);
+
+            StringBuilder overdueCveTable = new StringBuilder();
+            if (CollectionUtils.isNotEmpty(overdueCveVoList)) {
+                overdueCveTable.append("<table style=\"width: 100%; overflow-x: scroll; font-size: 14px;\" border=\"1\" cellspacing=\"0\">" ) ;
+                overdueCveTable.append("<tr bgcolor=\"#FFCA28\" align=\"center\">" +
+                        "<td><b>序号</b></td>" +
+                        "<td><b>漏洞编号</b></td>" +
+                        "<td><b>Issue ID</b></td>" +
+                        "<td><b>剩余天数</b></td>" +
+                        "<td><b>cvss评分</b></td>" +
+                        "<td><b>软件包</b></td>" +
+                        "<td><b>责任SIG</b></td>" +
+                        "</tr>");
+                int num = 1;
+                for (OverdueCveVo overdueCveVo : overdueCveVoList) {
+                    overdueCveTable.append("<tr bgcolor=\"#FFFFFF\" align=\"center\">" +
+                            "<td>" + num++ + "</td>" +
+                            "<td>" + overdueCveVo.getCveNum() + "</td>" +
+                            "<td><a href= " + overdueCveVo.getIssueUrl() + ">" + overdueCveVo.getIssueId() + "</a></td>" +
+                            "<td>" + overdueCveVo.getOverdueWarningTime() + "</td>" +
+                            "<td>" + overdueCveVo.getCvssScore() + "</td>" +
+                            "<td>" + overdueCveVo.getAffectedSoftware() + "</td>" +
+                            "<td>" + overdueCveVo.getSig() + "</td>" +
+                            "</tr>");
+                }
+                overdueCveTable.append("</table>");
+            }
+            return overdueCveTable.toString();
+        } catch (Exception e) {
+            log.error("获取超期cve清单表格异常", e);
+            return null;
+        }
+    }
 
     //openEuler社区指导文档及开放平台链接
     public String getGuidanceDocument(int contentNum, String giteeUrlPrefix) {
@@ -2867,8 +2870,8 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
 
         CompletableFuture.runAsync(() -> {
             try {
-                // todo 触发执行cvrf转化csaf
-//                this.triggerFileArchive();
+                // 触发执行cvrf转化csaf
+                this.triggerFileArchive();
                 for (String reviewIdString : reviewIdList) {
                     updateFileArchiveDetails(reviewIdString, JobStatus.EXECUTE_SUCCESS, userId);
                 }
@@ -2892,14 +2895,12 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
     /**
      * 触发执行cvrf转化csaf
      */
-//    public void triggerFileArchive() throws Exception {
-//        Map<String, String> requestBodyMap = new HashMap<>();
-//        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("file-archive-url");
-//        MultiResponse multiResponse = RestTemplateUtil.postForObject(jenkinsJobConfig.getJenkinsUrl(), requestBodyMap, MultiResponse.class);
-//        if (Objects.isNull(multiResponse) || multiResponse.getCode() != 200){
-//            throw new BusinessException("请求异常", 400);
-//        }
-//    }
+    public void triggerFileArchive() throws Exception {
+        MultiResponse multiResponse = vulnerabilityClient.downloadUpdateFile();
+        if (Objects.isNull(multiResponse) || multiResponse.getCode() != 200){
+            throw new BusinessException("请求异常", 400);
+        }
+    }
 
     /**
      * 执行文件归档

@@ -79,11 +79,6 @@ public class VssDelegateImpl {
     private LtsSafeScanOperation ltsSafeScanOperation;
 
     /**
-     * 漏洞复扫报告
-     */
-    private static final String URL = "cse://majun-vulnerability-view/majun-vulnerability-view/schedule/webhook/schedule/v1/cve-resan";
-
-    /**
      * 二进制扫描任务基础URL
      */
     @Value("${vss.scan.task.url}")
@@ -1849,62 +1844,6 @@ public class VssDelegateImpl {
         }
         return result;
     }
-
-    /**
-     * 下载复扫后的报告
-     *
-     * @param id  任务id
-     * @return byte[]
-     */
-    public byte[] downloadReScanChildExcel(String id) {
-        // 根据id查询是否有该任务:
-        CveScanVo cveScanVo = cveReleaseScanOperation.queryChildTaskByTaskId(id);
-        if (cveScanVo == null) {
-            return new byte[0];
-        }
-        // 获取对象
-        String excelBinaryString = cveScanVo.getExcelBinary();
-        if (StringUtils.isBlank(excelBinaryString)) {
-            return new byte[0];
-        }
-        byte[] excelBinary = Base64.getDecoder().decode(excelBinaryString);
-        if (excelBinary == null || excelBinary.length == 0) {
-            return new byte[0];
-        }
-        return excelBinary;
-    }
-
-    /**
-     * 判断是否已经完成复扫，没有就再出发复扫
-     *
-     * @param id 数据库id
-     * @return MultiResponse
-     */
-    public MultiResponse downloadRescanExcelReportTimeOut(String id) {
-        // 根据id查询是否有该任务:
-        CveScanVo reportVo = cveReleaseScanOperation.queryChildTaskByTaskId(id);
-        if (reportVo == null) {
-            return new MultiResponse().code(500).message("本地无数据");
-        }
-        if (ProjectConstants.CommonNumber.NUMBER_ZERO.equals(reportVo.getIsRescan()) && !ObjectUtils.isEmpty(reportVo.getExcelId())) {
-            return new MultiResponse().code(500).message("报告生成中，请稍后下载！！！");
-        }
-        if (ObjectUtils.isEmpty(reportVo.getIsRescan())) {
-            Map<String, String> header = new HashMap<>();
-            header.put("X-Auth-Token", getIamToken());
-            createExcelJob(header, reportVo);
-            cveReleaseScanOperation.updateMarkingIsRescan(ProjectConstants.CommonNumber.NUMBER_ZERO, reportVo.getId());
-            Map<String, String> map = new HashMap<>();
-            // todo: 调用漏洞扫描服务
-//            RestTemplateUtil.postForObject(URL, map, MultiResponse.class);
-            return new MultiResponse().code(500).message("报告正在进行补丁修复扫描，预计扫描时间5分钟左右！！！");
-        }
-        if (ObjectUtils.isEmpty(reportVo.getExcelBinary())) {
-            return new MultiResponse().code(500).message("报告生成中，请稍后下载！！！");
-        }
-        return new MultiResponse().code(200).message("success");
-    }
-
 
     /**
      * 下载复扫后的报告

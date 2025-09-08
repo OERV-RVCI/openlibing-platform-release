@@ -206,34 +206,6 @@ public class VssController {
         return new FileResponse(bytes, "二进制扫描excel报告" + getTime() + ".xls");
     }
 
-
-    /**
-     * 下载复扫后的报告
-     *
-     * @param id 任务id
-     * @return MultiResponse
-     */
-    @RequestMapping(value = "/sbc/report/excel/rescan/download", method = RequestMethod.GET)
-    public Resource downloadReScanChildExcel(@RequestParam(value = "id", required = true) String id) {
-        byte[] bytes = vssDelegate.downloadReScanChildExcel(id);
-        if (bytes.length == 0) {
-            bytes = "no file to download".getBytes(StandardCharsets.UTF_8);
-        }
-        return new FileResponse(bytes, "二进制扫描excel报告" + getTime() + ".xls");
-    }
-
-    /**
-     * 判断excel复扫是否完成
-     *
-     * @param id    数据的id
-     * @return ResponseEntity<ByteArrayResource>
-     */
-    @RequestMapping(value = "/sbc/report/excel/rescan/timeout", method = RequestMethod.GET)
-    public MultiResponse downloadRescanExcelReportTimeOut(@RequestParam(value = "id", required = true) String id) {
-
-        return vssDelegate.downloadRescanExcelReportTimeOut(id);
-    }
-
     /**
      * 时间格式转换
      *
