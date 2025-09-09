@@ -751,13 +751,6 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             if (ProjectName.OPEN_EULER.equals(projectId)) {
                 reviewItemModel = openeulerjenkinsDelegateImpl.getReviewByReviewId(reviewInfo);
             }
-            if (ProjectName.OPEN_GAUSS.equals(projectId) || ProjectName.MIND_SPORE.equals(projectId)) {
-                reviewItemModel.setReviewInfo(reviewInfo);
-                // 发布评审文件信息
-                reviewItemModel.setFiles(publishReviewOperation.queryReviewFiles(reviewId));
-                // 评审材料清单
-                reviewItemModel.setReviewMaterials(publishreviewDelegateImpl.queryReviewMaterials(reviewId));
-            }
             // 发布评审领域信息
             reviewItemModel.setReviewFields(publishreviewDelegateImpl.queryReviewFields(reviewId));
             Query queryCheck = Query.query(Criteria.where("_id").is(reviewInfo.getId()));

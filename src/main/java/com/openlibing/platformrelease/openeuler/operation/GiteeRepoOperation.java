@@ -40,21 +40,6 @@ public class GiteeRepoOperation {
     }
 
     /**
-     * 根据条件查询用户信息
-     *
-     * @param criteria 查询语句
-     * @return List<GiteeRepoPermissionPO>
-     */
-    public List<GiteeRepoPermissionPO> findGiteeByCriteria(Criteria criteria) {
-        Criteria cri = new Criteria();
-        if (criteria != null) {
-            cri.andOperator(criteria);
-        }
-        Query query = Query.query(cri);
-        return mongoTemplate.find(query, GiteeRepoPermissionPO.class, CommonCollectionName.GITEE_REPOS);
-    }
-
-    /**
      * 根据社区名评审专家
      *
      * @param projectName 社区名

@@ -2175,30 +2175,6 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
     }
 
     /**
-     * 批量删除评审单各项数据
-     *
-     * @param reviewIds 评审单id列表
-     */
-    public void deleteReviewByReviewId(List<String> reviewIds) {
-        // 删除评审单
-        publishReviewOperation.batchDeletionReviewByReviewId(reviewIds);
-        // 删除评审单中软件包文件信息
-        publishReviewOperation.batchDeletionPublishFiles(reviewIds);
-        // 删除评审项历史信息
-        publishReviewOperation.deletedReviewHistory(reviewIds);
-        // 删除评审项当前评审信息
-        publishReviewOperation.deletedReviewFieldItemInReview(reviewIds);
-        // 删除cve和bugfix信息
-        openEulerJenkinsOperation.deleteAllCveAndBugfix(reviewIds);
-        // 删除测试repo的信息
-        openEulerJenkinsOperation.deleteTestingRepoInfo(reviewIds);
-        // 删除radiaTest测试结果
-        publishReviewOperation.deleteRadiaTestInfo(reviewIds);
-        // 删除jenkins job的执行状态
-        openEulerJenkinsOperation.deleteJenkinsJobExecStatus(reviewIds);
-    }
-
-    /**
      * 初始化jenkins job执行状态
      *
      * @param reviewId 评审单id

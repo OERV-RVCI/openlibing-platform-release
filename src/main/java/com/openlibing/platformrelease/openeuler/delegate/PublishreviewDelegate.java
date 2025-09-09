@@ -6,55 +6,55 @@ import com.openlibing.platformrelease.openeuler.entity.model.*;
 
 public interface PublishreviewDelegate {
 
+    MultiResponse getPublishReviewField(String projectId);
+
     MultiResponse addPublishReviewField(ReviewFieldWriteModel fieldModel);
+
+    MultiResponse modifyPublishReviewField(ReviewFieldWriteModel fieldModel);
+
+    MultiResponse deletePublishReviewField(String fieldId);
+
+    MultiResponse getPublishReviewFieldItems(ReviewFieldItemWriteModel queryInfo);
 
     MultiResponse addPublishReviewFieldItem(ReviewFieldItemWriteModel itemModel);
 
-    MultiResponse addReview(ReviewItemModel reviewItemModel, String userId);
-
-    MultiResponse arbitrateReview(String userId,String reviewId,String arbitrationOpinion);
+    MultiResponse modifyPublishReviewFieldItem(ReviewFieldItemWriteModel itemModel);
 
     MultiResponse deleteFieldItem(String fieldItemId);
 
-    MultiResponse deletePublishReviewField(String fieldId);
+    MultiResponse getReviews(String userId, ReviewInfoModel reviewItemModel);
+
+    MultiResponse getReviewByReviewId(String reviewId,String userId);
+
+    MultiResponse addReview(ReviewItemModel reviewItemModel, String userId);
+
+    MultiResponse modifyReview(ReviewItemModel reviewItemModel,String userId);
 
     MultiResponse deleteReviewByReviewId(String reviewId,String projectId,String userId);
 
     MultiResponse getFieldItemByVersionTypeAndProjectId(String versionType,String projectId);
 
+    MultiResponse updateReviewFieldInReview(ReviewItemModel reviewItem);
+
     MultiResponse getPublishFiles(FileFromRepoModel fileFromRepoModel, String projectId);
-
-    MultiResponse getPublishReviewField(String projectId);
-
-    MultiResponse getPublishReviewFieldItems(ReviewFieldItemWriteModel queryInfo);
-
-    MultiResponse getReviewByReviewId(String reviewId,String userId);
-
-    MultiResponse getReviewExperts(String projectName);
-
-    MultiResponse getReviews(String userId, ReviewInfoModel reviewItemModel);
-
-    MultiResponse getToPublishFiles(ReviewItemModel reviewItemModel);
-
-    MultiResponse issuanceReview(String userId,String reviewId,String status);
-
-    MultiResponse modifyPublishReviewField(ReviewFieldWriteModel fieldModel);
-
-    MultiResponse modifyPublishReviewFieldItem(ReviewFieldItemWriteModel itemModel);
-
-    MultiResponse modifyReview(ReviewItemModel reviewItemModel,String userId);
-
-    MultiResponse queryCveAndBugfix(CveAndBugfixModel cveAndBugfixModel);
-
-    MultiResponse queryCveAndBugfixHeader(CveAndBugfixListHeaderModel queryModel,String userId);
-
-    MultiResponse queryPublishReviewCount(String userId);
 
     MultiResponse queryReviewHistory(String reviewId);
 
-    MultiResponse queryRoleInformation(String userId,String projectName);
+    MultiResponse queryCveAndBugfixHeader(CveAndBugfixListHeaderModel queryModel,String userId);
+
+    MultiResponse queryCveAndBugfix(CveAndBugfixModel cveAndBugfixModel);
+
+    MultiResponse arbitrateReview(String userId,String reviewId,String arbitrationOpinion);
+
+    MultiResponse issuanceReview(String userId,String reviewId,String status);
+
+    MultiResponse queryPublishReviewCount(String userId);
 
     MultiResponse toWorkingPlatform(String userId,ReviewTaskToWorkingPlatformModel reviewTaskToWorkingPlatformModel);
 
-    MultiResponse updateReviewFieldInReview(ReviewItemModel reviewItem);
+    MultiResponse getToPublishFiles(ReviewItemModel reviewItemModel);
+
+    MultiResponse getReviewExperts(String projectName);
+
+    MultiResponse queryRoleInformation(String userId,String projectName);
 }

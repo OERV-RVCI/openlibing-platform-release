@@ -49,25 +49,6 @@ public class FileFromRepoUtil {
     }
 
     /**
-     * getDeepFiles
-     *
-     * @param dir       dir
-     * @param projectId projectId
-     * @param files     files
-     */
-    public static void getDeepFiles(FileFromRepoModel dir, String projectId, List<FileFromRepoModel> files) {
-        String size = dir.getSize();
-        if (!StringUtils.isEmpty(size) && !SundryConstantName.MIDDLE_LINE_TAG.equals(size)) {
-            files.add(dir);
-        } else {
-            List<FileFromRepoModel> children = getFiles(dir, projectId);
-            for (FileFromRepoModel child : children) {
-                getDeepFiles(child, projectId, files);
-            }
-        }
-    }
-
-    /**
      * 查询发布文件信息
      *
      * @param dir       查询信息

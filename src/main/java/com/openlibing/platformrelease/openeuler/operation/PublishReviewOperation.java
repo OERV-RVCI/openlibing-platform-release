@@ -1,13 +1,11 @@
 package com.openlibing.platformrelease.openeuler.operation;
 
 import com.mongodb.client.result.UpdateResult;
-import com.openlibing.platformrelease.common.utils.RegexUtils;
 import com.openlibing.platformrelease.openeuler.entity.model.*;
 import com.openlibing.platformrelease.openeuler.entity.po.PublishConfig;
 import com.openlibing.platformrelease.openeuler.entity.po.ReviewMaterialPO;
 import com.openlibing.platformrelease.openeuler.enums.PublishReviewCollectionName;
 import org.apache.commons.lang3.StringUtils;
-import org.bson.types.ObjectId;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Sort;
@@ -117,6 +115,7 @@ public class PublishReviewOperation {
             criteria.and("deleted").ne(1);
         }
         Query query = Query.query(criteria);
+        query.with(Sort.by(Sort.Direction.DESC, "_id"));
         return mongoTemplate.find(query, ReviewFieldWriteModel.class,
             PublishReviewCollectionName.REVIEW_FIELDS);
     }
@@ -390,15 +389,6 @@ public class PublishReviewOperation {
     /**
      * 保存评审项历史信息
      *
-     * @param reviewHistories 评审项历史信息集合
-     */
-    public void saveReviewHistory(List<ReviewHistoryModel> reviewHistories) {
-        mongoTemplate.insert(reviewHistories, PublishReviewCollectionName.REVIEW_HISTORY);
-    }
-
-    /**
-     * 保存评审项历史信息
-     *
      * @param reviewHistory 评审项历史信息
      */
     public void saveReviewHistory(ReviewHistoryModel reviewHistory) {
@@ -454,15 +444,6 @@ public class PublishReviewOperation {
     }
 
     /**
-     * 保存发布件
-     *
-     * @param file 待保存发布件
-     */
-    public void savePublishFiles(ReviewFileItemModel file) {
-        mongoTemplate.save(file, PublishReviewCollectionName.REVIEW_FILES);
-    }
-
-    /**
      * 更新评审单信息
      *
      * @param queryCheck 查询条件
@@ -470,18 +451,6 @@ public class PublishReviewOperation {
      */
     public void updateReviewInfo(Query queryCheck, Update update) {
         mongoTemplate.updateFirst(queryCheck, update, PublishReviewCollectionName.REVIEW_ITEMS);
-    }
-
-    /**
-     * 更新待发布件
-     *
-     * @param reviewId 评审单id
-     * @param files    待保存发布件
-     */
-    public void updatePublishFiles(String reviewId, List<ReviewFileItemModel> files) {
-        mongoTemplate.remove(Query.query(Criteria.where("reviewId").is(reviewId)),
-            PublishReviewCollectionName.REVIEW_FILES);
-        mongoTemplate.insert(files, PublishReviewCollectionName.REVIEW_FILES);
     }
 
     /**
@@ -540,16 +509,6 @@ public class PublishReviewOperation {
     }
 
     /**
-     *
-     */
-
-    public ReviewFieldInReviewItemModel queryReviewFieldInReviewItemById(String id) {
-        Criteria criteria = new Criteria();
-        criteria.and("_id").is(new ObjectId(id));
-        return mongoTemplate.findOne(Query.query(criteria), ReviewFieldInReviewItemModel.class,
-            PublishReviewCollectionName.REVIEW_FIELD_ITEMS_IN_REVIEW);
-    }
-    /**
      * 查询评审项
      *
      * @param reviewId 评审单id
@@ -562,36 +521,6 @@ public class PublishReviewOperation {
         criteria.and("fieldItemId").is(itemId);
         return mongoTemplate.findOne(Query.query(criteria),
             ReviewFieldInReviewItemModel.class, PublishReviewCollectionName.REVIEW_FIELD_ITEMS_IN_REVIEW);
-    }
-
-    /**
-     * 保存评审材料清单
-     *
-     * @param reviewMaterials 清单列表
-     */
-    public void saveReviewMaterials(List<ReviewMaterialPO> reviewMaterials) {
-        mongoTemplate.insert(reviewMaterials, PublishReviewCollectionName.REVIEW_MATERIAL);
-    }
-
-    /**
-     * 更新评审材料清单
-     *
-     * @param reviewMaterials 清单列表
-     * @param reviewId        评审单id
-     */
-    public void updateReviewMaterials(List<ReviewMaterialPO> reviewMaterials, String reviewId) {
-        deleteReviewMaterials(reviewId);
-        saveReviewMaterials(reviewMaterials);
-    }
-
-    /**
-     * 删除评审材料清单
-     *
-     * @param reviewId 评审单id
-     */
-    public void deleteReviewMaterials(String reviewId) {
-        Query query = new Query(Criteria.where("review_id").in(reviewId));
-        mongoTemplate.remove(query, PublishReviewCollectionName.REVIEW_MATERIAL);
     }
 
     /**
@@ -744,22 +673,5 @@ public class PublishReviewOperation {
         Query queryCheck = Query.query(Criteria.where("_id").is(reviewId));
         Update update = Update.update("_id", reviewId).set("reviewerContent", arbitrationOpinion);
         mongoTemplate.updateFirst(queryCheck, update, PublishReviewCollectionName.REVIEW_ITEMS);
-    }
-
-    /**
-     * 根据用户ID 社区查询用户角色
-     *
-     * @param userId 用户ID
-     * @param projectId 社区
-     * @return publishResultDetail信息
-     */
-    public List<Map> getTypeByUserIdAndFullName(String userId, String projectId) {
-        Criteria criteria = new Criteria();
-        criteria.and("userId").is(userId);
-        criteria.and("repoFullName").regex(RegexUtils.escapeRegExp(projectId), "i");
-        criteria.and("type").exists(true);
-        Query query = Query.query(criteria);
-        query.fields().include("type");
-        return mongoTemplate.find(query, Map.class, PublishReviewCollectionName.GITEE_REPOS);
     }
 }
