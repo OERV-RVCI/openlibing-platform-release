@@ -59,10 +59,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse addLtsReview(LtsReviewItems ltsReviewItems, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             if (StringUtils.isBlank(ltsReviewItems.getReviewName())) {
                 throw new BusinessException("versionName is null", 400);
             }
@@ -117,15 +113,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
                         .ifPresent(sigNameList::add);
             }
             ltsReviewItems.setReviewSigs(sigNameList);
-        }
-        // 校验用户是否是该社区版本经理
-        if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-            Optional.ofNullable(ltsReviewItems).ifPresent(item -> {
-                item.setCreatorId("***");
-                item.setCreatorName("***");
-                item.setUpdaterId("***");
-                item.setUpdaterName("***");
-            });
         }
         return new MultiResponse().result(ltsReviewItems).message("success").code(200);
     }
@@ -336,10 +323,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse addLtsReviewSig(LtsReviewSigModel ltsReviewSigModel, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             if (StringUtils.isBlank(ltsReviewSigModel.getSigName())) {
                 throw new BusinessException("sigName is null", 400);
             }
@@ -374,10 +357,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse getLtsReviewSigs(String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             Criteria criteria = new Criteria();
             criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
             Query query = new Query().with(Sort.by(Sort.Direction.ASC, "createTime"));
@@ -391,8 +370,8 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
                 }
             }
             return new MultiResponse().code(200).message("success").result(querySigList);
-        } catch (BusinessException e) {
-            return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
+        } catch (Exception e) {
+            return new MultiResponse().message(e.getMessage()).code(500);
         }
     }
 
@@ -406,10 +385,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse deleteLtsReviewSigById(String sigId, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             LtsReviewSigModel reviewSigModel = ltsBaseInfoOperation.queryLtsReviewSigById(sigId);
             if (YesOrNoEnum.YES.getCode().equals(reviewSigModel.getDelFlag())) {
                 throw new BusinessException("Repeated deletion !", 400);
@@ -436,10 +411,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse modifyLtsReviewSig(LtsReviewSigModel ltsReviewSigModel, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             if (YesOrNoEnum.YES.getCode().equals(ltsReviewSigModel.getDelFlag())) {
                 throw new BusinessException("Illegal deletion !", 400);
             }
@@ -488,10 +459,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse addLtsReviewSigMember(LtsReviewSigMemberModel ltsReviewSigMemberModel, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             if (StringUtils.isBlank(ltsReviewSigMemberModel.getSigId()) || StringUtils.isBlank(ltsReviewSigMemberModel.getSigMemberId()) || StringUtils.isBlank(ltsReviewSigMemberModel.getSigMemberRole())) {
                 throw new BusinessException("sigMessage is null", 400);
             }
@@ -531,10 +498,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse getLtsReviewSigMembers(LtsReviewSigMemberModel ltsReviewSigMemberModel, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             Criteria criteria = new Criteria();
             criteria.and("sigId").is(ltsReviewSigMemberModel.getSigId());
             criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
@@ -548,8 +511,8 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
             result.put("totalNumber", totalNumber);
             result.put("sigMembers", sigMemberModelInfos);
             return new MultiResponse().result(result).message("success").code(200);
-        } catch (BusinessException e) {
-            return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
+        } catch (Exception e) {
+            return new MultiResponse().message(e.getMessage()).code(500);
         }
     }
 
@@ -563,10 +526,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse deleteLtsReviewSigMemberById(String sigMemberId, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             List<String> sigMemberIdList;
             if (sigMemberId.contains(",")) {
                 sigMemberIdList = Arrays.asList(sigMemberId.split(","));
@@ -597,10 +556,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse modifyLtsReviewSigMember(LtsReviewSigMemberModel ltsReviewSigMemberModel, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             if (YesOrNoEnum.YES.getCode().equals(ltsReviewSigMemberModel.getDelFlag())) {
                 throw new BusinessException("Illegal deletion !", 400);
             }
@@ -644,17 +599,13 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse getLtsReviewFields(String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             Criteria criteria = new Criteria();
             criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
             Query query = new Query().with(Sort.by(Sort.Direction.ASC, "dataSort"));
             query.addCriteria(criteria);
             return new MultiResponse().code(200).message("success").result(ltsBaseInfoOperation.queryLtsReviewField(query));
-        } catch (BusinessException e) {
-            return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
+        } catch (Exception e) {
+            return new MultiResponse().message(e.getMessage()).code(500);
         }
     }
 
@@ -668,10 +619,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse getLtsReviewFieldItems(LtsReviewFieldItemModel ltsReviewFieldItemModel, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             Criteria criteria = new Criteria();
             criteria.and("fieldId").is(ltsReviewFieldItemModel.getFieldId());
             criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
@@ -696,8 +643,8 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
             result.put("totalNumber", totalNumber);
             result.put("items", ltsReviewFieldItemModelInfos);
             return new MultiResponse().result(result).message("success").code(200);
-        } catch (BusinessException e) {
-            return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
+        } catch (Exception e) {
+            return new MultiResponse().message(e.getMessage()).code(500);
         }
     }
 
@@ -711,10 +658,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse modifyLtsReviewFieldItem(LtsReviewFieldItemModel ltsReviewFieldItemModel, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             if (YesOrNoEnum.YES.getCode().equals(ltsReviewFieldItemModel.getDelFlag())) {
                 throw new BusinessException("Illegal deletion !", 400);
             }
@@ -750,10 +693,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse addLtsReviewVersion(LtsReviewVersionModel ltsReviewVersionModel, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             if (StringUtils.isBlank(ltsReviewVersionModel.getVersionName())) {
                 throw new BusinessException("versionName is null", 400);
             }
@@ -788,10 +727,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse getLtsReviewVersionList(LtsReviewVersionModel ltsReviewVersionModel, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             Criteria criteria = new Criteria();
             criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
             if (StringUtils.isNotBlank(ltsReviewVersionModel.getVersionName())) {
@@ -814,8 +749,8 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
             result.put("totalNum", totalNum);
             result.put("versions", ltsReviewVersionModelList);
             return new MultiResponse().code(200).message("success").result(result);
-        } catch (BusinessException e) {
-            return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
+        } catch (Exception e) {
+            return new MultiResponse().message(e.getMessage()).code(500);
         }
     }
 
@@ -829,10 +764,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse deleteLtsReviewVersionById(String versionId, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             if (StringUtils.isBlank(versionId)) {
                 throw new BusinessException("versionId is null", 400);
             }
@@ -875,10 +806,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse modifyLtsReviewVersion(LtsReviewVersionModel ltsReviewVersionModel, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             if (YesOrNoEnum.YES.getCode().equals(ltsReviewVersionModel.getDelFlag())) {
                 throw new BusinessException("Illegal deletion !", 400);
             }
@@ -926,10 +853,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse getAllLtsReviewVersions(String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             Criteria criteria = new Criteria();
             criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
             Query query = new Query().with(Sort.by(Sort.Direction.ASC, "createTime"));
@@ -939,8 +862,8 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
             // 3.只提取出版本号名称信息
             List<String> versionNameList = ltsReviewVersionModelList.stream().filter(model -> YesOrNoEnum.NO.getCode().equals(model.getUsedFlag())).map(LtsReviewVersionModel::getVersionName).collect(Collectors.toList());
             return new MultiResponse().code(200).message("success").result(versionNameList);
-        } catch (BusinessException e) {
-            return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
+        } catch (Exception e) {
+            return new MultiResponse().message(e.getMessage()).code(500);
         }
     }
 }

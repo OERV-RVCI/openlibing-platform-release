@@ -63,13 +63,6 @@ public class FileDownloadDelegateImpl {
     public FileResponse reviewDetailDownload(String reviewId, String userId) {
         // 评审单信息
         ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
-        if(releaseconfigurationDelegate.verifyPermissions(userId, reviewInfo.getProjectId())) {
-            try {
-                throw new BusinessException("no permission", 400);
-            } catch (BusinessException e) {
-                throw new RuntimeException(e);
-            }
-        }
         String versionNum = reviewInfo.getVersionNum();
         if (!"成功".equals(reviewInfo.getPublishResult())) {
             LOGGER.error("评审单发布未完成");

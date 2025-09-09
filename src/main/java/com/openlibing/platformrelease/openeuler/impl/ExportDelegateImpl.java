@@ -1,7 +1,6 @@
 package com.openlibing.platformrelease.openeuler.impl;
 
 import com.alibaba.fastjson2.JSONObject;
-import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.utils.CSVInjection;
 import com.openlibing.platformrelease.common.utils.FileFromRepoUtil;
 import com.openlibing.platformrelease.common.utils.PermissionsVerifyUtil;
@@ -27,7 +26,6 @@ import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.util.List;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
@@ -110,13 +108,6 @@ public class ExportDelegateImpl {
      * @return byte[]
      */
     public byte[] exportAllCveAndBugfixAll(String reviewId, String userId, Boolean hasFailMsg) {
-        if(releaseconfigurationDelegate.verifyPermissions(userId, "openeuler")) {
-            try {
-                throw new BusinessException("no permission", 400);
-            } catch (BusinessException e) {
-                throw new RuntimeException(e);
-            }
-        }
         Workbook workbook = new XSSFWorkbook();
         List<String> reviewIdList;
         if (reviewId.contains(",")) {
@@ -253,9 +244,6 @@ public class ExportDelegateImpl {
      * @return byte[]
      */
     public byte[] exportManyFrameworkCveAndBugfix(String manyFrameworkReviewId, String userId, Boolean hasFailMsg) {
-        if(releaseconfigurationDelegate.verifyPermissions(userId, "openeuler")) {
-            return null;
-        }
         Workbook workbook = new XSSFWorkbook();
         List<String> reviewIdList = Arrays.stream(manyFrameworkReviewId.split(","))
                 .collect(Collectors.toList());

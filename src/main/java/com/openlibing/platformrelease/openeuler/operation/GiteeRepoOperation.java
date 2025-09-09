@@ -11,8 +11,10 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Component;
 
-import java.util.*;
-import java.util.stream.Collectors;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * 码云相关
@@ -25,17 +27,6 @@ public class GiteeRepoOperation {
     @Autowired
     @Qualifier("platformReleaseMongoTemplate")
     private MongoTemplate mongoTemplate;
-
-    /**
-     * 获取用户权限
-     *
-     * @param userId 用户id
-     * @return list 返回用户
-     */
-    public List<HashMap> getGiteeRepos(String userId) {
-        return mongoTemplate.find(Query.query(Criteria.where("userId").is(userId)), HashMap.class,
-                CommonCollectionName.GITEE_REPOS);
-    }
 
     /**
      * 通过userid查询用户信息
@@ -61,21 +52,6 @@ public class GiteeRepoOperation {
         }
         Query query = Query.query(cri);
         return mongoTemplate.find(query, GiteeRepoPermissionPO.class, CommonCollectionName.GITEE_REPOS);
-    }
-
-    /**
-     * 根据社区名查询用户信息
-     *
-     * @param projectName 社区名
-     * @return List<GiteeRepoPermissionPO> 社区下用户信息列表
-     */
-    public List<GiteeRepoPermissionPO> findGiteeByProjectName(String projectName) {
-        // 社区名模糊匹配repoFullName
-        Query query = Query.query(Criteria.where("repoFullName").regex(RegexUtils.escapeRegExp(projectName), "i"));
-        List<GiteeRepoPermissionPO> giteeRepoPermissionList = mongoTemplate
-            .find(query, GiteeRepoPermissionPO.class, CommonCollectionName.GITEE_REPOS);
-        return giteeRepoPermissionList.stream().collect(Collectors.collectingAndThen(Collectors.toCollection(() ->
-            new TreeSet<>(Comparator.comparing(GiteeRepoPermissionPO::getUserId))), ArrayList::new));
     }
 
     /**

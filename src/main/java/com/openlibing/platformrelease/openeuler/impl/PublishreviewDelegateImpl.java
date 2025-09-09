@@ -1487,15 +1487,6 @@ public class PublishreviewDelegateImpl implements PublishreviewDelegate {
                 }
                 userIds.addAll(field.getReviewers());
             }
-            List<GiteeRepoPermissionPO> userInfo = giteeRepoOperation
-                    .findGiteeByProjectName(reviewItemModel.getReviewInfo().getProjectId());
-            Set<String> databaseUserIds = userInfo.stream().map(GiteeRepoPermissionPO::getUserId)
-                    .collect(Collectors.toSet());
-            for (String userId : userIds) {
-                if (!databaseUserIds.contains(userId)) {
-                    throw new BusinessException("Review field validate fail.", 400);
-                }
-            }
         } else {
             // 线下评审无领域
             if (!reviewInfo.getReviewType().equals(PublishReviewCollectionName.REVIEW_TYPE_OFFLINE)) {

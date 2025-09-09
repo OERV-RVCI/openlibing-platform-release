@@ -99,10 +99,6 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
     @Override
     public MultiResponse submitAtTestResultList(LtsAtTestResultModels ltsAtTestResultModels, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             List<LtsAtTestResultModel> ltsAtTestResultModelList = ltsAtTestResultModels.getAtTestResultModels();
             // 2.内层对象属性参数校验
             for (LtsAtTestResultModel ltsAtTestResultModel : ltsAtTestResultModelList) {
@@ -221,11 +217,6 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
     @Override
     public MultiResponse queryAtTestResultList(String roundId, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
-
             Criteria roundCriteria = new Criteria();
             roundCriteria.and("id").is(roundId);
             List<LtsReviewRoundModel> ltsReviewRoundModels = ltsReviewItemOperation.queryReviewRoundList(Query.query(roundCriteria));
@@ -282,10 +273,6 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
     @Override
     public MultiResponse queryBuildingHealthResultList(String roundId, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             // 2.先去查询该轮次的下的结果列表
             Criteria criteria = new Criteria();
             criteria.and("roundId").is(roundId);
@@ -410,10 +397,6 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
     @Override
     public MultiResponse submitBuildingHealthResultList(List<LtsBuildingHealthResultModel> ltsBuildingHealthResultModels, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             Set<String> roundIds = new HashSet<>();
             for (LtsBuildingHealthResultModel ltsBuildingHealthResultModel : ltsBuildingHealthResultModels) {
                 if (StringUtils.isBlank(ltsBuildingHealthResultModel.getId()) || StringUtils.isBlank(ltsBuildingHealthResultModel.getBuildingResult())) {
@@ -501,10 +484,6 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
     @Override
     public MultiResponse queryFeatureList(LtsFeatureModel ltsFeatureModel, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             // 2.通过传进来的reviewId查询reviewName
             Criteria criteria = new Criteria();
             criteria.and("_id").is(ltsFeatureModel.getReviewId());
@@ -601,10 +580,6 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
     @Override
     public MultiResponse queryOpenSourceComplianceDetails(QueryOpenSourceComplianceModel queryOpenSourceComplianceModel, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             List<LtsOpenSourceComplianceModel> ltsOpenSourceComplianceModelList = this.getLtsOpenSourceComplianceModelList(queryOpenSourceComplianceModel);
             if (ltsOpenSourceComplianceModelList == null) {
                 throw new BusinessException("数据获取异常", 400);
@@ -640,10 +615,6 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
     @Override
     public MultiResponse queryOpenSourceComplianceStatisticalData(QueryOpenSourceComplianceModel queryOpenSourceComplianceModel, String userId) {
         try {
-            // 1.横向鉴权
-            if (releaseconfigurationDelegate.verifyPermissions(userId, "openEuler")) {
-                throw new BusinessException("no permission", 400);
-            }
             List<LtsOpenSourceComplianceModel> ltsOpenSourceComplianceModelList = this.getLtsOpenSourceComplianceModelList(queryOpenSourceComplianceModel);
             if (ltsOpenSourceComplianceModelList == null) {
                 throw new BusinessException("数据获取异常", 400);
