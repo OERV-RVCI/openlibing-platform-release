@@ -34,7 +34,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.configurationprocessor.json.JSONArray;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
@@ -43,11 +42,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.ObjectUtils;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -76,8 +71,6 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
     private PublishReviewOperation publishReviewOperation;
     @Autowired
     private OpenEulerJenkinsOperation openEulerJenkinsOperation;
-    @Autowired
-    private GiteeRepoOperation giteeRepoOperation;
     @Autowired
     private PublishreviewDelegateImpl publishreviewDelegateImpl;
     @Autowired
@@ -108,48 +101,699 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
     private VulnerabilityClient vulnerabilityClient;
 
     /**
-     * 保存责任田
+     * update发布流程-收集CVE
      *
-     * @param responsibilityModel
-     * @return
+     * @param reviewId 评审单ID
+     * @param userId 用户ID
+     * @return MultiResponse
      */
-    public MultiResponse addResponsibility(ResponsibilityModel responsibilityModel) {
-        this.getAllResponsibilityModel();
-        return new MultiResponse().code(200).result(responsibilityModel);
-    }
-
-    //解析constant.py 保存责任田
-    public void getAllResponsibilityModel() {
-        try (InputStream inputStream = new ClassPathResource("template/constant.py").getInputStream();
-             BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8))) {
-            StringBuilder lineBuilder = new StringBuilder();
-            String line; // 存储每一行的内容
-            while ((line = reader.readLine()) != null) {
-                lineBuilder.append(line);
+    @Override
+    public MultiResponse startModule(String reviewId, String userId) {
+        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
+        if (!userId.equals(reviewInfo.getCreatorId())) {
+            return new MultiResponse().code(400).message("Modification failed, no permission");
+        }
+        JenkinsJobExecStatusModel jobExecStatus =
+                openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
+        // 执行中 不继续执行
+        if (JobStatus.EXECUTING.equals(jobExecStatus.getStartModule())) {
+            return new MultiResponse().message("success").code(200).result(jobExecStatus.getStartModule());
+        }
+        String content = "获取待发布cve列表";
+        try {
+            Map<String, Object> requestBodyMap = new HashMap<>();
+            String versionNum = reviewInfo.getVersionNum();
+            // 截取openEuler-22.03-LTS
+            int index = versionNum.indexOf("_update");
+            String firstPart = versionNum.substring(0, index);
+            requestBodyMap.put("branch", firstPart);
+            // 截取20220205
+            String secondPart = versionNum.substring(index + 7); // 7为"_update"的长度
+            requestBodyMap.put("date", secondPart);
+            String uuid = UUID.randomUUID().toString();
+            requestBodyMap.put("callback_id", uuid);
+            String requestBodyString = JSON.toJSONString(requestBodyMap);
+            JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("trigger-query-cve");
+            try (Response response = HttpRequestUtil.postResponse(jenkinsJobConfig.getJenkinsUrl(), requestBodyString)) {
+                if (response.code() != 200) {
+                    throw new BusinessException("请求异常", 400);
+                }
             }
-            String replace = lineBuilder.toString()
-                    .replace("SOFTWARE_WITH_RESPONSIBLE_TEAM =", "")
-                    .replace(" ", "")
-                    .replace("'", "\"");
-            Map<Object, Object> replaceMap = JSON.parseObject(replace, Map.class);
-            List<ResponsibilityModel> modelList = new ArrayList<>();
-            for (Map.Entry<Object, Object> entry : replaceMap.entrySet()) {
-                ResponsibilityModel responsibilityModel = new ResponsibilityModel();
-                responsibilityModel.setWarehouseName(entry.getKey().toString());
-                responsibilityModel.setResponsibilityName(entry.getValue().toString());
-                modelList.add(responsibilityModel);
-            }
-            platformReleaseOperation.insertResponsibility(modelList);
-        } catch (IOException e) {
-            log.error(e.getMessage());
+            // 保存job uuid和评审单关系
+            JenkinsJobReviewRelation relation = new JenkinsJobReviewRelation();
+            relation.setJobUuid(uuid);
+            relation.setJobName(JenkinsJobName.START_MODULE);
+            relation.setReviewId(reviewId);
+            openEulerJenkinsOperation.saveJobReviewRelation(relation);
+            // 更新jenkins job执行状态为执行中
+            openEulerJenkinsOperation.updateJenkinsJobExecStatus(JenkinsJobName.START_MODULE,
+                    reviewId, null, JobStatus.EXECUTING);
+            // 保存记录
+            publishreviewDelegateImpl.saveReviewHistoryForJenkins(reviewId, content,
+                    userId, uuid);
+            return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
+        } catch (BusinessException e) {
+            openEulerJenkinsOperation.updateJenkinsJobExecStatus(JenkinsJobName.START_MODULE,
+                    reviewId, null, JobStatus.EXECUTE_FAILED);
+            publishreviewDelegateImpl.saveReviewHistory(reviewId, content,
+                    userId, JobStatus.EXECUTE_FAILED);
+            log.error("获取待发布cve列表失败: ", e);
+            return new MultiResponse().code(e.getCode()).message(e.getErrorMessage()).result(JobStatus.EXECUTE_FAILED);
         }
     }
 
     /**
-     * 获取转测邮件内容
-     *
+     * 收集bugfix列表
      * @param reviewId
+     * @param userId
      * @return
+     */
+    @Override
+    public MultiResponse collectBugfix(String reviewId, String userId) {
+        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
+        if (!userId.equals(reviewInfo.getCreatorId())) {
+            return new MultiResponse().code(400).message("Modification failed, no permission");
+        }
+        JenkinsJobExecStatusModel jobExecStatus =
+                openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
+        // 执行中 不继续执行
+        if (JobStatus.EXECUTING.equals(jobExecStatus.getCollectBugfixResult())) {
+            return new MultiResponse().message("success").code(200).result(jobExecStatus.getCollectBugfixResult());
+        }
+        // 更新jenkins job执行状态
+        openEulerJenkinsOperation.updateCollectBugfixResult(reviewId, JobStatus.EXECUTING);
+        // 保存操作记录
+        publishreviewDelegateImpl.saveReviewHistory(reviewId,  "执行收集bugfix列表",
+                userId, JobStatus.EXECUTE_SUCCESS);
+
+        CompletableFuture.runAsync(() -> {
+            try {
+                // 1.收集defect-manger中bugfix
+                triggerQueryBugfix(reviewId, reviewInfo.getVersionNum(), userId);
+                // 2.收集issue下bugfix
+                String publicityIssueAddress = reviewInfo.getPublicityIssueAddress();
+                int lastSlashIndex = publicityIssueAddress.lastIndexOf('/');
+                String number = publicityIssueAddress.substring(lastSlashIndex + 1);
+                PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId(reviewInfo.getProjectId());
+                String publicityIssueOwner = publishConfig.getPublicityIssueOwner();
+                String publicityIssueRepo = publishConfig.getPublicityIssueRepo();
+                String accessToken = GiteeUtil.getAccessToken();
+
+                int perPage = 100;
+                List<String> resultList = new ArrayList<>();
+                // 获取第一页数据
+                String firstPageUrl = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
+                        + "api/v5/repos/" + publicityIssueOwner + "/" + publicityIssueRepo + "/issues/" + number + "/comments"
+                        + "?access_token=" + accessToken + "&page=1&per_page=" + perPage;
+                Response firstResponse = HttpRequestUtil.getResponse(firstPageUrl);
+                if (firstResponse.body() == null) {
+                    throw new BusinessException("请求异常", 400);
+                }
+                String firstPageResponse = firstResponse.body().string();
+                JSONArray firstJSONArray = new JSONArray(firstPageResponse);
+                int total = firstJSONArray.length();
+                if (0 != total) {
+                    for (int i = 0; i < firstJSONArray.length(); i++) {
+                        org.springframework.boot.configurationprocessor.json.JSONObject firstJSONObject = firstJSONArray.getJSONObject(i);
+                        String firstBodyValue = firstJSONObject.getString("body");
+                        resultList.add(firstBodyValue);
+                    }
+
+                    // 获取剩余页数据
+                    if (total > perPage) {
+                        int totalPages = (total + perPage - 1) / perPage;
+                        for (int i = 2; i <= totalPages; i++) {
+                            String url = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
+                                    + "api/v5/repos/" + publicityIssueOwner + "/" + publicityIssueRepo + "/issues/" + number + "/comments"
+                                    + "?access_token=" + accessToken + "&page=" + i + "&per_page=" + perPage;
+                            Response nextResponse = HttpRequestUtil.getResponse(url);
+                            if (nextResponse.body() == null) {
+                                throw new BusinessException("请求异常", 400);
+                            }
+                            String nextPageResponse = nextResponse.body().string();
+                            JSONArray nextJSONArray = new JSONArray(nextPageResponse);
+                            for (int j = 0; j < nextJSONArray.length(); j++) {
+                                org.springframework.boot.configurationprocessor.json.JSONObject nextJSONObject = nextJSONArray.getJSONObject(j);
+                                String nextBodyValue = nextJSONObject.getString("body");
+                                resultList.add(nextBodyValue);
+                            }
+                        }
+                    }
+
+                    StringJoiner issueId = new StringJoiner(",");
+                    Set<String> kernelIssueId = new HashSet<>();
+                    for (String result : resultList) {
+                        //匹配样式一:issue：#I91IBE:[20.03-LTS-SP4]avahi-autoipd安装时显示安装的包为avahi
+                        Pattern patternOne = SundryConstantName.ISSUE_STYLE_ONE;
+                        Matcher matcherOne = patternOne.matcher(result);
+                        while (matcherOne.find()) {
+                            issueId.add(matcherOne.group().substring(1, matcherOne.group().length() - 1));
+                        }
+                        //匹配样式二:/issues/I91IBE
+                        Pattern patternTwo = SundryConstantName.ISSUE_STYLE_TWO;
+                        Matcher matcherTwo = patternTwo.matcher(result);
+                        while (matcherTwo.find()) {
+                            issueId.add(matcherTwo.group(1));
+                        }
+                        //匹配样式三:/src-openeuler/kernel/pulls/1447
+                        Pattern patternThree = SundryConstantName.ISSUE_STYLE_THREE;
+                        Matcher matcherThree = patternThree.matcher(result);
+                        JenkinsJobConfig jenkinsJobConfigGitee = openEulerJenkinsOperation.queryJobConfigByJobName("gitee-url-prefix");
+                        while (matcherThree.find()) {
+                            MultiResponse multiResponse = this.generateIssueByPr(jenkinsJobConfigGitee.getJenkinsUrl() + matcherThree.group());
+                            if (org.apache.commons.lang3.ObjectUtils.isNotEmpty(multiResponse.getResult())) {
+                                String prIssueIds = multiResponse.getResult().toString();
+                                issueId.add(prIssueIds);
+                                kernelIssueId.addAll(
+                                        Arrays.stream(prIssueIds.split(","))
+                                                .collect(Collectors.toCollection(HashSet::new))
+                                );
+                            }
+                        }
+                        //匹配样式四:issue:#I9HCQ7
+                        Pattern patternFour = SundryConstantName.ISSUE_STYLE_FOUR;
+                        Matcher matcherFour = patternFour.matcher(result);
+                        while (matcherFour.find()) {
+                            issueId.add(matcherFour.group(1));
+                        }
+                        //匹配样式五:issue：#I9HCQ7
+                        Pattern patternFive = SundryConstantName.ISSUE_STYLE_FIVE;
+                        Matcher matcherFive = patternFive.matcher(result);
+                        while (matcherFive.find()) {
+                            issueId.add(matcherFive.group(1));
+                        }
+                        //匹配样式六:issue=IA8HJQ
+                        Pattern patternSix = SundryConstantName.ISSUE_STYLE_SIX;
+                        Matcher matcherSix = patternSix.matcher(result);
+                        while (matcherSix.find()) {
+                            issueId.add(matcherSix.group(1));
+                        }
+                    }
+                    if (issueId.length() > 0) {
+                        this.addCveOrBugfix(userId, reviewId, issueId.toString(), reviewInfo.getVersionNum(), kernelIssueId);
+                    }
+                }
+                // 更新jenkins job执行状态
+                openEulerJenkinsOperation.updateCollectBugfixResult(reviewId, JobStatus.EXECUTE_SUCCESS);
+            } catch (Exception e) {
+                // 更新jenkins job执行状态
+                openEulerJenkinsOperation.updateCollectBugfixResult(reviewId, JobStatus.EXECUTE_FAILED);
+                log.error("收集bugfix列表失败: ", e);
+            }
+        });
+        return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
+    }
+
+    //保存cve和bugfix
+    public void addCveOrBugfix(String userId, String reviewId, String issueId, String versionNum, Set<String> kernelIssueId) {
+        try {
+            Set<String> issueIdSet = Arrays.stream(issueId.split(","))
+                    .collect(Collectors.toSet());
+            List<CveAndBugfixModel> cveAndBugfixModelList = new ArrayList<>();
+            Set<String> addIssueSet = new HashSet<>();
+            for (String issueIdString : issueIdSet) {
+                CveAndBugfixModel cveAndBugfixModel = openEulerJenkinsOperation.queryCveOrBugfix(issueIdString, reviewId);
+                String url = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
+                        + "api/v5/enterprises/open_euler/issues/{number}";
+                url = url.replace("{number}", issueIdString);
+                String accessToken = GiteeUtil.getAccessToken();
+                url += "?access_token=" + accessToken;
+                Response response = HttpRequestUtil.getResponse(url);
+                switch (response.code()) {
+                    case (404):
+                        throw new BusinessException("解析失败,找不到目标issue", 404);
+                    case (401):
+                        throw new BusinessException("解析失败,无权限连接目标仓", 401);
+                    default:
+                }
+                if (Objects.isNull(response.body())) {
+                    throw new BusinessException("response body is empty", 401);
+                }
+                String responseStr;
+                try {
+                    responseStr = response.body().string();
+                } catch (IOException e) {
+                    throw new BusinessException("解析失败", 400);
+                }
+                Map<String, Object> resultMap = JSONObject.parseObject(responseStr, HashMap.class);
+                CveAndBugfixModel model = openeulerjenkinsDelegateImpl.getCveOrBugfixInfo(issueIdString, null, reviewId, resultMap, "公示链接", versionNum, kernelIssueId);
+                // 判断是否已经存在,已经存在则更新字段
+                if (Objects.nonNull(cveAndBugfixModel)) {
+                    if ("cve".equals(model.getType())) {
+                        // 更新错误信息
+                        openEulerJenkinsOperation.updateFailMsgByIssueId(issueIdString, reviewId, model.getFailMsg());
+                        // 更新是否生成安全公告
+                        openEulerJenkinsOperation.updateIsGenerateNoticeByIssueId(issueIdString, reviewId, model.getIsGenerateNotice());
+                        // 更新评分
+                        openEulerJenkinsOperation.updateScoreByIssueId(issueIdString, reviewId, model.getScore());
+                        // 更新状态
+                        openEulerJenkinsOperation.updateStatusByIssueId(issueIdString, reviewId, model.getStatus());
+                    }
+                    continue;
+                }
+                addIssueSet.add(issueIdString);
+                cveAndBugfixModelList.add(model);
+            }
+            if (!org.springframework.util.CollectionUtils.isEmpty(cveAndBugfixModelList)) {
+                openEulerJenkinsOperation.insertCveOrBugfix(cveAndBugfixModelList);
+            }
+            // 保存记录
+            String content = "收集公示链接下bugfix";
+            if (addIssueSet.size() > 0) {
+                content += "，添加issue：" + String.join(",", addIssueSet);
+            }
+            publishreviewDelegateImpl.saveReviewHistory(reviewId, content, userId, JobStatus.EXECUTE_SUCCESS);
+        } catch (BusinessException e) {
+            // 保存记录
+            String content = "收集公示链接下bugfix，添加issue失败：" + issueId;
+            publishreviewDelegateImpl.saveReviewHistory(reviewId, content, userId, JobStatus.EXECUTE_FAILED);
+        }
+    }
+
+    /**
+     * 收集defect-manger中bugfix
+     * @param reviewId
+     * @param versionNum
+     */
+    public void triggerQueryBugfix(String reviewId, String versionNum, String userId) {
+        try {
+            JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("trigger-query-bugfix");
+            String versionNumSub = versionNum.substring(0, versionNum.indexOf("_"));
+            String url = jenkinsJobConfig.getJenkinsUrl()+ versionNumSub;
+            Response response = HttpRequestUtil.getResponse(url);
+            if (response.body() == null) {
+                throw new BusinessException("请求异常", 400);
+            }
+            String responseString = response.body().string();
+            Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {});
+            String data = JSON.toJSONString(responseMap.get("data"));
+            if (StringUtils.isBlank(data)) {
+                return;
+            }
+            List<TriggerQueryBugfixVo> bugfixVoList = JSON.parseArray(data, TriggerQueryBugfixVo.class);
+            List<CveAndBugfixModel> bugfixModelList = new ArrayList<>();
+            StringJoiner issueIdJoiner = new StringJoiner(",");
+            if (CollectionUtils.isNotEmpty(bugfixVoList)) {
+                for (TriggerQueryBugfixVo bugfixVo : bugfixVoList) {
+                    CveAndBugfixModel cveAndBugfixModel = openEulerJenkinsOperation.queryCveOrBugfix(bugfixVo.getIssue_id(), reviewId);
+                    if (Objects.nonNull(cveAndBugfixModel)) {
+                        continue;
+                    }
+                    CveAndBugfixModel bugfixModel = new CveAndBugfixModel();
+                    bugfixModel.setIssueId(bugfixVo.getIssue_id());//issueId
+                    issueIdJoiner.add(bugfixVo.getIssue_id());
+                    bugfixModel.setSoftware(bugfixVo.getComponent());//软件包
+                    bugfixModel.setStatus(bugfixVo.getStatus());//状态
+                    bugfixModel.setVersion(bugfixVo.getVersion());//软件包
+                    bugfixModel.setScore(bugfixVo.getScore());//评分
+                    bugfixModel.setIssueUrl(bugfixVo.getIssue_url());//issue_url
+                    bugfixModel.setIssueTitle(bugfixVo.getTitle());//标题
+                    bugfixModel.setReviewId(reviewId);
+                    bugfixModel.setIsDelete(0);
+                    bugfixModel.setType("bugfix");//类型
+                    bugfixModel.setOperations("unresolved");
+                    bugfixModel.setSourceType("defect-manger");
+                    bugfixModel.setNoticeStatus("未发布");
+                    bugfixModelList.add(bugfixModel);
+                }
+            }
+            openEulerJenkinsOperation.insertCveOrBugfix(bugfixModelList);
+            // 保存记录
+            String content = "收集defect-manger中bugfix，添加issue：" + issueIdJoiner;
+            publishreviewDelegateImpl.saveReviewHistory(reviewId, content, userId, JobStatus.EXECUTE_SUCCESS);
+        } catch (Exception e) {
+            publishreviewDelegateImpl.saveReviewHistory(reviewId, "收集公示链接下bugfix，添加issue失败", userId, JobStatus.EXECUTE_FAILED);
+            log.error("触发查询bugfix失败: ", e);
+        }
+    }
+
+    /**
+     * update发布流程-通过PR生成Issue
+     *
+     * @param prUrl PR地址
+     * @return issueID
+     */
+    @Override
+    public MultiResponse generateIssueByPr(String prUrl) {
+        Pattern pattern = SundryConstantName.PR_FORMAT;
+        Matcher matcher = pattern.matcher(prUrl);
+        try {
+            if (matcher.find()) {
+                String owner = matcher.group(1);
+                String repo = matcher.group(2);
+                String number = matcher.group(3);
+                String accessToken = GiteeUtil.getAccessToken();
+                StringJoiner result = new StringJoiner(",");
+                int page = 1;
+                while (true) {
+                    String urlTemplate = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
+                            + "/api/v5/repos/%s/%s/pulls/%s/issues?access_token=%s" + "&page=" + page++ + "&per_page=100";
+                    String url = String.format(urlTemplate, owner, repo, number, accessToken);
+                    Response response = HttpRequestUtil.getResponse(url);
+                    if (response.body() == null) {
+                        throw new BusinessException("请求异常", 400);
+                    }
+                    String responseString = response.body().string();
+                    List<Map<String, Object>> list = JSON.parseObject(responseString, new TypeReference<List<Map<String, Object>>>() {
+                    });
+                    if (CollectionUtils.isEmpty(list)) {
+                        break;
+                    }
+                    list.forEach(map -> {
+                        if (map.get("number") != null) {
+                            result.add(map.get("number").toString());
+                        }
+                    });
+                }
+                return new MultiResponse().code(200).message("success").result(result.toString());
+
+            }
+            return new MultiResponse().code(400).message("未关联issue");
+        } catch (IOException |
+                 BusinessException e) {
+            log.error("Error processing PR URL: ", e);
+            return new MultiResponse().code(400).message("prUrl解析失败");
+        }
+    }
+
+    /**
+     * update发布流程-同步到公示链接
+     *
+     * @param reviewId 评审单ID
+     * @param userId 用户ID
+     * @return MultiResponse
+     */
+    @Override
+    public MultiResponse publicityIssueAddress(String reviewId, String userId) {
+        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
+        if (!userId.equals(reviewInfo.getCreatorId())) {
+            return new MultiResponse().code(400).message("Modification failed, no permission");
+        }
+        JenkinsJobExecStatusModel jobExecStatus =
+                openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
+        // 执行中 不继续执行
+        if (JobStatus.EXECUTING.equals(jobExecStatus.getPublicityIssueAddressResult())) {
+            return new MultiResponse().message("success").code(200).result(jobExecStatus.getPublicityIssueAddressResult());
+        }
+        // 获取公示链接
+        String publicityIssueAddress = reviewInfo.getPublicityIssueAddress();
+        if (StringUtils.isBlank(publicityIssueAddress)) {
+            return new MultiResponse().code(400).message("no issue address");
+        }
+        openEulerJenkinsOperation.updatePublicityIssueAddressResult(reviewId, JobStatus.EXECUTING);
+        CompletableFuture.runAsync(() -> {
+            try {
+                // 更新cve&bugfix列表数据
+                updateCveAndBugfixData(reviewId, reviewInfo.getVersionNum());
+                // 同步到公示链接
+                int startIndex = publicityIssueAddress.lastIndexOf("/") + 1;
+                String issueNumber = publicityIssueAddress.substring(startIndex);
+                // 获取发布配置
+                PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId(reviewInfo.getProjectId());
+                String publicityIssueOwner = publishConfig.getPublicityIssueOwner();
+                String publicityIssueRepo = publishConfig.getPublicityIssueRepo();
+                String accessToken = GiteeUtil.getAccessToken();
+                String url = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
+                        + "api/v5/repos/" + publicityIssueOwner + "/issues/"
+                        + issueNumber;
+                // 请求参数
+                Map<String, Object> requestBodyMap = new HashMap<>();
+                requestBodyMap.put("access_token", accessToken);
+                requestBodyMap.put("repo", publicityIssueRepo);
+                StringBuilder body = new StringBuilder();
+                body.append(publishreviewDelegateImpl.getVersionTarget(reviewInfo.getVersionNum()))
+                        .append("<br/>")
+                        .append(publishreviewDelegateImpl.getResponsiblePerson())
+                        //1.发布范围
+                        .append(this.getReleaseRange(reviewId))
+                        //2.测试repo源
+                        .append(this.getTestRepo(reviewId))
+                        //3.安装、自编译问题
+                        .append(this.getInstallProblem())
+                        //4.遗留问题
+                        .append(this.getLegacyProblem());
+                requestBodyMap.put("body", body.toString());
+                String requestBodyString = JSON.toJSONString(requestBodyMap);
+                Response response = HttpRequestUtil.patchResponse(url, requestBodyString);
+                if (response.code() != 200) {
+                    throw new BusinessException("请求异常", 400);
+                }
+                // 更新jenkins job执行状态
+                openEulerJenkinsOperation.updatePublicityIssueAddressResult(reviewId, JobStatus.EXECUTE_SUCCESS);
+                // 保存操作记录
+                publishreviewDelegateImpl.saveReviewHistory(reviewId,  "同步到公示链接",
+                        userId, JobStatus.EXECUTE_SUCCESS);
+            } catch (BusinessException e) {
+                log.error("更新Issue失败: ", e);
+                // 更新jenkins job执行状态
+                openEulerJenkinsOperation.updatePublicityIssueAddressResult(reviewId, JobStatus.EXECUTE_FAILED);
+                // 保存操作记录
+                publishreviewDelegateImpl.saveReviewHistory(reviewId,  "同步到公示链接",
+                        userId, JobStatus.EXECUTE_FAILED);
+            }
+        });
+        return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
+    }
+
+    public void updateCveAndBugfixData(String reviewId, String versionNum) {
+        try {
+            List<CveAndBugfixModel> cveAndBugfixModelList = openEulerJenkinsOperation.queryCveAndBugfixByReviewId(reviewId);
+            if (!CollectionUtils.isEmpty(cveAndBugfixModelList)) {
+                for (CveAndBugfixModel cveAndBugfixModel : cveAndBugfixModelList) {
+                    String issueId = cveAndBugfixModel.getIssueId();
+                    String url = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
+                            + "api/v5/enterprises/open_euler/issues/{number}";
+                    url = url.replace("{number}", issueId);
+                    String accessToken = GiteeUtil.getAccessToken();
+                    url += "?access_token=" + accessToken;
+                    Response response = HttpRequestUtil.getResponse(url);
+                    switch (response.code()) {
+                        case (404):
+                            throw new BusinessException("解析失败,找不到目标issue", 404);
+                        case (401):
+                            throw new BusinessException("解析失败,无权限连接目标仓", 401);
+                        default:
+                    }
+                    if (Objects.isNull(response.body())) {
+                        throw new BusinessException("response body is empty", 401);
+                    }
+                    String responseStr;
+                    try {
+                        responseStr = response.body().string();
+                    } catch (IOException e) {
+                        throw new BusinessException("解析失败", 400);
+                    }
+                    Map<String, Object> resultMap = JSONObject.parseObject(responseStr, HashMap.class);
+                    CveAndBugfixModel model = openeulerjenkinsDelegateImpl.getCveOrBugfixInfo(issueId, null, reviewId, resultMap, null, versionNum, null);
+                    if ("cve".equals(cveAndBugfixModel.getType())) {
+                        // 更新错误信息
+                        openEulerJenkinsOperation.updateFailMsgByIssueId(issueId, reviewId, model.getFailMsg());
+                        // 更新是否生成安全公告
+                        openEulerJenkinsOperation.updateIsGenerateNoticeByIssueId(issueId, reviewId, model.getIsGenerateNotice());
+                        // 更新评分
+                        openEulerJenkinsOperation.updateScoreByIssueId(issueId, reviewId, model.getScore());
+                        openEulerJenkinsOperation.updateScoreNumberByIssueId(issueId, reviewId, parseScore(cveAndBugfixModel.getScore()));
+                    }
+                    // 更新状态
+                    openEulerJenkinsOperation.updateStatusByIssueId(issueId, reviewId, model.getStatus());
+                    // 更新SIG
+                    openEulerJenkinsOperation.updateSigNameByIssueId(issueId, reviewId, getSigName(resultMap));
+                }
+            }
+        } catch (Exception e) {
+            log.error("同步到公示链接中更新Issue失败: ", e);
+        }
+    }
+
+    private double parseScore(String score) {
+        try {
+            return Double.parseDouble(score);
+        } catch (Exception e) {
+            // 返回一个特殊值表示解析失败
+            return 0;
+        }
+    }
+
+    private String getSigName(Map<String, Object> resultMap) {
+        try {
+            Map<String, Object> repository = (Map<String, Object>) resultMap.get("repository");
+            List<Map<String, Object>> projectLabels = (List<Map<String, Object>>) repository.get("project_labels");
+            Map<String, Object> firstLabel = projectLabels.get(0);
+            return (String) firstLabel.get("name");
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    //1.发布范围
+    public String getReleaseRange(String reviewId) {
+        StringBuilder releaseRange = new StringBuilder();
+        releaseRange.append("<h2>1.发布范围</h2>");
+        releaseRange.append("<h3>(1) cve</h3>");
+        Map<String, List<CveAndBugfixModel>> cveAndBugfixMap = openEulerJenkinsOperation.queryAllCveAndBugfixListByType(reviewId, "accept");
+        if (!ObjectUtils.isEmpty(cveAndBugfixMap) && CollectionUtils.isNotEmpty(cveAndBugfixMap.get("cve"))) {
+            List<CveAndBugfixModel> cveModelList = cveAndBugfixMap.get("cve");
+            // 按评分降序排序，评分大于等于7加粗
+            sortByScoreDesc(cveModelList);
+
+            releaseRange.append("<p>修复CVE ").append(cveModelList.size()).append("个</p>");
+            releaseRange.append("<table>" ) ;
+            releaseRange.append("<tr bgcolor=\"#FFCA28\" align=\"center\">" +
+                    "<td><b>序号</b></td>" +
+                    "<td><b>CVE</b></td>" +
+                    "<td><b>仓库</b></td>" +
+                    "<td><b>status</b></td>" +
+                    "<td><b>score</b></td>" +
+                    "<td><b>abi是否变化</b></td>" +
+                    "</tr>");
+            int num = 1;
+            for (CveAndBugfixModel cveAndBugfixModel : cveModelList) {
+                String scoreHtml;
+                Boolean boldStatus = cveAndBugfixModel.getBoldStatus();
+                if (boldStatus == null || !boldStatus) {
+                    scoreHtml = ">" + cveAndBugfixModel.getScore();
+                } else {
+                    scoreHtml = "><font color=\"red\"><b>" + cveAndBugfixModel.getScore() + "</b></font>";
+                }
+
+                releaseRange.append("<tr bgcolor=\"#FFFFFF\" align=\"center\">" +
+                        "<td>" + num++ + "</td>" +
+                        "<td><a href= " + cveAndBugfixModel.getIssueUrl() + ">" + cveAndBugfixModel.getCve() + "</a></td>" +
+                        "<td>" + cveAndBugfixModel.getSoftware() + "</td>" +
+                        "<td>" + cveAndBugfixModel.getStatus() + "</td>" +
+                        "<td" + scoreHtml + "</td>" +
+                        "<td>" + cveAndBugfixModel.getAbiChange() + "</td>" +
+                        "</tr>");
+            }
+            releaseRange.append("</table>");
+        }
+        releaseRange.append("<h3>(2) bugfix</h3>");
+        if (!ObjectUtils.isEmpty(cveAndBugfixMap) && CollectionUtils.isNotEmpty(cveAndBugfixMap.get("bugfix"))) {
+            List<CveAndBugfixModel> bugfixModelList = cveAndBugfixMap.get("bugfix");
+            releaseRange.append("<p>修复bugfix ").append(bugfixModelList.size()).append("个</p>");
+            releaseRange.append("<table>" ) ;
+            releaseRange.append("<tr bgcolor=\"#FFCA28\" align=\"center\">" +
+                    "<td><b>序号</b></td>" +
+                    "<td><b>issue</b></td>" +
+                    "<td><b>仓库</b></td>" +
+                    "<td><b>status</b></td>" +
+                    "</tr>");
+            int num = 1;
+            for (CveAndBugfixModel cveAndBugfixModel : bugfixModelList) {
+                releaseRange.append("<tr bgcolor=\"#FFFFFF\" align=\"center\">" +
+                        "<td>" + num++ + "</td>" +
+                        "<td><a href= " + cveAndBugfixModel.getIssueUrl() + ">" + cveAndBugfixModel.getIssueId() + "：" + cveAndBugfixModel.getIssueTitle() + "</a></td>" +
+                        "<td>" + cveAndBugfixModel.getSoftware() + "</td>" +
+                        "<td>" + cveAndBugfixModel.getStatus() + "</td>" +
+                        "</tr>");
+            }
+            releaseRange.append("</table>");
+        }
+        releaseRange.append("<h3>(3) requires</h3>");
+        releaseRange.append("<table>" ) ;
+        releaseRange.append("<tr bgcolor=\"#FFCA28\" align=\"center\">" +
+                "<td><b>仓库</b></td>" +
+                "<td><b>引入原因</b></td>" +
+                "</tr>");
+        releaseRange.append("</table>");
+        return releaseRange.toString();
+    }
+
+    public void sortByScoreDesc(List<CveAndBugfixModel> list) {
+        list.sort(new Comparator<CveAndBugfixModel>() {
+            @Override
+            public int compare(CveAndBugfixModel o1, CveAndBugfixModel o2) {
+                double score1 = parseScore(o1.getScore());
+                double score2 = parseScore(o2.getScore());
+
+                // 设置 isBold 属性
+                o1.setBoldStatus(score1 >= 7);
+                o2.setBoldStatus(score2 >= 7);
+
+                // 如果两个 score 都无法解析，保持原有顺序
+                if (score1 == Double.MIN_VALUE && score2 == Double.MIN_VALUE) {
+                    return 0;
+                }
+                // 如果 o1 的 score 无法解析，排在后面
+                if (score1 == Double.MIN_VALUE) {
+                    return 1;
+                }
+                // 如果 o2 的 score 无法解析，排在后面
+                if (score2 == Double.MIN_VALUE) {
+                    return -1;
+                }
+                // 倒序排序
+                return Double.compare(score2, score1);
+            }
+
+            private double parseScore(String score) {
+                try {
+                    return Double.parseDouble(score);
+                } catch (Exception e) {
+                    // 返回一个特殊值表示解析失败
+                    return Double.MIN_VALUE;
+                }
+            }
+        });
+    }
+
+    //2.测试repo源
+    public String getTestRepo(String reviewId) {
+        StringBuilder testRepo = new StringBuilder();
+        testRepo.append("<h2>2.测试repo源</h2>");
+        testRepo.append("<table>" ) ;
+        testRepo.append("<tr bgcolor=\"#FFCA28\" align=\"center\">" +
+                "<td><b>repo_type</b></td>" +
+                "<td><b>url</b></td>" +
+                "</tr>");
+        List<TestingRepoModel> testingRepoModelList = openEulerJenkinsOperation.queryTestingRepoInfo(reviewId);
+        if (CollectionUtils.isNotEmpty(testingRepoModelList)) {
+            for (TestingRepoModel testingRepoModel : testingRepoModelList) {
+                testRepo.append("<tr bgcolor=\"#FFFFFF\" align=\"center\">" +
+                        "<td>" + testingRepoModel.getRepoType() + "</td>" +
+                        "<td>" + testingRepoModel.getRepoUrl() + "</td>" +
+                        "</tr>");
+            }
+        }
+        testRepo.append("</table>");
+        return testRepo.toString();
+    }
+
+    //3.安装、自编译问题
+    public String getInstallProblem() {
+        StringBuilder installProblem = new StringBuilder();
+        installProblem.append("<h2>3.安装、自编译问题</h2>");
+        installProblem.append("<table>" ) ;
+        installProblem.append("<tr bgcolor=\"#FFCA28\" align=\"center\">" +
+                "<td><b>issue</b></td>" +
+                "<td><b>仓库</b></td>" +
+                "<td><b>status</b></td>" +
+                "</tr>");
+        installProblem.append("</table>");
+        return installProblem.toString();
+    }
+
+    //4.遗留问题
+    public String getLegacyProblem() {
+        StringBuilder legacyProblem = new StringBuilder();
+        legacyProblem.append("<h2>4.遗留问题</h2>");
+        legacyProblem.append("<table>" ) ;
+        legacyProblem.append("<tr bgcolor=\"#FFCA28\" align=\"center\">" +
+                "<td><b>issue</b></td>" +
+                "<td><b>仓库</b></td>" +
+                "<td><b>status</b></td>" +
+                "<td><b>type</b></td>" +
+                "</tr>");
+        legacyProblem.append("</table>");
+        return legacyProblem.toString();
+    }
+
+    /**
+     * update发布流程-获取转测邮件
+     *
+     * @param reviewId 评审单ID
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse getTransferTestEmail(String reviewId,String userId) {
@@ -598,7 +1242,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 emailHistoryModel.setCarBonCopyList(String.join(",", emailVo.getRecipientCc()));
                 platformReleaseOperation.insertTransferTestEmailHistory(emailHistoryModel);
 
-                executeSafeTest(reviewIdList, userId);
+                executeSafeTest(reviewInfoList, userId);
             } catch (Exception e) {
                 log.error(e.getMessage());
             }
@@ -607,50 +1251,45 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
     }
 
     //批量执行安全扫描
-    public void executeSafeTest(List<String> reviewIdList, String userId) {
-        List<GiteeRepoPermissionPO> creatorInfos = giteeRepoOperation.findGiteeById(userId);
-        String userName = null;
-        if (!creatorInfos.isEmpty()) {
-            GiteeRepoPermissionPO creatorInfo = creatorInfos.get(0);
-            userName = creatorInfo.getUserName();
-        }
-        for (String reviewIdString : reviewIdList) {
-            JenkinsJobExecStatusModel jenkinsJobExecStatusModel = openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewIdString);
+    public void executeSafeTest(List<ReviewInfoModel> reviewInfoList, String userId) {
+        for (ReviewInfoModel reviewInfo : reviewInfoList) {
+            String reviewId = reviewInfo.getId();
+            JenkinsJobExecStatusModel jenkinsJobExecStatusModel = openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
             if (JobStatus.EXECUTE_SUCCESS.equals(jenkinsJobExecStatusModel.getCreateOrUpdateRepo())) {
                 // 病毒扫描
                 try {
                     if (JobStatus.CAN_EXECUTE.equals(jenkinsJobExecStatusModel.getVirusScan())) {
-                        openeulerjenkinsDelegateImpl.executeVirusScanning(reviewIdString, userId);
+                        openeulerjenkinsDelegateImpl.executeVirusScanning(reviewId, userId);
                     }
                 } catch (Exception e) {
-                    log.error("Virus scanning failed for reviewId: {}", reviewIdString, e);
+                    log.error("Virus scanning failed for reviewId: {}", reviewId, e);
                 }
 
                 // 漏洞二进制扫描
                 try {
                     if (JobStatus.CAN_EXECUTE.equals(jenkinsJobExecStatusModel.getBinaryVulnerabilityScan())) {
-                        openeulerjenkinsDelegateImpl.binaryVulnerabilityScanning(reviewIdString, userId, userName);
+                        openeulerjenkinsDelegateImpl.binaryVulnerabilityScanning(reviewId, userId, reviewInfo.getCreatorName());
                     }
                 } catch (Exception e) {
-                    log.error("Verify signature failed for reviewId: {}", reviewIdString, e);
+                    log.error("Verify signature failed for reviewId: {}", reviewId, e);
                 }
 
                 // 验签
                 try {
                     if (JobStatus.CAN_EXECUTE.equals(jenkinsJobExecStatusModel.getVerifySignatureResult())) {
-                        this.verifySignature(reviewIdString, userId);
+                        this.verifySignature(reviewId, userId);
                     }
                 } catch (Exception e) {
-                    log.error("Verify signature failed for reviewId: {}", reviewIdString, e);
+                    log.error("Verify signature failed for reviewId: {}", reviewId, e);
                 }
 
                 // 执行sbom
                 try {
                     if (JobStatus.CAN_EXECUTE.equals(jenkinsJobExecStatusModel.getExecuteSbomResult())) {
-                        this.executeSbom(reviewIdString, userId);
+                        this.executeSbom(reviewId, userId);
                     }
                 } catch (Exception e) {
-                    log.error("Execute SBOM failed for reviewId: {}", reviewIdString, e);
+                    log.error("Execute SBOM failed for reviewId: {}", reviewId, e);
                 }
             }
         }
@@ -681,62 +1320,21 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         emailVo.setSenderPassword(sendPassword);
     }
 
-    @Override
-    public MultiResponse updateReviewComment(CommentAndHistoryModel commentAndHistoryModel, String userId) {
-        //更新评审内容
-        ReviewCommentModel reviewCommentModel = commentAndHistoryModel.getReviewCommentModel();
-        if (ObjectUtils.isEmpty(reviewCommentModel)) {
-            return new MultiResponse().code(400).message("reviewCommentModel is null");
-        }
-        if (StringUtils.isBlank(reviewCommentModel.getReviewId())) {
-            return new MultiResponse().code(400).message("reviewId is null");
-        }
-        if (StringUtils.isBlank(reviewCommentModel.getFieldItemId())) {
-            return new MultiResponse().code(400).message("fieldItemId is null");
-        }
-        ReviewFieldInReviewItemModel item = publishReviewOperation.queryReviewFieldInReviewItems(reviewCommentModel.getReviewId(), reviewCommentModel.getFieldItemId());
-        if (!item.getReviewers().contains(userId)) {
-            return new MultiResponse().code(400).message("userId not a reviewer");
-        }
-        publishReviewOperation.updateReviewComment(reviewCommentModel.getReviewId(), reviewCommentModel);
-        //更新评审项状态
-        List<ReviewCommentModel> reviewCommentModels = publishReviewOperation.queryReviewCommentByFieldItemId(reviewCommentModel.getReviewId(), reviewCommentModel.getFieldItemId());
-        if (!ObjectUtils.isEmpty(item) && CollectionUtils.isNotEmpty(reviewCommentModels)) {
-            item.setStatus(publishreviewDelegateImpl.judgeReviewStatus(reviewCommentModels));
-            item.setComment(reviewCommentModels);
-            publishReviewOperation.saveReviewFieldInReviewItem(item);
-        }
-        //更新评审总状态
-        List<ReviewCommentModel> reviewCommentModelsAll = publishReviewOperation.queryReviewCommentByReviewId(reviewCommentModel.getReviewId());
-        Set<String> statusSet = reviewCommentModelsAll.stream().map(ReviewCommentModel::getStatus).collect(Collectors.toSet());
-        if (statusSet.size() == 1 && statusSet.contains(SundryConstantName.REVIEW_ITEMS_PASSED)) {
-            openEulerJenkinsOperation.updateReviewCommentResult(reviewCommentModel.getReviewId(), JobStatus.EXECUTE_SUCCESS);
-            //评审总状态通过 发布决策置为执行中
-            openEulerJenkinsOperation.updateIssueStatus(reviewCommentModel.getReviewId(), JobStatus.EXECUTING);
-        } else {
-            openEulerJenkinsOperation.updateReviewCommentResult(reviewCommentModel.getReviewId(), JobStatus.EXECUTING);
-        }
-
-        //保存历史评审记录
-        ReviewHistoryModel reviewHistoryModel = commentAndHistoryModel.getReviewHistoryModel();
-        if (!ObjectUtils.isEmpty(reviewHistoryModel)) {
-            reviewHistoryModel.setOperateId(userId);
-            reviewHistoryModel.setOperateTime(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date()));
-            publishReviewOperation.saveReviewHistory(reviewHistoryModel);
-        }
-        return new MultiResponse().code(200).message("success").result(item);
-    }
-
     /**
-     * 执行验签
+     * update发布流程-验签
      *
-     * @param reviewId
-     * @param userId
-     * @return
+     * @param reviewId 评审单ID
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse verifySignature(String reviewId, String userId) {
         try {
+            ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
+            if (!userId.equals(reviewInfo.getCreatorId())) {
+                return new MultiResponse().code(400).message("Modification failed, no permission");
+            }
+
             JenkinsJobExecStatusModel jobExecStatus =
                     openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
             // 执行中/执行成功 不继续执行
@@ -744,9 +1342,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                     || JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getVerifySignatureResult())) {
                 return new MultiResponse().message("success").code(200).result(jobExecStatus.getVerifySignatureResult());
             }
-            openeulerjenkinsDelegateImpl.isCreatorId(userId, "", reviewId);
             ReviewItemModel reviewItemModel = new ReviewItemModel();
-            ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
             String projectId = reviewInfo.getProjectId();
             if (ProjectName.OPEN_EULER.equals(projectId)) {
                 reviewItemModel = openeulerjenkinsDelegateImpl.getReviewByReviewId(reviewInfo);
@@ -764,12 +1360,12 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             publishreviewDelegateImpl.saveReviewHistory(reviewId, "执行验签",
                     userId, JobStatus.EXECUTE_SUCCESS);
             return new MultiResponse().message("success").code(200).result(JobStatus.EXECUTING);
-        } catch (BusinessException e) {
+        } catch (Exception e) {
             openEulerJenkinsOperation.updateVerifySignatureResult(reviewId, JobStatus.EXECUTE_FAILED);
             // 保存操作记录
             publishreviewDelegateImpl.saveReviewHistory(reviewId, "执行验签",
                     userId, JobStatus.EXECUTE_FAILED);
-            return new MultiResponse().code(e.getCode()).message(e.getErrorMessage());
+            return new MultiResponse().code(500).message("执行验签失败");
         }
     }
 
@@ -795,11 +1391,12 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
     }
 
     /**
-     * 查询验签结果
+     * update发布流程-查询验签
      *
-     * @param reviewId
-     * @param userId
-     * @return
+     * @param reviewId 评审单ID
+     * @param userId 用户ID
+     * @param status 状态
+     * @return MultiResponse
      */
     @Override
     public MultiResponse verifySignatureResult(String reviewId, String userId, String status) {
@@ -892,11 +1489,307 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
     }
 
     /**
-     * releaseTools发布软件包
+     * update发布流程-sbom扫描
      *
-     * @param jenkinsParamQuery
-     * @param userId
-     * @return
+     * @param reviewId 评审单ID
+     * @param userId 用户ID
+     * @return MultiResponse
+     */
+    @Override
+    public MultiResponse executeSbom(String reviewId, String userId) {
+        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
+        if (!userId.equals(reviewInfo.getCreatorId())) {
+            return new MultiResponse().code(400).message("Modification failed, no permission");
+        }
+        JenkinsJobExecStatusModel jobExecStatus =
+                openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
+        // 执行中/执行成功 不继续执行
+        if (JobStatus.EXECUTING.equals(jobExecStatus.getExecuteSbomResult())
+                || JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getExecuteSbomResult())) {
+            return new MultiResponse().message("success").code(200).result(jobExecStatus.getExecuteSbomResult());
+        }
+        openEulerJenkinsOperation.updateExecuteSbomResult(reviewId, JobStatus.EXECUTING);
+        CompletableFuture.runAsync(() -> {
+            try {
+                // sbom添加制品
+                addProduct(reviewInfo);
+            } catch (Exception e) {
+                log.error("sbom添加制品失败", e);
+                openEulerJenkinsOperation.updateExecuteSbomResult(reviewId, JobStatus.EXECUTE_FAILED);
+            }
+        });
+        // 保存操作记录
+        publishreviewDelegateImpl.saveReviewHistory(reviewId, "执行sbom",
+                userId, JobStatus.EXECUTE_SUCCESS);
+        return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
+    }
+
+    //sbom添加制品
+    public void addProduct(ReviewInfoModel reviewInfo) throws BusinessException, IOException {
+        Map<String, String> taskMap = new HashMap<>();
+        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("sbom-addProduct");
+        String url = jenkinsJobConfig.getJenkinsUrl();
+        // 请求参数
+        List<Map<String, Object>> list = new ArrayList();
+        String versionNum = reviewInfo.getVersionNum();
+        list.add(getRequestBodyMapUpdate(versionNum, "x86_64", "ISO"));
+        list.add(getRequestBodyMapUpdate(versionNum, "aarch64", "ISO"));
+        List<TestingRepoModel> testingRepoModelList = openEulerJenkinsOperation.queryTestingRepoInfo(reviewInfo.getId());
+        if (CollectionUtils.isNotEmpty(testingRepoModelList) && testingRepoModelList.stream().anyMatch(repo -> "epol".equalsIgnoreCase(repo.getRepoType()))) {
+            list.add(getRequestBodyMapUpdate(versionNum, "x86_64", "EPOL"));
+            list.add(getRequestBodyMapUpdate(versionNum, "aarch64", "EPOL"));
+        }
+        String sbomAddProductTask = reviewInfo.getSbomAddProductTask();
+        Map<String, String> sbomAddProductTaskMap = null;
+        if (StringUtils.isNotBlank(sbomAddProductTask)) {
+            sbomAddProductTaskMap = JSON.parseObject(sbomAddProductTask, new TypeReference<Map<String, String>>() {
+            });
+        }
+        for (Map<String, Object> requestBodyMap : list) {
+            if (!ObjectUtils.isEmpty(sbomAddProductTaskMap)
+                    && sbomAddProductTaskMap.containsKey(requestBodyMap.get("productName").toString())
+                    && "true".equals(sbomAddProductTaskMap.get(requestBodyMap.get("productName").toString()))) {
+                continue;
+            }
+            String requestBodyString = JSON.toJSONString(requestBodyMap);
+            try (Response response = HttpRequestUtil.postResponse(url, requestBodyString)) {
+                if (response.code() != 200) {
+                    taskMap.put(requestBodyMap.get("productName").toString(), "false");
+                    String taskMapString = new Gson().toJson(taskMap);
+                    openEulerJenkinsOperation.updateReviewInfoModelById(reviewInfo.getId(), "sbomAddProductTask", taskMapString);
+                    throw new BusinessException("请求异常", 400);
+                }
+                taskMap.put(requestBodyMap.get("productName").toString(), "true");
+                String taskMapString = new Gson().toJson(taskMap);
+                openEulerJenkinsOperation.updateReviewInfoModelById(reviewInfo.getId(), "sbomAddProductTask", taskMapString);
+                if (response.body() != null) {
+                    log.info("sbom添加制品返回结果: {}", response.body().string());
+                }
+            }
+        }
+    }
+
+
+    public Map<String, Object> getRequestBodyMapUpdate(String versionNum, String arch, String imageFormat) {
+        Map<String, Object> requestBodyMap = new HashMap<>();
+        requestBodyMap.put("productType", "openEuler");
+        requestBodyMap.put("productName", versionNum + "-"+ arch +"."+ imageFormat.toLowerCase(Locale.ENGLISH));
+        Map<String, Object> attributeMap = new HashMap<>();
+        Map<String, Object> archMap = new HashMap<>();
+        archMap.put("value", arch);
+        archMap.put("label", arch);
+        attributeMap.put("arch", archMap);
+        Map<String, Object> versionMap = new HashMap<>();
+        versionMap.put("value", versionNum);
+        versionMap.put("label", versionNum);
+        attributeMap.put("version", versionMap);
+        Map<String, Object> imageTypeMap = new HashMap<>();
+        imageTypeMap.put("value", "Update");
+        imageTypeMap.put("label", "Update");
+        attributeMap.put("imageType", imageTypeMap);
+        Map<String, Object> imageFormatMap = new HashMap<>();
+        imageFormatMap.put("value", imageFormat);
+        imageFormatMap.put("label", imageFormat);
+        attributeMap.put("imageFormat", imageFormatMap);
+        requestBodyMap.put("attribute", attributeMap);
+        return requestBodyMap;
+    }
+
+    //生成和发布SBOM
+    public String generateAndReleaseSbom(ReviewInfoModel reviewInfo) throws BusinessException, IOException {
+        JenkinsJobConfig jenkinsJobConfigGenerate = openEulerJenkinsOperation.queryJobConfigByJobName("sbom-generate-app-publish");
+        String urlGenerate = jenkinsJobConfigGenerate.getJenkinsUrl();
+        JenkinsJobConfig jenkinsJobConfigRelease = openEulerJenkinsOperation.queryJobConfigByJobName("sbom-release");
+        String urlRelease = jenkinsJobConfigRelease.getJenkinsUrl();
+
+        String versionNum = reviewInfo.getVersionNum();
+        int underscoreIndex = versionNum.lastIndexOf("update");
+        String openEulerBranch = versionNum.substring(0, underscoreIndex - 1);
+        Set<String> targetPaths = getArtifactPaths(reviewInfo, openEulerBranch);
+        PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId(reviewInfo.getProjectId());
+
+        Map<String, Object> paramGenerateMap = new HashMap<>();
+        paramGenerateMap.put("generateOpenEulerSbomUrl", publishConfig.getGenerateSbomUrl());
+        paramGenerateMap.put("releaseSbomUrl", urlRelease);
+        paramGenerateMap.put("versionNum", versionNum);
+        paramGenerateMap.put("targetPaths", targetPaths);
+        String paramGenerateJson = JSON.toJSONString(paramGenerateMap);
+        Map<String, String> headerMap = Collections.singletonMap("accessToken", SecurityManagerUtil.decrypt(verificationServiceProductionToken));
+        try (Response response = HttpRequestUtil.sendPost(urlGenerate, paramGenerateJson, headerMap)) {
+            if (response.code() != 200 || response.body() == null) {
+                log.error("生成和发布SBOM调用response.code(){}，response.body(){}", response.code(),response.body());
+                throw new BusinessException("请求异常", 400);
+            }
+            String responseString = response.body().string();
+            Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {
+            });
+            log.info("触发generateSbom生成responseMap结果: {}", responseMap);
+            if ("fail".equals(responseMap.get("sbomTaskStatus"))) {
+                throw new BusinessException("触发生成和发布SBOM异常", 400);
+            } else if ("executing".equals(responseMap.get("sbomTaskStatus"))) {
+                return null;
+            } else if ("success".equals(responseMap.get("sbomTaskStatus"))) {
+                return responseMap.get("sbomTaskMap").toString();
+            }
+        }
+        return null;
+    }
+
+    private Set<String> getArtifactPaths(ReviewInfoModel reviewInfo, String openEulerBranch) {
+        Set<String> set = new HashSet<>();
+        List<TestingRepoModel> testingRepoModelList = openEulerJenkinsOperation.queryTestingRepoInfo(reviewInfo.getId());
+        for (TestingRepoModel testingRepoModel : testingRepoModelList) {
+            if ("standard".equalsIgnoreCase(testingRepoModel.getRepoType())) {
+                set.add("/repo/openeuler/" + openEulerBranch + "/update/aarch64/");
+                set.add("/repo/openeuler/" + openEulerBranch + "/update/x86_64/");
+            } else if ("epol".equalsIgnoreCase(testingRepoModel.getRepoType())) {
+                set.add("/repo/openeuler/" + openEulerBranch + "/EPOL/update/main/aarch64/");
+                set.add("/repo/openeuler/" + openEulerBranch + "/EPOL/update/main/x86_64/");
+            }
+        }
+        return set;
+    }
+
+    /**
+     * update发布流程-查询sbom扫描
+     *
+     * @param reviewId 评审单ID
+     * @param userId 用户ID
+     * @return MultiResponse
+     */
+    @Override
+    public MultiResponse executeSbomResult(String reviewId, String userId) {
+        Map<String, String> sbomResultMap = new HashMap<>();
+        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
+        // 执行成功/执行失败 查询数据库结果
+        JenkinsJobExecStatusModel jobExecStatus = openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
+        if (JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getExecuteSbomResult())
+                || JobStatus.EXECUTE_FAILED.equals(jobExecStatus.getExecuteSbomResult())) {
+            return buildResponse(jobExecStatus.getExecuteSbomResult(), reviewInfo.getSbomReleaseDetails());
+        }
+        try {
+            //生成和发布SBOM-获取taskId
+            String sbomReleaseTask = generateAndReleaseSbom(reviewInfo);
+            if (StringUtils.isBlank(sbomReleaseTask)) {
+                return buildResponse(JobStatus.EXECUTING, null);
+            }
+            openEulerJenkinsOperation.updateReviewInfoModelById(reviewInfo.getId(), "sbomReleaseTask", sbomReleaseTask);
+            //查询发布结果
+            JenkinsJobConfig jenkinsJobConfigGenerate = openEulerJenkinsOperation.queryJobConfigByJobName("sbom-query-result");
+            String url = jenkinsJobConfigGenerate.getJenkinsUrl();
+            Map<String, String> sbomReleaseTaskMap = JSON.parseObject(sbomReleaseTask, new TypeReference<Map<String, String>>() {});
+            boolean allFinished = true;
+            for (String productName : sbomReleaseTaskMap.keySet()){
+                String taskId = sbomReleaseTaskMap.get(productName);
+                try (Response response = HttpRequestUtil.getResponse(url + "/" + taskId)) {
+                    if (response.body() == null) {
+                        throw new BusinessException("请求异常", 400);
+                    }
+
+                    String responseString = response.body().string();
+                    Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {});
+                    log.info("触发查询sbom结果: {}", responseMap);
+
+                    if (!Boolean.parseBoolean(responseMap.get("success").toString())) {
+                        updateExecutionResult(reviewId, JobStatus.EXECUTE_FAILED, null);
+                        return buildResponse(JobStatus.EXECUTE_FAILED, null);
+                    }
+
+                    if (Boolean.parseBoolean(responseMap.get("finish").toString()) && org.apache.commons.lang3.ObjectUtils.isNotEmpty(responseMap.get("sbomRef"))) {
+                        sbomResultMap.put(productName, responseMap.get("sbomRef").toString());
+                    } else {
+                        allFinished = false;
+                        break; // 如果有任务未完成，则直接退出循环
+                    }
+                }
+            }
+            if (allFinished) {
+                String sbomReleaseDetails = new Gson().toJson(sbomResultMap);
+                updateExecutionResult(reviewId, JobStatus.EXECUTE_SUCCESS, sbomReleaseDetails);
+                return buildResponse(JobStatus.EXECUTE_SUCCESS, sbomReleaseDetails);
+            } else {
+                return buildResponse(JobStatus.EXECUTING, null);
+            }
+        } catch (Exception e) {
+            log.error("查询sbom结果失败", e);
+            updateExecutionResult(reviewId, JobStatus.EXECUTE_FAILED, null);
+            return buildResponse(JobStatus.EXECUTE_FAILED, null);
+        }
+    }
+    private void updateExecutionResult(String reviewId, String status, String sbomReleaseDetails) {
+        //更新任务状态
+        openEulerJenkinsOperation.updateExecuteSbomResult(reviewId, status);
+        if (status.equals(JobStatus.EXECUTE_SUCCESS)) {
+            //更新sbom结果数据
+            openEulerJenkinsOperation.updateReviewInfoModelById(reviewId, "sbomReleaseDetails", sbomReleaseDetails);
+        }
+    }
+    private MultiResponse buildResponse(String status, String sbomReleaseDetails) {
+        Map<String, Object> resultMap = new HashMap<>();
+        resultMap.put("executeSbomResult", status);
+        resultMap.put("sbomReleaseDetails", sbomReleaseDetails);
+        return new MultiResponse().message("success").code(200).result(resultMap);
+    }
+
+    /**
+     * update发布流程-评审
+     *
+     * @param commentAndHistoryModel 评审参数
+     * @param userId 用户ID
+     * @return MultiResponse
+     */
+    @Override
+    public MultiResponse updateReviewComment(CommentAndHistoryModel commentAndHistoryModel, String userId) {
+        //更新评审内容
+        ReviewCommentModel reviewCommentModel = commentAndHistoryModel.getReviewCommentModel();
+        if (ObjectUtils.isEmpty(reviewCommentModel)) {
+            return new MultiResponse().code(400).message("reviewCommentModel is null");
+        }
+        if (StringUtils.isBlank(reviewCommentModel.getReviewId())) {
+            return new MultiResponse().code(400).message("reviewId is null");
+        }
+        if (StringUtils.isBlank(reviewCommentModel.getFieldItemId())) {
+            return new MultiResponse().code(400).message("fieldItemId is null");
+        }
+        ReviewFieldInReviewItemModel item = publishReviewOperation.queryReviewFieldInReviewItems(reviewCommentModel.getReviewId(), reviewCommentModel.getFieldItemId());
+        if (!item.getReviewers().contains(userId)) {
+            return new MultiResponse().code(400).message("userId not a reviewer");
+        }
+        publishReviewOperation.updateReviewComment(reviewCommentModel.getReviewId(), reviewCommentModel);
+        //更新评审项状态
+        List<ReviewCommentModel> reviewCommentModels = publishReviewOperation.queryReviewCommentByFieldItemId(reviewCommentModel.getReviewId(), reviewCommentModel.getFieldItemId());
+        if (!ObjectUtils.isEmpty(item) && CollectionUtils.isNotEmpty(reviewCommentModels)) {
+            item.setStatus(publishreviewDelegateImpl.judgeReviewStatus(reviewCommentModels));
+            item.setComment(reviewCommentModels);
+            publishReviewOperation.saveReviewFieldInReviewItem(item);
+        }
+        //更新评审总状态
+        List<ReviewCommentModel> reviewCommentModelsAll = publishReviewOperation.queryReviewCommentByReviewId(reviewCommentModel.getReviewId());
+        Set<String> statusSet = reviewCommentModelsAll.stream().map(ReviewCommentModel::getStatus).collect(Collectors.toSet());
+        if (statusSet.size() == 1 && statusSet.contains(SundryConstantName.REVIEW_ITEMS_PASSED)) {
+            openEulerJenkinsOperation.updateReviewCommentResult(reviewCommentModel.getReviewId(), JobStatus.EXECUTE_SUCCESS);
+            //评审总状态通过 发布决策置为执行中
+            openEulerJenkinsOperation.updateIssueStatus(reviewCommentModel.getReviewId(), JobStatus.EXECUTING);
+        } else {
+            openEulerJenkinsOperation.updateReviewCommentResult(reviewCommentModel.getReviewId(), JobStatus.EXECUTING);
+        }
+
+        //保存历史评审记录
+        ReviewHistoryModel reviewHistoryModel = commentAndHistoryModel.getReviewHistoryModel();
+        if (!ObjectUtils.isEmpty(reviewHistoryModel)) {
+            reviewHistoryModel.setOperateId(userId);
+            reviewHistoryModel.setOperateTime(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date()));
+            publishReviewOperation.saveReviewHistory(reviewHistoryModel);
+        }
+        return new MultiResponse().code(200).message("success").result(item);
+    }
+
+    /**
+     * update发布流程-发布软件包
+     *
+     * @param jenkinsParamQuery 参数
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse releaseToolsSoftware(JenkinsParamQuery jenkinsParamQuery, String userId) {
@@ -1019,11 +1912,643 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
     }
 
     /**
-     * 执行发布归档
+     * update发布流程-执行Tag
      *
+     * @param executeTagModel 参数
+     * @param userId 用户ID
+     * @return MultiResponse
+     */
+    @Override
+    public MultiResponse executeTag(ExecuteTagModel executeTagModel, String userId) {
+        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(executeTagModel.getReviewId());
+        if (!userId.equals(reviewInfo.getCreatorId())) {
+            return new MultiResponse().code(400).message("Modification failed, no permission");
+        }
+        if (!YesOrNoEnum.YES.getCode().equals(reviewInfo.getHasTag())) {
+            return new MultiResponse().code(400).message("tag status error");
+        }
+        if (!"add-everything".equals(executeTagModel.getTagType()) && !"add-epol".equals(executeTagModel.getTagType())) {
+            return new MultiResponse().code(400).message("tagType error");
+        }
+        JenkinsJobExecStatusModel jobExecStatus = openEulerJenkinsOperation.queryJenkinsJobExecStatus(executeTagModel.getReviewId());
+        if (JobStatus.EXECUTING.equals(jobExecStatus.getTagStatus())) {
+            return new MultiResponse().message("success").code(200).result(jobExecStatus.getTagStatus());
+        }
+
+        String operateTime = platformReleaseOperation.queryReleaseOperateTime(executeTagModel.getReviewId());
+        if (StringUtils.isEmpty(operateTime)) {
+            return new MultiResponse().code(400).message("release operate time is null");
+        }
+        DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        DateTimeFormatter outputFormatter = DateTimeFormatter.ofPattern("yyyyMMdd");
+        LocalDateTime dateTime = LocalDateTime.parse(operateTime, inputFormatter);
+        String formattedDate = dateTime.format(outputFormatter);
+
+        String versionNumSub = reviewInfo.getVersionNumSub();
+        String tagName = versionNumSub + "-update-" + formattedDate;
+        String project = versionNumSub.replace("-", ":");
+        TestingRepoModel repoModel;
+        if ("add-everything".equals(executeTagModel.getTagType())) {
+            repoModel = openEulerJenkinsOperation.queryTestingRepoByReviewIdAndType(executeTagModel.getReviewId(), "standard");
+        } else {
+            project += ":Epol";
+            repoModel = openEulerJenkinsOperation.queryTestingRepoByReviewIdAndType(executeTagModel.getReviewId(), "epol");
+        }
+        if (ObjectUtils.isEmpty(repoModel)) {
+            return new MultiResponse().code(400).message("测试repo源不存在");
+        }
+        String file = repoModel.getRepoUrl() + versionNumSub + "-package-commit.txt";
+
+        try {
+
+            JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("execute-tag-jenkins-url");
+
+            if (!"prod".equals(environment)) {
+                executeTagModel.setTagPackage("perl-Mojolicious");
+            }
+
+            UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(jenkinsJobConfig.getJenkinsUrl() + "buildWithParameters")
+                    .queryParam("token", SecurityManagerUtil.decrypt(jenkinsJobConfig.getTokenName()))
+                    .queryParam("tag_manage_type", "add")
+                    .queryParam("tag_name", tagName)
+                    .queryParam("project", project)
+                    .queryParam("branch", versionNumSub)
+                    .queryParam("pkgs", executeTagModel.getTagPackage())
+                    .queryParam("source", "commitid")
+                    .queryParam("file", file);
+            String jenkinsUrl = builder.toUriString();
+
+            Response response = HttpRequestUtil.getResponse(jenkinsUrl);
+            if (response.code() != ResponseEnum.JENKINS_HTTP_OK.getCode()) {
+                throw new BusinessException("jenkins任务调用失败，请核对jenkins任务相关配置", response.code());
+            }
+            Map<String, Object> tagDetailByReviewId = openEulerJenkinsOperation.getTagDetailByReviewId(executeTagModel.getReviewId());
+            Object tagDetails = tagDetailByReviewId.get("tagDetails");
+            JSONObject jsonObject = new JSONObject();
+            if (tagDetails != null) {
+                jsonObject = JSON.parseObject(tagDetails.toString());
+            }
+            int index = executeTagModel.getTagType().indexOf("-");
+            String key = executeTagModel.getTagType().substring(index + 1);
+            jsonObject.put(key, tagName);
+            openEulerJenkinsOperation.updateTagDetail(executeTagModel.getReviewId(), JSON.toJSONString(jsonObject));
+            openEulerJenkinsOperation.updateTagStatus(executeTagModel.getReviewId(), JobStatus.EXECUTE_SUCCESS);
+            publishreviewDelegateImpl.saveReviewHistory(executeTagModel.getReviewId()
+                    , "执行tag：" + executeTagModel.getTagType(), userId, JobStatus.EXECUTE_SUCCESS);
+            return new MultiResponse().message("success").code(200).result(JobStatus.EXECUTE_SUCCESS);
+        } catch (Exception e) {
+            openEulerJenkinsOperation.updateTagStatus(executeTagModel.getReviewId(), JobStatus.EXECUTE_FAILED);
+            publishreviewDelegateImpl.saveReviewHistory(executeTagModel.getReviewId()
+                    , "执行tag：" + executeTagModel.getTagType(), userId, JobStatus.EXECUTE_FAILED);
+            return new MultiResponse().message("fail").code(500).result(JobStatus.EXECUTE_FAILED);
+        }
+    }
+
+    /**
+     * 生成公告
      * @param reviewId
      * @param userId
      * @return
+     */
+    @Override
+    public MultiResponse generateNotice(String reviewId, String userId) {
+        List<String> reviewIdList = Arrays.stream(reviewId.split(","))
+                .toList();
+        List<CveModelVo> cveModelAllList = new ArrayList<>();
+        String date = null;
+        Map<String, Set<String>> productMap = new HashMap<>();
+        for (String reviewIdString : reviewIdList) {
+            ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewIdString);
+            if (!userId.equals(reviewInfo.getCreatorId())) {
+                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + "Modification failed, no permission");
+            }
+            List<CveModelVo> cveModelVoList = openEulerJenkinsOperation.queryIsGenerateNoticeCveList(reviewIdString);
+            if (CollectionUtils.isEmpty(cveModelVoList)) {
+                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + "无可发布CVE");
+            }
+            productMap.put(reviewIdString, cveModelVoList.stream().map(CveModelVo::getIssueTitle).collect(Collectors.toSet()));
+
+            cveModelVoList.forEach(cveModelVo -> cveModelVo.setVersionNumSub(reviewInfo.getVersionNumSub()));
+            cveModelAllList.addAll(cveModelVoList);
+
+            List<TestingRepoModel> testingRepoModelList = openEulerJenkinsOperation.queryTestingRepoInfo(reviewIdString);
+            if (CollectionUtils.isNotEmpty(testingRepoModelList)) {
+                TestingRepoModel testingRepoModel = testingRepoModelList.get(0);
+                String repoUrl = testingRepoModel.getRepoUrl();
+                Pattern pattern = SundryConstantName.UPDATE_FORMAT;
+                Matcher matcher = pattern.matcher(repoUrl);
+                if (matcher.find()) {
+                    date = matcher.group();
+                }
+            }
+            if (StringUtils.isBlank(date)) {
+                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + "无可用测试repo源地址");
+            }
+        }
+        String finalDate = date;
+        CompletableFuture.runAsync(() -> {
+            try {
+                Map<String, Set<String>> cveNumMap = cveModelAllList.stream()
+                        .collect(Collectors.groupingBy(
+                                CveModelVo::getIssueTitle,
+                                Collectors.mapping(
+                                        CveModelVo::getVersionNumSub,
+                                        Collectors.toSet()
+                                )
+                        ));
+                //触发cve生成公告
+                this.triggerCveSecurityBulletin(cveNumMap, finalDate);
+                for (String reviewIdString : reviewIdList) {
+                    updateNoticeResult(reviewIdString, JobStatus.EXECUTE_SUCCESS, userId, productMap);
+                }
+            } catch (Exception e) {
+                for (String reviewIdString : reviewIdList) {
+                    updateNoticeResult(reviewIdString, JobStatus.EXECUTE_FAILED, userId, productMap);
+                }
+            }
+        });
+        return new MultiResponse().message("success").code(200).result(JobStatus.EXECUTE_SUCCESS);
+    }
+
+    private void updateNoticeResult(String reviewIdString, String status, String userId, Map<String, Set<String>> productMap) {
+        // 更新生成公告结果
+        openEulerJenkinsOperation.updateGenerateSafeNoticeResult(reviewIdString, status);
+        // 记录操作历史
+        Set<String> issueSet = productMap.getOrDefault(reviewIdString, Collections.emptySet());
+        String message = "执行生成cve公告,包含cve：" + (issueSet.isEmpty() ? "无" : String.join(",", issueSet));
+        publishreviewDelegateImpl.saveReviewHistory(reviewIdString, message, userId, status);
+    }
+
+
+    /**
+     * 触发cve生成安全公告
+     */
+    public void triggerCveSecurityBulletin(Map<String, Set<String>> cveNumMap, String date) throws BusinessException, IOException {
+        Map<String, Object> requestBodyMap = new HashMap<>();
+        requestBodyMap.put("cve_num", cveNumMap);
+        requestBodyMap.put("date", date);
+        String requestBodyString = JSON.toJSONString(requestBodyMap);
+        log.info("触发cve生成安全公告请求参数: {}", requestBodyString);
+        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("trigger-query-cve-security-bulletin");
+        try (Response response = HttpRequestUtil.postResponse(jenkinsJobConfig.getJenkinsUrl(), requestBodyString)) {
+            if (response.code() != 200) {
+                throw new BusinessException("请求异常", 400);
+            }
+            String responseString = response.body().string();
+            Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {
+            });
+            log.info("触发cve生成安全公告返回结果: {}", responseMap);
+            String code = responseMap.get("code").toString();
+            String message = responseMap.get("message").toString();
+            if (!code.equals("200") || !message.equals("success")) {
+                throw new BusinessException("请求异常", 400);
+            }
+        }
+    }
+
+    /**
+     * update发布流程-生成缺陷公告
+     *
+     * @param reviewId 评审单ID
+     * @param userId 用户ID
+     * @return MultiResponse
+     */
+    @Override
+    public MultiResponse generateBugfixNotice(String reviewId, String userId) {
+        List<String> reviewIdList = Arrays.stream(reviewId.split(","))
+                .collect(Collectors.toList());
+        for (String reviewIdString : reviewIdList) {
+            ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewIdString);
+            if (!userId.equals(reviewInfo.getCreatorId())) {
+                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + "Modification failed, no permission");
+            }
+        }
+        List<CveAndBugfixModel> bugfixModelList = openEulerJenkinsOperation.queryFromInterfaceBugfixListByReviewIdList(reviewIdList, "defect-manger");
+        if (CollectionUtils.isEmpty(bugfixModelList)) {
+            return new MultiResponse().code(400).message("无可发布缺陷公告");
+        }
+        Map<String, List<CveAndBugfixModel>> productMap = bugfixModelList.stream()
+                .collect(Collectors.groupingBy(CveAndBugfixModel::getReviewId));
+        Set<String> issueSet = bugfixModelList.stream().map(CveAndBugfixModel::getIssueId).collect(Collectors.toSet());
+        CompletableFuture.runAsync(() -> {
+            try {
+                for (String reviewIdString : reviewIdList) {
+                    updateBugfixNoticeResult(reviewIdString, JobStatus.EXECUTE_SUCCESS, userId, productMap);
+                }
+                //触发Bugfix生成公告
+                this.triggerBugfixSecurityBulletin(issueSet);
+            } catch (Exception e) {
+                for (String reviewIdString : reviewIdList) {
+                    updateBugfixNoticeResult(reviewIdString, JobStatus.EXECUTE_FAILED, userId, productMap);
+                }
+            }
+        });
+        return new MultiResponse().message("success").code(200).result(JobStatus.EXECUTE_SUCCESS);
+    }
+
+    private void updateBugfixNoticeResult(String reviewIdString, String status, String userId, Map<String, List<CveAndBugfixModel>> productMap) {
+        // 更新生成公告结果
+        openEulerJenkinsOperation.generateBugfixSafeNoticeResult(reviewIdString, status);
+        // 记录操作历史
+        List<CveAndBugfixModel> cveAndBugfixModelList = productMap.get(reviewIdString);
+        Set<String> issueSet = cveAndBugfixModelList != null && !cveAndBugfixModelList.isEmpty() ?
+                cveAndBugfixModelList.stream().map(CveAndBugfixModel::getIssueId).collect(Collectors.toSet()) :
+                Collections.emptySet();
+        String message = "执行生成缺陷公告,包含缺陷：" + (issueSet.isEmpty() ? "无" : String.join(",", issueSet));
+        publishreviewDelegateImpl.saveReviewHistory(reviewIdString, message, userId, status);
+    }
+
+
+    /**
+     * 调用接口触发Bugfix生成安全公告
+     */
+    public void triggerBugfixSecurityBulletin(Set<String> issueSet) throws BusinessException, IOException {
+        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("trigger-query-bugfix-security-bulletin");
+        Map<String, Object> requestBodyMap = new HashMap<>();
+        requestBodyMap.put("issue_number", issueSet);
+        String requestBodyString = JSON.toJSONString(requestBodyMap);
+        Response response = HttpRequestUtil.postResponse(jenkinsJobConfig.getJenkinsUrl(), requestBodyString);
+        if (response.body() == null) {
+            throw new BusinessException("请求异常", 400);
+        }
+        String responseString = response.body().string();
+        Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {
+        });
+        String data = JSON.toJSONString(responseMap.get("data"));
+        log.info("触发defect-manger中Bugfix生成安全公告返回结果: {}", data);
+        if (StringUtils.isBlank(data)) {
+            throw new BusinessException("请求异常", 400);
+        }
+    }
+
+    /**
+     * update发布流程-确认CVE公告
+     *
+     * @param reviewId 评审单ID
+     * @param userId 用户ID
+     * @return MultiResponse
+     */
+    @Override
+    public MultiResponse confirmCveNotice(String reviewId, String userId) {
+        List<String> reviewIdList = Arrays.stream(reviewId.split(","))
+                .toList();
+        for (String reviewIdString : reviewIdList) {
+            ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewIdString);
+            if (!userId.equals(reviewInfo.getCreatorId())) {
+                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + "Modification failed, no permission");
+            }
+            JenkinsJobExecStatusModel jobExecStatus = openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewIdString);
+            // 生成cve公告未执行成功 不继续执行
+            if (!JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getGenerateSafeNoticeResult())) {
+                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + "生成cve公告未执行成功，请执行生成cve公告操作执行成功后再进行操作");
+            }
+            // 执行中 不继续执行
+            if (JobStatus.EXECUTING.equals(jobExecStatus.getConfirmCveNoticeStatus())) {
+                return new MultiResponse().message("success").code(200).result(jobExecStatus.getConfirmCveNoticeStatus());
+            }
+        }
+
+        CompletableFuture.runAsync(() -> {
+            try {
+                //触发确认cve公告
+                if ("prod".equals(environment)) {
+                    this.triggerConfirmCveNotice();
+                }
+
+                for (String reviewIdString : reviewIdList) {
+                    updateConfirmCveNotice(reviewIdString, JobStatus.EXECUTE_SUCCESS, userId);
+                }
+            } catch (Exception e) {
+                for (String reviewIdString : reviewIdList) {
+                    updateConfirmCveNotice(reviewIdString, JobStatus.EXECUTE_FAILED, userId);
+                }
+            }
+        });
+        return new MultiResponse().message("success").code(200).result(JobStatus.EXECUTE_SUCCESS);
+    }
+
+    private void updateConfirmCveNotice(String reviewIdString, String status, String userId) {
+        // 更新确认cve公告结果
+        openEulerJenkinsOperation.updateConfirmCveNoticeResult(reviewIdString, status);
+        // 记录操作历史
+        publishreviewDelegateImpl.saveReviewHistory(reviewIdString, "执行确认cve公告", userId, status);
+    }
+
+    /**
+     * 触发确认cve公告
+     */
+    public void triggerConfirmCveNotice() throws Exception {
+        Map<String, Object> requestBodyMap = new HashMap<>();
+        String requestBodyString = JSON.toJSONString(requestBodyMap);
+        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("trigger-confirm-cve-notice");
+        try (Response response = HttpRequestUtil.postResponse(jenkinsJobConfig.getJenkinsUrl(), requestBodyString)) {
+            if (response.code() != 200 || response.body() == null) {
+                throw new BusinessException("请求异常", 400);
+            }
+            String responseString = response.body().string();
+            Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {
+            });
+            log.info("触发确认cve公告返回结果: {}", responseMap);
+        }
+    }
+
+    /**
+     * update发布流程-发布公告
+     *
+     * @param reviewId 评审单ID
+     * @param userId 用户ID
+     * @return MultiResponse
+     */
+    @Override
+    public MultiResponse releaseNotice(String reviewId, String userId) {
+        List<String> reviewIdList = Arrays.stream(reviewId.split(","))
+                .toList();
+        List<ReviewInfoModel> reviewInfoList = new ArrayList<>();
+        for (String reviewIdString : reviewIdList) {
+            ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewIdString);
+            if (!userId.equals(reviewInfo.getCreatorId())) {
+                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + "Modification failed, no permission");
+            }
+            reviewInfoList.add(reviewInfo);
+        }
+
+        try {
+            //触发发布公告
+            this.triggerReleaseCveSecurityBulletin();
+            for (ReviewInfoModel reviewInfoModel : reviewInfoList) {
+                updateReleaseCveSafeNoticeResult(reviewInfoModel.getId(), JobStatus.EXECUTE_SUCCESS, userId);
+                // 版本公示链接 issue状态改为关闭
+                this.closeIssue(reviewInfoModel);
+            }
+            return new MultiResponse().message("success").code(200).result(JobStatus.EXECUTE_SUCCESS);
+        } catch (Exception e) {
+            for (ReviewInfoModel reviewInfoModel : reviewInfoList) {
+                updateReleaseCveSafeNoticeResult(reviewInfoModel.getId(), JobStatus.EXECUTE_FAILED, userId);
+            }
+            return new MultiResponse().message("fail").code(500).result(JobStatus.EXECUTE_FAILED);
+        }
+
+    }
+
+    //关闭公示链接Issue
+    public void closeIssue(ReviewInfoModel reviewInfo) {
+        try {
+            String publicityIssueAddress = reviewInfo.getPublicityIssueAddress();
+            if (StringUtils.isBlank(publicityIssueAddress)) {
+                throw new BusinessException("no issue address", 400);
+            }
+            int startIndex = publicityIssueAddress.lastIndexOf("/") + 1;
+            String issueNumber = publicityIssueAddress.substring(startIndex);
+            // 获取发布配置
+            PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId(reviewInfo.getProjectId());
+            String publicityIssueOwner = publishConfig.getPublicityIssueOwner();
+            String publicityIssueRepo = publishConfig.getPublicityIssueRepo();
+            String accessToken = GiteeUtil.getAccessToken();
+            String url = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
+                    + "api/v5/repos/" + publicityIssueOwner + "/issues/"
+                    + issueNumber;
+            // 请求参数
+            Map<String, Object> requestBodyMap = new HashMap<>();
+            requestBodyMap.put("access_token", accessToken);
+            requestBodyMap.put("repo", publicityIssueRepo);
+            requestBodyMap.put("state", "closed");
+            String requestBodyString = JSON.toJSONString(requestBodyMap);
+            Response response = HttpRequestUtil.patchResponse(url, requestBodyString);
+            if (response.code() != 200) {
+                throw new BusinessException("请求异常", 400);
+            }
+        } catch (BusinessException e) {
+            log.error("关闭公示链接Issue失败: ", e);
+        }
+    }
+
+    private void updateReleaseCveSafeNoticeResult(String reviewIdString, String status, String userId) {
+        // 发布公告地址
+        Map<String, Object> releaseSafeNoticeAddressMap = new HashMap();
+        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("release-email-url-prefix");
+        releaseSafeNoticeAddressMap.put("cve", jenkinsJobConfig.getJenkinsUrl() + "zh/security/security-bulletins/");
+        releaseSafeNoticeAddressMap.put("bugfix", jenkinsJobConfig.getJenkinsUrl() + "zh/security/bug-bulletins/");
+        openEulerJenkinsOperation.updateReleaseSafeNoticeResultDetails(reviewIdString, JSON.toJSONString(releaseSafeNoticeAddressMap));
+        // 更新生成公告结果
+        openEulerJenkinsOperation.updateReleaseSafeNoticeResult(reviewIdString, status);
+        // 记录操作历史
+        publishreviewDelegateImpl.saveReviewHistory(reviewIdString, "执行发布公告", userId, status);
+    }
+
+    /**
+     * 触发cve发布安全公告
+     */
+    public void triggerReleaseCveSecurityBulletin() throws BusinessException, IOException {
+        Map<String, String> requestBodyMap = new HashMap<>();
+        PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId("openeuler");
+        requestBodyMap.put("username", publishConfig.getReleaseCveSecurityBulletinKey());
+        requestBodyMap.put("password", SecurityManagerUtil.decrypt(publishConfig.getReleaseCveSecurityBulletinValue()));
+        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("trigger-release-cve-security-bulletin");
+        try (Response response = HttpRequestUtil.postResponse(jenkinsJobConfig.getJenkinsUrl(), requestBodyMap)) {
+            if (response.code() != 200) {
+                throw new BusinessException("请求异常", 400);
+            }
+            String responseString = response.body().string();
+            Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {
+            });
+            log.info("触发cve发布安全公告返回结果: {}", responseMap);
+            String success = responseMap.get("success").toString();
+            if (!success.equals("true")) {
+                throw new BusinessException("请求异常", 400);
+            }
+        }
+    }
+
+    /**
+     * cvrf转化csaf
+     * @param reviewId
+     * @param userId
+     * @return
+     */
+    @Override
+    public MultiResponse fileArchive(String reviewId, String userId) {
+        List<String> reviewIdList = Arrays.stream(reviewId.split(","))
+                .collect(Collectors.toList());
+        for (String reviewIdString : reviewIdList) {
+            ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewIdString);
+            if (!userId.equals(reviewInfo.getCreatorId())) {
+                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + "Modification failed, no permission");
+            }
+            JenkinsJobExecStatusModel jobExecStatus =
+                    openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewIdString);
+            // 执行中 不继续执行
+            if (JobStatus.EXECUTING.equals(jobExecStatus.getFileArchiveStatus())) {
+                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + jobExecStatus.getFileArchiveStatus());
+            }
+            openEulerJenkinsOperation.updateFileArchiveStatus(reviewIdString, JobStatus.EXECUTING);
+        }
+
+        CompletableFuture.runAsync(() -> {
+            try {
+                // 触发执行cvrf转化csaf
+                this.triggerFileArchive();
+                for (String reviewIdString : reviewIdList) {
+                    updateFileArchiveDetails(reviewIdString, JobStatus.EXECUTE_SUCCESS, userId);
+                }
+            } catch (Exception e) {
+                log.error("触发执行cvrf转化csaf异常:", e);
+                for (String reviewIdString : reviewIdList) {
+                    updateFileArchiveDetails(reviewIdString, JobStatus.EXECUTE_FAILED, userId);
+                }
+            }
+        });
+        return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
+    }
+
+    private void updateFileArchiveDetails(String reviewIdString, String status, String userId) {
+        // 更新文件归档结果状态
+        openEulerJenkinsOperation.updateFileArchiveStatus(reviewIdString, status);
+        // 记录操作历史
+        publishreviewDelegateImpl.saveReviewHistory(reviewIdString, "cvrf转化csaf", userId, status);
+    }
+
+    /**
+     * 触发执行cvrf转化csaf
+     */
+    public void triggerFileArchive() throws Exception {
+        MultiResponse multiResponse = vulnerabilityClient.downloadUpdateFile();
+        if (Objects.isNull(multiResponse) || multiResponse.getCode() != 200){
+            throw new BusinessException("请求异常", 400);
+        }
+    }
+
+    /**
+     * update发布流程-文件归档
+     *
+     * @param reviewId 评审单ID
+     * @param userId 用户ID
+     * @return MultiResponse
+     */
+    @Override
+    public MultiResponse executeFileArchive(String reviewId, String userId) {
+        List<String> reviewIdList = Arrays.stream(reviewId.split(","))
+                .toList();
+        for (String reviewIdString : reviewIdList) {
+            ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewIdString);
+            if (!userId.equals(reviewInfo.getCreatorId())) {
+                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + "Modification failed, no permission");
+            }
+            JenkinsJobExecStatusModel jobExecStatus =
+                    openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewIdString);
+            // 执行中 不继续执行
+            if (JobStatus.EXECUTING.equals(jobExecStatus.getExecuteFileArchiveStatus())) {
+                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + jobExecStatus.getExecuteFileArchiveStatus());
+            }
+            openEulerJenkinsOperation.updateExecuteFileArchiveStatus(reviewIdString, JobStatus.EXECUTING);
+        }
+
+        CompletableFuture.runAsync(() -> {
+            try {
+                if ("prod".equals(environment)) {
+                    triggerFileArchiveInProduction();
+                }
+                reviewIdList.forEach(reviewIdString -> updateExecuteFileArchiveDetails(reviewIdString, JobStatus.EXECUTE_SUCCESS, userId));
+            } catch (Exception e) {
+                log.error("触发执行文件归档异常:", e);
+                reviewIdList.forEach(reviewIdString -> updateExecuteFileArchiveDetails(reviewIdString, JobStatus.EXECUTE_FAILED, userId));
+            }
+
+            // 执行发布归档
+            for (String reviewIdString : reviewIdList) {
+                try {
+                    this.publishArchive(reviewIdString, userId);
+                } catch (Exception e) {
+                    log.error("执行发布归档异常:{}", e.getMessage());
+                }
+            }
+        });
+        return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
+    }
+
+    public void triggerFileArchiveInProduction() {
+        try {
+            this.triggerExecuteFileArchiveCvrf();
+        } catch (Exception e) {
+            log.error("执行文件归档-cvrf异常:{}", e.getMessage());
+        }
+        try {
+            this.triggerExecuteFileArchiveOsv();
+        } catch (Exception e) {
+            log.error("执行文件归档-osv异常:{}", e.getMessage());
+        }
+    }
+
+    // 触发执行文件归档-cvrf
+    public void triggerExecuteFileArchiveCvrf() throws Exception {
+        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("execute-file-archive-cvrf");
+        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(jenkinsJobConfig.getJenkinsUrl() + "buildWithParameters")
+                .queryParam("token", SecurityManagerUtil.decrypt(jenkinsJobConfig.getTokenName()))
+                .queryParam("server", jenkinsJobConfig.getJenkinsMateUrl())
+                .queryParam("bucketname", "openeuler-cve-cvrf")
+                .queryParam("filename", "index.txt,update_fixed.txt")
+                .queryParam("ipaddr", jenkinsJobConfig.getJenkinsMateAddr());
+        String jenkinsUrl = builder.toUriString();
+
+        Response response = HttpRequestUtil.getResponse(jenkinsUrl);
+        if (response.code() != ResponseEnum.JENKINS_HTTP_OK.getCode()) {
+            throw new BusinessException("jenkins任务调用失败，请核对jenkins任务相关配置", response.code());
+        }
+    }
+
+    // 触发执行文件归档-csaf
+    public void triggerExecuteFileArchiveCsaf() throws Exception {
+        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("execute-file-archive-csaf");
+        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(jenkinsJobConfig.getJenkinsUrl() + "buildWithParameters")
+                .queryParam("token", SecurityManagerUtil.decrypt(jenkinsJobConfig.getTokenName()))
+                .queryParam("server", jenkinsJobConfig.getJenkinsMateUrl())
+                .queryParam("bucketname", "openeuler-cve-csaf")
+                .queryParam("filename", "index.txt,update_fixed.txt")
+                .queryParam("ipaddr", jenkinsJobConfig.getJenkinsMateAddr());
+        String jenkinsUrl = builder.toUriString();
+
+        Response response = HttpRequestUtil.getResponse(jenkinsUrl);
+        if (response.code() != ResponseEnum.JENKINS_HTTP_OK.getCode()) {
+            throw new BusinessException("jenkins任务调用失败，请核对jenkins任务相关配置", response.code());
+        }
+    }
+
+    // 触发执行文件归档-osv
+    public void triggerExecuteFileArchiveOsv() throws Exception {
+        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("execute-file-archive-osv");
+        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(jenkinsJobConfig.getJenkinsUrl() + "buildWithParameters")
+                .queryParam("token", SecurityManagerUtil.decrypt(jenkinsJobConfig.getTokenName()))
+                .queryParam("server", jenkinsJobConfig.getJenkinsMateUrl())
+                .queryParam("bucketname", "openeuler-cve-cvrf")
+                .queryParam("filename", "all.json,update_osv.txt")
+                .queryParam("ipaddr", jenkinsJobConfig.getJenkinsMateAddr());
+        String jenkinsUrl = builder.toUriString();
+
+        Response response = HttpRequestUtil.getResponse(jenkinsUrl);
+        if (response.code() != ResponseEnum.JENKINS_HTTP_OK.getCode()) {
+            throw new BusinessException("jenkins任务调用失败，请核对jenkins任务相关配置", response.code());
+        }
+    }
+
+    private void updateExecuteFileArchiveDetails(String reviewIdString, String status, String userId) {
+        // 文件归档地址
+        Map<String, Object> fileArchiveMap = new HashMap();
+        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("release-repo-url-prefix");
+        fileArchiveMap.put("CVRF", jenkinsJobConfig.getJenkinsUrl() + "security/data/cvrf/");
+        fileArchiveMap.put("CSAF", jenkinsJobConfig.getJenkinsUrl() + "security/data/csaf/");
+        fileArchiveMap.put("OSV", jenkinsJobConfig.getJenkinsUrl() + "security/data/osv/");
+        openEulerJenkinsOperation.updateFileArchiveDetails(reviewIdString, JSON.toJSONString(fileArchiveMap));
+        // 更新执行文件归档结果状态
+        openEulerJenkinsOperation.updateExecuteFileArchiveStatus(reviewIdString, status);
+        // 记录操作历史
+        publishreviewDelegateImpl.saveReviewHistory(reviewIdString, "执行文件归档", userId, status);
+    }
+
+    /**
+     * update发布流程-发布归档
+     *
+     * @param reviewId 评审单ID
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse publishArchive(String reviewId, String userId) {
@@ -1038,7 +2563,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 || JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getPushPublishBulletin())) {
             return new MultiResponse().message("success").code(200).result(jobExecStatus.getPushPublishBulletin());
         }
-        openeulerjenkinsDelegateImpl.pushPublishBulletin(reviewId, userId, "");
+        openeulerjenkinsDelegateImpl.pushPublishBulletin(reviewId, userId);
         this.updateJenkinsJobExecStatus(reviewId);
         return new MultiResponse().message("success").code(200).result(JobStatus.EXECUTING);
     }
@@ -1051,10 +2576,11 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
     }
 
     /**
-     * 查询发布归档结果
+     * update发布流程-查询发布归档
      *
-     * @param reviewId
-     * @return
+     * @param reviewId 评审单ID
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse publishArchiveResult(String reviewId, String userId) {
@@ -1068,58 +2594,96 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
     }
 
     /**
-     * 通过PR生成Issue
+     * update发布流程-更新发布公告状态
      *
-     * @param prUrl
-     * @return
+     * @param reviewId 评审单ID
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
-    public MultiResponse generateIssueByPr(String prUrl) {
-        Pattern pattern = SundryConstantName.PR_FORMAT;
-        Matcher matcher = pattern.matcher(prUrl);
-        try {
-            if (matcher.find()) {
-                String owner = matcher.group(1);
-                String repo = matcher.group(2);
-                String number = matcher.group(3);
-                String accessToken = GiteeUtil.getAccessToken();
-                StringJoiner result = new StringJoiner(",");
-                int page = 1;
-                while (true) {
-                    String urlTemplate = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
-                            + "/api/v5/repos/%s/%s/pulls/%s/issues?access_token=%s" + "&page=" + page++ + "&per_page=100";
-                    String url = String.format(urlTemplate, owner, repo, number, accessToken);
-                    Response response = HttpRequestUtil.getResponse(url);
-                    if (response.body() == null) {
-                        throw new BusinessException("请求异常", 400);
-                    }
-                    String responseString = response.body().string();
-                    List<Map<String, Object>> list = JSON.parseObject(responseString, new TypeReference<List<Map<String, Object>>>() {
-                    });
-                    if (CollectionUtils.isEmpty(list)) {
-                        break;
-                    }
-                    list.forEach(map -> {
-                        if (map.get("number") != null) {
-                            result.add(map.get("number").toString());
-                        }
-                    });
-                }
-                return new MultiResponse().code(200).message("success").result(result.toString());
-
-            }
-            return new MultiResponse().code(400).message("未关联issue");
-        } catch (IOException |
-                BusinessException e) {
-            log.error("Error processing PR URL: ", e);
-            return new MultiResponse().code(400).message("prUrl解析失败");
+    public MultiResponse updateNoticeStatus(String reviewId, String userId) {
+        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
+        if (!userId.equals(reviewInfo.getCreatorId())) {
+            return new MultiResponse().code(400).message("Modification failed, no permission");
         }
+        CompletableFuture.runAsync(() -> {
+            List<CveAndBugfixModel> cveModels = openEulerJenkinsOperation.queryAllCveList(reviewId);
+            List<String> issueIdList = new ArrayList<>();
+            for (CveAndBugfixModel cveModel : cveModels) {
+                String noticeStatus = openeulerjenkinsDelegateImpl.getCVEProductPackageList(reviewInfo.getVersionNum(), cveModel.getIssueTitle(), cveModel.getSoftware());
+                if (StringUtils.isNotBlank(noticeStatus) && "已发布公告".equals(noticeStatus)) {
+                    issueIdList.add(cveModel.getIssueId());
+                }
+            }
+            if (CollectionUtils.isNotEmpty(issueIdList)) {
+                openEulerJenkinsOperation.updateNoticeStatusByIssueId(issueIdList, reviewId, "已发布");
+            }
+        });
+        return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
     }
 
     /**
-     * 获取发布邮件内容
+     * update发布流程-更新转测源码包
      *
-     * @param reviewId
+     * @param reviewId 评审单ID
+     * @param userId 用户ID
+     * @return MultiResponse
+     */
+    @Override
+    public MultiResponse updateSourceCode(String reviewId, String userId) {
+        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
+        if (!userId.equals(reviewInfo.getCreatorId())) {
+            return new MultiResponse().code(400).message("Modification failed, no permission");
+        }
+        // 操作测试repo未执行成功 不继续执行
+        JenkinsJobExecStatusModel jobExecStatus = openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
+        if (!JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getCreateOrUpdateRepo())) {
+            return new MultiResponse().code(400).message("测试repo操作未执行成功，请等待测试repo操作执行成功后再进行操作");
+        }
+        // rpm源码包
+        List<TestingRepoModel> testingRepoModelList = openEulerJenkinsOperation.queryTestingRepoInfo(reviewId);
+        List<String> publishFileList = new ArrayList<>();
+        if (CollectionUtils.isNotEmpty(testingRepoModelList)) {
+            for (TestingRepoModel testingRepoModel : testingRepoModelList) {
+                if (StringUtils.isNotBlank(testingRepoModel.getRepoUrl())) {
+                    String url = testingRepoModel.getRepoUrl() + "source/Packages/";
+                    JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("operate-repo-url-prefix");
+                    if (url.contains(jenkinsJobConfig.getJenkinsUrl())) {
+                        url = url.replace(jenkinsJobConfig.getJenkinsUrl(), jenkinsJobConfig.getJenkinsMateUrl());
+                    }
+                    List<String> publishFiles = FileFromRepoUtil.getFilesByUrl(url, "openeuler");
+                    publishFileList.addAll(publishFiles);
+                }
+            }
+        }
+
+        List<CveAndBugfixModel> cveAndBugfixModelList = openEulerJenkinsOperation.queryAcceptCveAndBugfix(reviewId);
+        for (CveAndBugfixModel cveAndBugfixModel : cveAndBugfixModelList) {
+            String software = cveAndBugfixModel.getSoftware();
+            if (StringUtils.isNotBlank(software)) {
+                String sourceCode = platformReleaseOperation.querySourceCodeBySoftware(software);
+                if (StringUtils.isNotBlank(sourceCode)) {
+                    software = sourceCode;
+                }
+                String finalSoftware = software;
+                String sourceCodeTestName = publishFileList.stream()
+                        .filter(publishFile -> publishFile.replace(".rpm", "").contains(finalSoftware))
+                        .findFirst() // 获取第一个匹配的文件名
+                        .orElse(""); // 如果没有找到匹配的文件名，返回空字符串
+                if (StringUtils.isNotBlank(sourceCodeTestName)) {
+                    platformReleaseOperation.updateSourceCode(cveAndBugfixModel.getId(), sourceCodeTestName);
+                }
+            }
+        }
+
+        return new MultiResponse().code(200).message("success");
+    }
+
+    /**
+     * update发布流程-获取发布邮件
+     *
+     * @param reviewId 评审单ID
+     * @param userId 用户ID
      * @return MultiResponse
      */
     @Override
@@ -1519,44 +3083,24 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("openeuler-transfer-test-email");
         String prefixUrl = jenkinsJobConfig.getJenkinsUrl();
         content.append("<h3>" + versionNumSub + " Update版本发布源链接：</h3>");
+        String standardUrl = prefixUrl + versionNumSub + "/update/";
+        String epolUrl = prefixUrl + versionNumSub + "/EPOL/update/";
+        String dockerImgUrl = prefixUrl + versionNumSub + "/docker_img/update/";
+        String trainUrl = prefixUrl + versionNumSub + "/EPOL/update/multi_version/OpenStack/Train/";
+        String wallabyUrl = prefixUrl + versionNumSub + "/EPOL/update/multi_version/OpenStack/Wallaby/";
+        String hotpatchUrl = prefixUrl + versionNumSub + "/hotpatch_update/";
+
+        // 根据不同版本处理 URL 拼接
+        content.append("<p><a href = " + standardUrl + ">" + standardUrl + "</a></p>");
+        content.append("<p><a href = " + epolUrl + ">" + epolUrl + "</a></p>");
+        content.append("<p><a href = " + dockerImgUrl + ">" + dockerImgUrl + "</a></p>");
         if ("openEuler-22.03-LTS".equals(versionNumSub) || "openEuler-22.03-LTS-SP1".equals(versionNumSub)) {
-            String standardUrl = prefixUrl + versionNumSub + "/update/";
-            String epolUrl = prefixUrl + versionNumSub + "/EPOL/update/main/";
-            String dockerImgUrl = prefixUrl + versionNumSub + "/docker_img/update/";
-            String trainUrl = prefixUrl + versionNumSub + "/EPOL/update/multi_version/OpenStack/Train/";
-            String wallabyUrl = prefixUrl + versionNumSub + "/EPOL/update/multi_version/OpenStack/Wallaby/";
-            String obsServerUrl = prefixUrl + versionNumSub + "/EPOL/update/multi_version/obs-server/2.10.11/";
-            content.append("<p><a href = " + standardUrl + ">" + standardUrl + "</a></p>");
-            content.append("<p><a href = " + epolUrl + ">" + epolUrl + "</a></p>");
-            content.append("<p><a href = " + dockerImgUrl + ">" + dockerImgUrl + "</a></p>");
             content.append("<p><a href = " + trainUrl + ">" + trainUrl + "</a></p>");
             content.append("<p><a href = " + wallabyUrl + ">" + wallabyUrl + "</a></p>");
-            content.append("<p><a href = " + obsServerUrl + ">" + obsServerUrl + "</a></p>");
-        } else if ("openEuler-20.03-LTS-SP4".equals(versionNumSub) || "openEuler-22.03-LTS-SP3".equals(versionNumSub)) {
-            String standardUrl = prefixUrl + versionNumSub + "/update/";
-            String epolUrl = prefixUrl + versionNumSub + "/EPOL/update/main/";
-            content.append("<p><a href = " + standardUrl + ">" + standardUrl + "</a></p>");
-            content.append("<p><a href = " + epolUrl + ">" + epolUrl + "</a></p>");
         } else if ("openEuler-22.03-LTS-SP2".equals(versionNumSub)) {
-            String standardUrl = prefixUrl + versionNumSub + "/update/";
-            String epolUrl = prefixUrl + versionNumSub + "/EPOL/update/main/";
-            String hotpatchUrl = prefixUrl + versionNumSub + "/hotpatch_update/";
-            String dockerImgUrl = prefixUrl + versionNumSub + "/docker_img/update/";
-            String trainUrl = prefixUrl + versionNumSub + "/EPOL/update/multi_version/OpenStack/Train/";
-            String wallabyUrl = prefixUrl + versionNumSub + "/EPOL/update/multi_version/OpenStack/Wallaby/";
-            content.append("<p><a href = " + standardUrl + ">" + standardUrl + "</a></p>");
-            content.append("<p><a href = " + epolUrl + ">" + epolUrl + "</a></p>");
             content.append("<p><a href = " + hotpatchUrl + ">" + hotpatchUrl + "</a></p>");
-            content.append("<p><a href = " + dockerImgUrl + ">" + dockerImgUrl + "</a></p>");
             content.append("<p><a href = " + trainUrl + ">" + trainUrl + "</a></p>");
             content.append("<p><a href = " + wallabyUrl + ">" + wallabyUrl + "</a></p>");
-        } else if ("openEuler-20.03-LTS-SP1".equals(versionNumSub)) {
-            String standardUrl = prefixUrl + versionNumSub + "/update/";
-            String epolUrl = prefixUrl + versionNumSub + "/EPOL/update/";
-            String dockerImgUrl = prefixUrl + versionNumSub + "/docker_img/update/";
-            content.append("<p><a href = " + standardUrl + ">" + standardUrl + "</a></p>");
-            content.append("<p><a href = " + epolUrl + ">" + epolUrl + "</a></p>");
-            content.append("<p><a href = " + dockerImgUrl + ">" + dockerImgUrl + "</a></p>");
         }
 
         // 6.openEuler CVE及安全公告公示链接
@@ -1584,9 +3128,10 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
     }
 
     /**
-     * 生成发布邮件内容--每个版本的发布信息
+     * update发布流程-发送发布邮件
      *
-     * @param transferTestEmailModel, userId
+     * @param transferTestEmailModel 发送邮件参数
+     * @param userId 用户ID
      * @return MultiResponse
      */
     @HeaderTokenApi(headerName = "Sendreleaseemail-Header", returnCode = 400, returnMessage = "请阅读并同意《免责声明》")
@@ -1675,1595 +3220,5 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             }
         });
         return new MultiResponse().code(200).message("success");
-    }
-
-    /**
-     * 收集CVE列表
-     * @param reviewId
-     * @param userId
-     * @return
-     */
-    @Override
-    public MultiResponse startModule(String reviewId, String userId) {
-        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
-        if (!userId.equals(reviewInfo.getCreatorId())) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
-        JenkinsJobExecStatusModel jobExecStatus =
-                openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
-        // 执行中 不继续执行
-        if (JobStatus.EXECUTING.equals(jobExecStatus.getStartModule())) {
-            return new MultiResponse().message("success").code(200).result(jobExecStatus.getStartModule());
-        }
-        String content = "获取待发布cve列表";
-        try {
-            Map<String, Object> requestBodyMap = new HashMap<>();
-            String versionNum = reviewInfo.getVersionNum();
-            // 截取openEuler-22.03-LTS
-            int index = versionNum.indexOf("_update");
-            String firstPart = versionNum.substring(0, index);
-            requestBodyMap.put("branch", firstPart);
-            // 截取20220205
-            String secondPart = versionNum.substring(index + 7); // 7为"_update"的长度
-            requestBodyMap.put("date", secondPart);
-            String uuid = UUID.randomUUID().toString();
-            requestBodyMap.put("callback_id", uuid);
-            String requestBodyString = JSON.toJSONString(requestBodyMap);
-            JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("trigger-query-cve");
-            try (Response response = HttpRequestUtil.postResponse(jenkinsJobConfig.getJenkinsUrl(), requestBodyString)) {
-                if (response.code() != 200) {
-                    throw new BusinessException("请求异常", 400);
-                }
-            }
-            // 保存job uuid和评审单关系
-            JenkinsJobReviewRelation relation = new JenkinsJobReviewRelation();
-            relation.setJobUuid(uuid);
-            relation.setJobName(JenkinsJobName.START_MODULE);
-            relation.setReviewId(reviewId);
-            openEulerJenkinsOperation.saveJobReviewRelation(relation);
-            // 更新jenkins job执行状态为执行中
-            openEulerJenkinsOperation.updateJenkinsJobExecStatus(JenkinsJobName.START_MODULE,
-                    reviewId, null, JobStatus.EXECUTING);
-            // 保存记录
-            publishreviewDelegateImpl.saveReviewHistoryForJenkins(reviewId, content,
-                    userId, uuid);
-            return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
-        } catch (BusinessException e) {
-            openEulerJenkinsOperation.updateJenkinsJobExecStatus(JenkinsJobName.START_MODULE,
-                    reviewId, null, JobStatus.EXECUTE_FAILED);
-            publishreviewDelegateImpl.saveReviewHistory(reviewId, content,
-                    userId, JobStatus.EXECUTE_FAILED);
-            log.error("获取待发布cve列表失败: ", e);
-            return new MultiResponse().code(e.getCode()).message(e.getErrorMessage()).result(JobStatus.EXECUTE_FAILED);
-        }
-    }
-
-    /**
-     * 收集bugfix列表
-     * @param reviewId
-     * @param userId
-     * @return
-     */
-    @Override
-    public MultiResponse collectBugfix(String reviewId, String userId) {
-        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
-        if (!userId.equals(reviewInfo.getCreatorId())) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
-        JenkinsJobExecStatusModel jobExecStatus =
-                openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
-        // 执行中 不继续执行
-        if (JobStatus.EXECUTING.equals(jobExecStatus.getCollectBugfixResult())) {
-            return new MultiResponse().message("success").code(200).result(jobExecStatus.getCollectBugfixResult());
-        }
-        // 更新jenkins job执行状态
-        openEulerJenkinsOperation.updateCollectBugfixResult(reviewId, JobStatus.EXECUTING);
-        // 保存操作记录
-        publishreviewDelegateImpl.saveReviewHistory(reviewId,  "执行收集bugfix列表",
-                userId, JobStatus.EXECUTE_SUCCESS);
-
-        CompletableFuture.runAsync(() -> {
-            try {
-                // 1.收集defect-manger中bugfix
-                triggerQueryBugfix(reviewId, reviewInfo.getVersionNum(), userId);
-                // 2.收集issue下bugfix
-                String publicityIssueAddress = reviewInfo.getPublicityIssueAddress();
-                int lastSlashIndex = publicityIssueAddress.lastIndexOf('/');
-                String number = publicityIssueAddress.substring(lastSlashIndex + 1);
-                PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId(reviewInfo.getProjectId());
-                String publicityIssueOwner = publishConfig.getPublicityIssueOwner();
-                String publicityIssueRepo = publishConfig.getPublicityIssueRepo();
-                String accessToken = GiteeUtil.getAccessToken();
-
-                int perPage = 100;
-                List<String> resultList = new ArrayList<>();
-                // 获取第一页数据
-                String firstPageUrl = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
-                        + "api/v5/repos/" + publicityIssueOwner + "/" + publicityIssueRepo + "/issues/" + number + "/comments"
-                        + "?access_token=" + accessToken + "&page=1&per_page=" + perPage;
-                Response firstResponse = HttpRequestUtil.getResponse(firstPageUrl);
-                if (firstResponse.body() == null) {
-                    throw new BusinessException("请求异常", 400);
-                }
-                String firstPageResponse = firstResponse.body().string();
-                JSONArray firstJSONArray = new JSONArray(firstPageResponse);
-                int total = firstJSONArray.length();
-                if (0 != total) {
-                    for (int i = 0; i < firstJSONArray.length(); i++) {
-                        org.springframework.boot.configurationprocessor.json.JSONObject firstJSONObject = firstJSONArray.getJSONObject(i);
-                        String firstBodyValue = firstJSONObject.getString("body");
-                        resultList.add(firstBodyValue);
-                    }
-
-                    // 获取剩余页数据
-                    if (total > perPage) {
-                        int totalPages = (total + perPage - 1) / perPage;
-                        for (int i = 2; i <= totalPages; i++) {
-                            String url = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
-                                    + "api/v5/repos/" + publicityIssueOwner + "/" + publicityIssueRepo + "/issues/" + number + "/comments"
-                                    + "?access_token=" + accessToken + "&page=" + i + "&per_page=" + perPage;
-                            Response nextResponse = HttpRequestUtil.getResponse(url);
-                            if (nextResponse.body() == null) {
-                                throw new BusinessException("请求异常", 400);
-                            }
-                            String nextPageResponse = nextResponse.body().string();
-                            JSONArray nextJSONArray = new JSONArray(nextPageResponse);
-                            for (int j = 0; j < nextJSONArray.length(); j++) {
-                                org.springframework.boot.configurationprocessor.json.JSONObject nextJSONObject = nextJSONArray.getJSONObject(j);
-                                String nextBodyValue = nextJSONObject.getString("body");
-                                resultList.add(nextBodyValue);
-                            }
-                        }
-                    }
-
-                    StringJoiner issueId = new StringJoiner(",");
-                    Set<String> kernelIssueId = new HashSet<>();
-                    for (String result : resultList) {
-                        //匹配样式一:issue：#I91IBE:[20.03-LTS-SP4]avahi-autoipd安装时显示安装的包为avahi
-                        Pattern patternOne = SundryConstantName.ISSUE_STYLE_ONE;
-                        Matcher matcherOne = patternOne.matcher(result);
-                        while (matcherOne.find()) {
-                            issueId.add(matcherOne.group().substring(1, matcherOne.group().length() - 1));
-                        }
-                        //匹配样式二:/issues/I91IBE
-                        Pattern patternTwo = SundryConstantName.ISSUE_STYLE_TWO;
-                        Matcher matcherTwo = patternTwo.matcher(result);
-                        while (matcherTwo.find()) {
-                            issueId.add(matcherTwo.group(1));
-                        }
-                        //匹配样式三:/src-openeuler/kernel/pulls/1447
-                        Pattern patternThree = SundryConstantName.ISSUE_STYLE_THREE;
-                        Matcher matcherThree = patternThree.matcher(result);
-                        JenkinsJobConfig jenkinsJobConfigGitee = openEulerJenkinsOperation.queryJobConfigByJobName("gitee-url-prefix");
-                        while (matcherThree.find()) {
-                            MultiResponse multiResponse = this.generateIssueByPr(jenkinsJobConfigGitee.getJenkinsUrl() + matcherThree.group());
-                            if (org.apache.commons.lang3.ObjectUtils.isNotEmpty(multiResponse.getResult())) {
-                                String prIssueIds = multiResponse.getResult().toString();
-                                issueId.add(prIssueIds);
-                                kernelIssueId.addAll(
-                                        Arrays.stream(prIssueIds.split(","))
-                                                .collect(Collectors.toCollection(HashSet::new))
-                                );
-                            }
-                        }
-                        //匹配样式四:issue:#I9HCQ7
-                        Pattern patternFour = SundryConstantName.ISSUE_STYLE_FOUR;
-                        Matcher matcherFour = patternFour.matcher(result);
-                        while (matcherFour.find()) {
-                            issueId.add(matcherFour.group(1));
-                        }
-                        //匹配样式五:issue：#I9HCQ7
-                        Pattern patternFive = SundryConstantName.ISSUE_STYLE_FIVE;
-                        Matcher matcherFive = patternFive.matcher(result);
-                        while (matcherFive.find()) {
-                            issueId.add(matcherFive.group(1));
-                        }
-                        //匹配样式六:issue=IA8HJQ
-                        Pattern patternSix = SundryConstantName.ISSUE_STYLE_SIX;
-                        Matcher matcherSix = patternSix.matcher(result);
-                        while (matcherSix.find()) {
-                            issueId.add(matcherSix.group(1));
-                        }
-                    }
-                    if (issueId.length() > 0) {
-                        this.addCveOrBugfix(userId, reviewId, issueId.toString(), reviewInfo.getVersionNum(), kernelIssueId);
-                    }
-                }
-                // 更新jenkins job执行状态
-                openEulerJenkinsOperation.updateCollectBugfixResult(reviewId, JobStatus.EXECUTE_SUCCESS);
-            } catch (Exception e) {
-                // 更新jenkins job执行状态
-                openEulerJenkinsOperation.updateCollectBugfixResult(reviewId, JobStatus.EXECUTE_FAILED);
-                log.error("收集bugfix列表失败: ", e);
-            }
-        });
-        return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
-    }
-
-    //保存cve和bugfix
-    public void addCveOrBugfix(String userId, String reviewId, String issueId, String versionNum, Set<String> kernelIssueId) {
-        try {
-            Set<String> issueIdSet = Arrays.stream(issueId.split(","))
-                    .collect(Collectors.toSet());
-            List<CveAndBugfixModel> cveAndBugfixModelList = new ArrayList<>();
-            Set<String> addIssueSet = new HashSet<>();
-            for (String issueIdString : issueIdSet) {
-                CveAndBugfixModel cveAndBugfixModel = openEulerJenkinsOperation.queryCveOrBugfix(issueIdString, reviewId);
-                String url = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
-                        + "api/v5/enterprises/open_euler/issues/{number}";
-                url = url.replace("{number}", issueIdString);
-                String accessToken = GiteeUtil.getAccessToken();
-                url += "?access_token=" + accessToken;
-                Response response = HttpRequestUtil.getResponse(url);
-                switch (response.code()) {
-                    case (404):
-                        throw new BusinessException("解析失败,找不到目标issue", 404);
-                    case (401):
-                        throw new BusinessException("解析失败,无权限连接目标仓", 401);
-                    default:
-                }
-                if (Objects.isNull(response.body())) {
-                    throw new BusinessException("response body is empty", 401);
-                }
-                String responseStr;
-                try {
-                    responseStr = response.body().string();
-                } catch (IOException e) {
-                    throw new BusinessException("解析失败", 400);
-                }
-                Map<String, Object> resultMap = JSONObject.parseObject(responseStr, HashMap.class);
-                CveAndBugfixModel model = openeulerjenkinsDelegateImpl.getCveOrBugfixInfo(issueIdString, null, reviewId, resultMap, "公示链接", versionNum, kernelIssueId);
-                // 判断是否已经存在,已经存在则更新字段
-                if (Objects.nonNull(cveAndBugfixModel)) {
-                    if ("cve".equals(model.getType())) {
-                        // 更新错误信息
-                        openEulerJenkinsOperation.updateFailMsgByIssueId(issueIdString, reviewId, model.getFailMsg());
-                        // 更新是否生成安全公告
-                        openEulerJenkinsOperation.updateIsGenerateNoticeByIssueId(issueIdString, reviewId, model.getIsGenerateNotice());
-                        // 更新评分
-                        openEulerJenkinsOperation.updateScoreByIssueId(issueIdString, reviewId, model.getScore());
-                        // 更新状态
-                        openEulerJenkinsOperation.updateStatusByIssueId(issueIdString, reviewId, model.getStatus());
-                    }
-                    continue;
-                }
-                addIssueSet.add(issueIdString);
-                cveAndBugfixModelList.add(model);
-            }
-            if (!org.springframework.util.CollectionUtils.isEmpty(cveAndBugfixModelList)) {
-                openEulerJenkinsOperation.insertCveOrBugfix(cveAndBugfixModelList);
-            }
-            // 保存记录
-            String content = "收集公示链接下bugfix";
-            if (addIssueSet.size() > 0) {
-                content += "，添加issue：" + String.join(",", addIssueSet);
-            }
-            publishreviewDelegateImpl.saveReviewHistory(reviewId, content, userId, JobStatus.EXECUTE_SUCCESS);
-        } catch (BusinessException e) {
-            // 保存记录
-            String content = "收集公示链接下bugfix，添加issue失败：" + issueId;
-            publishreviewDelegateImpl.saveReviewHistory(reviewId, content, userId, JobStatus.EXECUTE_FAILED);
-        }
-    }
-
-    /**
-     * 收集defect-manger中bugfix
-     * @param reviewId
-     * @param versionNum
-     */
-    public void triggerQueryBugfix(String reviewId, String versionNum, String userId) {
-        try {
-            JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("trigger-query-bugfix");
-            String versionNumSub = versionNum.substring(0, versionNum.indexOf("_"));
-            String url = jenkinsJobConfig.getJenkinsUrl()+ versionNumSub;
-            Response response = HttpRequestUtil.getResponse(url);
-            if (response.body() == null) {
-                throw new BusinessException("请求异常", 400);
-            }
-            String responseString = response.body().string();
-            Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {});
-            String data = JSON.toJSONString(responseMap.get("data"));
-            if (StringUtils.isBlank(data)) {
-                return;
-            }
-            List<TriggerQueryBugfixVo> bugfixVoList = JSON.parseArray(data, TriggerQueryBugfixVo.class);
-            List<CveAndBugfixModel> bugfixModelList = new ArrayList<>();
-            StringJoiner issueIdJoiner = new StringJoiner(",");
-            if (CollectionUtils.isNotEmpty(bugfixVoList)) {
-                for (TriggerQueryBugfixVo bugfixVo : bugfixVoList) {
-                    CveAndBugfixModel cveAndBugfixModel = openEulerJenkinsOperation.queryCveOrBugfix(bugfixVo.getIssue_id(), reviewId);
-                    if (Objects.nonNull(cveAndBugfixModel)) {
-                        continue;
-                    }
-                    CveAndBugfixModel bugfixModel = new CveAndBugfixModel();
-                    bugfixModel.setIssueId(bugfixVo.getIssue_id());//issueId
-                    issueIdJoiner.add(bugfixVo.getIssue_id());
-                    bugfixModel.setSoftware(bugfixVo.getComponent());//软件包
-                    bugfixModel.setStatus(bugfixVo.getStatus());//状态
-                    bugfixModel.setVersion(bugfixVo.getVersion());//软件包
-                    bugfixModel.setScore(bugfixVo.getScore());//评分
-                    bugfixModel.setIssueUrl(bugfixVo.getIssue_url());//issue_url
-                    bugfixModel.setIssueTitle(bugfixVo.getTitle());//标题
-                    bugfixModel.setReviewId(reviewId);
-                    bugfixModel.setIsDelete(0);
-                    bugfixModel.setType("bugfix");//类型
-                    bugfixModel.setOperations("unresolved");
-                    bugfixModel.setSourceType("defect-manger");
-                    bugfixModel.setNoticeStatus("未发布");
-                    bugfixModelList.add(bugfixModel);
-                }
-            }
-            openEulerJenkinsOperation.insertCveOrBugfix(bugfixModelList);
-            // 保存记录
-            String content = "收集defect-manger中bugfix，添加issue：" + issueIdJoiner;
-            publishreviewDelegateImpl.saveReviewHistory(reviewId, content, userId, JobStatus.EXECUTE_SUCCESS);
-        } catch (Exception e) {
-            publishreviewDelegateImpl.saveReviewHistory(reviewId, "收集公示链接下bugfix，添加issue失败", userId, JobStatus.EXECUTE_FAILED);
-            log.error("触发查询bugfix失败: ", e);
-        }
-    }
-
-    /**
-     * 同步到公示链接
-     * @param reviewId
-     * @param userId
-     * @return
-     */
-    @Override
-    public MultiResponse publicityIssueAddress(String reviewId, String userId) {
-        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
-        if (!userId.equals(reviewInfo.getCreatorId())) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
-        JenkinsJobExecStatusModel jobExecStatus =
-                openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
-        // 执行中 不继续执行
-        if (JobStatus.EXECUTING.equals(jobExecStatus.getPublicityIssueAddressResult())) {
-            return new MultiResponse().message("success").code(200).result(jobExecStatus.getPublicityIssueAddressResult());
-        }
-        // 获取公示链接
-        String publicityIssueAddress = reviewInfo.getPublicityIssueAddress();
-        if (StringUtils.isBlank(publicityIssueAddress)) {
-            return new MultiResponse().code(400).message("no issue address");
-        }
-        openEulerJenkinsOperation.updatePublicityIssueAddressResult(reviewId, JobStatus.EXECUTING);
-        CompletableFuture.runAsync(() -> {
-            try {
-                // 更新cve&bugfix列表数据
-                updateCveAndBugfixData(reviewId, reviewInfo.getVersionNum());
-                // 同步到公示链接
-                int startIndex = publicityIssueAddress.lastIndexOf("/") + 1;
-                String issueNumber = publicityIssueAddress.substring(startIndex);
-                // 获取发布配置
-                PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId(reviewInfo.getProjectId());
-                String publicityIssueOwner = publishConfig.getPublicityIssueOwner();
-                String publicityIssueRepo = publishConfig.getPublicityIssueRepo();
-                String accessToken = GiteeUtil.getAccessToken();
-                String url = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
-                        + "api/v5/repos/" + publicityIssueOwner + "/issues/"
-                        + issueNumber;
-                // 请求参数
-                Map<String, Object> requestBodyMap = new HashMap<>();
-                requestBodyMap.put("access_token", accessToken);
-                requestBodyMap.put("repo", publicityIssueRepo);
-                StringBuilder body = new StringBuilder();
-                body.append(publishreviewDelegateImpl.getVersionTarget(reviewInfo.getVersionNum()))
-                        .append("<br/>")
-                        .append(publishreviewDelegateImpl.getResponsiblePerson())
-                        //1.发布范围
-                        .append(this.getReleaseRange(reviewId))
-                        //2.测试repo源
-                        .append(this.getTestRepo(reviewId))
-                        //3.安装、自编译问题
-                        .append(this.getInstallProblem())
-                        //4.遗留问题
-                        .append(this.getLegacyProblem());
-                requestBodyMap.put("body", body.toString());
-                String requestBodyString = JSON.toJSONString(requestBodyMap);
-                Response response = HttpRequestUtil.patchResponse(url, requestBodyString);
-                if (response.code() != 200) {
-                    throw new BusinessException("请求异常", 400);
-                }
-                // 更新jenkins job执行状态
-                openEulerJenkinsOperation.updatePublicityIssueAddressResult(reviewId, JobStatus.EXECUTE_SUCCESS);
-                // 保存操作记录
-                publishreviewDelegateImpl.saveReviewHistory(reviewId,  "同步到公示链接",
-                        userId, JobStatus.EXECUTE_SUCCESS);
-            } catch (BusinessException e) {
-                log.error("更新Issue失败: ", e);
-                // 更新jenkins job执行状态
-                openEulerJenkinsOperation.updatePublicityIssueAddressResult(reviewId, JobStatus.EXECUTE_FAILED);
-                // 保存操作记录
-                publishreviewDelegateImpl.saveReviewHistory(reviewId,  "同步到公示链接",
-                        userId, JobStatus.EXECUTE_FAILED);
-            }
-        });
-        return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
-    }
-
-    public void updateCveAndBugfixData(String reviewId, String versionNum) {
-        try {
-            List<CveAndBugfixModel> cveAndBugfixModelList = openEulerJenkinsOperation.queryCveAndBugfixByReviewId(reviewId);
-            if (!CollectionUtils.isEmpty(cveAndBugfixModelList)) {
-                for (CveAndBugfixModel cveAndBugfixModel : cveAndBugfixModelList) {
-                    String issueId = cveAndBugfixModel.getIssueId();
-                    String url = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
-                            + "api/v5/enterprises/open_euler/issues/{number}";
-                    url = url.replace("{number}", issueId);
-                    String accessToken = GiteeUtil.getAccessToken();
-                    url += "?access_token=" + accessToken;
-                    Response response = HttpRequestUtil.getResponse(url);
-                    switch (response.code()) {
-                        case (404):
-                            throw new BusinessException("解析失败,找不到目标issue", 404);
-                        case (401):
-                            throw new BusinessException("解析失败,无权限连接目标仓", 401);
-                        default:
-                    }
-                    if (Objects.isNull(response.body())) {
-                        throw new BusinessException("response body is empty", 401);
-                    }
-                    String responseStr;
-                    try {
-                        responseStr = response.body().string();
-                    } catch (IOException e) {
-                        throw new BusinessException("解析失败", 400);
-                    }
-                    Map<String, Object> resultMap = JSONObject.parseObject(responseStr, HashMap.class);
-                    CveAndBugfixModel model = openeulerjenkinsDelegateImpl.getCveOrBugfixInfo(issueId, null, reviewId, resultMap, null, versionNum, null);
-                    if ("cve".equals(cveAndBugfixModel.getType())) {
-                        // 更新错误信息
-                        openEulerJenkinsOperation.updateFailMsgByIssueId(issueId, reviewId, model.getFailMsg());
-                        // 更新是否生成安全公告
-                        openEulerJenkinsOperation.updateIsGenerateNoticeByIssueId(issueId, reviewId, model.getIsGenerateNotice());
-                        // 更新评分
-                        openEulerJenkinsOperation.updateScoreByIssueId(issueId, reviewId, model.getScore());
-                        openEulerJenkinsOperation.updateScoreNumberByIssueId(issueId, reviewId, parseScore(cveAndBugfixModel.getScore()));
-                    }
-                    // 更新状态
-                    openEulerJenkinsOperation.updateStatusByIssueId(issueId, reviewId, model.getStatus());
-                    // 更新SIG
-                    openEulerJenkinsOperation.updateSigNameByIssueId(issueId, reviewId, getSigName(resultMap));
-                }
-            }
-        } catch (Exception e) {
-            log.error("同步到公示链接中更新Issue失败: ", e);
-        }
-    }
-
-    private double parseScore(String score) {
-        try {
-            return Double.parseDouble(score);
-        } catch (Exception e) {
-            // 返回一个特殊值表示解析失败
-            return 0;
-        }
-    }
-
-    private String getSigName(Map<String, Object> resultMap) {
-        try {
-            Map<String, Object> repository = (Map<String, Object>) resultMap.get("repository");
-            List<Map<String, Object>> projectLabels = (List<Map<String, Object>>) repository.get("project_labels");
-            Map<String, Object> firstLabel = projectLabels.get(0);
-            return (String) firstLabel.get("name");
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    //关闭公示链接Issue
-    public void closeIssue(ReviewInfoModel reviewInfo) {
-        try {
-            String publicityIssueAddress = reviewInfo.getPublicityIssueAddress();
-            if (StringUtils.isBlank(publicityIssueAddress)) {
-                throw new BusinessException("no issue address", 400);
-            }
-            int startIndex = publicityIssueAddress.lastIndexOf("/") + 1;
-            String issueNumber = publicityIssueAddress.substring(startIndex);
-            // 获取发布配置
-            PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId(reviewInfo.getProjectId());
-            String publicityIssueOwner = publishConfig.getPublicityIssueOwner();
-            String publicityIssueRepo = publishConfig.getPublicityIssueRepo();
-            String accessToken = GiteeUtil.getAccessToken();
-            String url = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
-                    + "api/v5/repos/" + publicityIssueOwner + "/issues/"
-                    + issueNumber;
-            // 请求参数
-            Map<String, Object> requestBodyMap = new HashMap<>();
-            requestBodyMap.put("access_token", accessToken);
-            requestBodyMap.put("repo", publicityIssueRepo);
-            requestBodyMap.put("state", "closed");
-            String requestBodyString = JSON.toJSONString(requestBodyMap);
-            Response response = HttpRequestUtil.patchResponse(url, requestBodyString);
-            if (response.code() != 200) {
-                throw new BusinessException("请求异常", 400);
-            }
-        } catch (BusinessException e) {
-            log.error("关闭公示链接Issue失败: ", e);
-        }
-    }
-
-    //1.发布范围
-    public String getReleaseRange(String reviewId) {
-        StringBuilder releaseRange = new StringBuilder();
-        releaseRange.append("<h2>1.发布范围</h2>");
-        releaseRange.append("<h3>(1) cve</h3>");
-        Map<String, List<CveAndBugfixModel>> cveAndBugfixMap = openEulerJenkinsOperation.queryAllCveAndBugfixListByType(reviewId, "accept");
-        if (!ObjectUtils.isEmpty(cveAndBugfixMap) && CollectionUtils.isNotEmpty(cveAndBugfixMap.get("cve"))) {
-            List<CveAndBugfixModel> cveModelList = cveAndBugfixMap.get("cve");
-            // 按评分降序排序，评分大于等于7加粗
-            sortByScoreDesc(cveModelList);
-
-            releaseRange.append("<p>修复CVE ").append(cveModelList.size()).append("个</p>");
-            releaseRange.append("<table>" ) ;
-            releaseRange.append("<tr bgcolor=\"#FFCA28\" align=\"center\">" +
-                    "<td><b>序号</b></td>" +
-                    "<td><b>CVE</b></td>" +
-                    "<td><b>仓库</b></td>" +
-                    "<td><b>status</b></td>" +
-                    "<td><b>score</b></td>" +
-                    "<td><b>abi是否变化</b></td>" +
-                    "</tr>");
-            int num = 1;
-            for (CveAndBugfixModel cveAndBugfixModel : cveModelList) {
-                String scoreHtml;
-                Boolean boldStatus = cveAndBugfixModel.getBoldStatus();
-                if (boldStatus == null || !boldStatus) {
-                    scoreHtml = ">" + cveAndBugfixModel.getScore();
-                } else {
-                    scoreHtml = "><font color=\"red\"><b>" + cveAndBugfixModel.getScore() + "</b></font>";
-                }
-
-                releaseRange.append("<tr bgcolor=\"#FFFFFF\" align=\"center\">" +
-                        "<td>" + num++ + "</td>" +
-                        "<td><a href= " + cveAndBugfixModel.getIssueUrl() + ">" + cveAndBugfixModel.getCve() + "</a></td>" +
-                        "<td>" + cveAndBugfixModel.getSoftware() + "</td>" +
-                        "<td>" + cveAndBugfixModel.getStatus() + "</td>" +
-                        "<td" + scoreHtml + "</td>" +
-                        "<td>" + cveAndBugfixModel.getAbiChange() + "</td>" +
-                        "</tr>");
-            }
-            releaseRange.append("</table>");
-        }
-        releaseRange.append("<h3>(2) bugfix</h3>");
-        if (!ObjectUtils.isEmpty(cveAndBugfixMap) && CollectionUtils.isNotEmpty(cveAndBugfixMap.get("bugfix"))) {
-            List<CveAndBugfixModel> bugfixModelList = cveAndBugfixMap.get("bugfix");
-            releaseRange.append("<p>修复bugfix ").append(bugfixModelList.size()).append("个</p>");
-            releaseRange.append("<table>" ) ;
-            releaseRange.append("<tr bgcolor=\"#FFCA28\" align=\"center\">" +
-                    "<td><b>序号</b></td>" +
-                    "<td><b>issue</b></td>" +
-                    "<td><b>仓库</b></td>" +
-                    "<td><b>status</b></td>" +
-                    "</tr>");
-            int num = 1;
-            for (CveAndBugfixModel cveAndBugfixModel : bugfixModelList) {
-                releaseRange.append("<tr bgcolor=\"#FFFFFF\" align=\"center\">" +
-                        "<td>" + num++ + "</td>" +
-                        "<td><a href= " + cveAndBugfixModel.getIssueUrl() + ">" + cveAndBugfixModel.getIssueId() + "：" + cveAndBugfixModel.getIssueTitle() + "</a></td>" +
-                        "<td>" + cveAndBugfixModel.getSoftware() + "</td>" +
-                        "<td>" + cveAndBugfixModel.getStatus() + "</td>" +
-                        "</tr>");
-            }
-            releaseRange.append("</table>");
-        }
-        releaseRange.append("<h3>(3) requires</h3>");
-        releaseRange.append("<table>" ) ;
-        releaseRange.append("<tr bgcolor=\"#FFCA28\" align=\"center\">" +
-                "<td><b>仓库</b></td>" +
-                "<td><b>引入原因</b></td>" +
-                "</tr>");
-        releaseRange.append("</table>");
-        return releaseRange.toString();
-    }
-
-    public void sortByScoreDesc(List<CveAndBugfixModel> list) {
-        list.sort(new Comparator<CveAndBugfixModel>() {
-            @Override
-            public int compare(CveAndBugfixModel o1, CveAndBugfixModel o2) {
-                double score1 = parseScore(o1.getScore());
-                double score2 = parseScore(o2.getScore());
-
-                // 设置 isBold 属性
-                o1.setBoldStatus(score1 >= 7);
-                o2.setBoldStatus(score2 >= 7);
-
-                // 如果两个 score 都无法解析，保持原有顺序
-                if (score1 == Double.MIN_VALUE && score2 == Double.MIN_VALUE) {
-                    return 0;
-                }
-                // 如果 o1 的 score 无法解析，排在后面
-                if (score1 == Double.MIN_VALUE) {
-                    return 1;
-                }
-                // 如果 o2 的 score 无法解析，排在后面
-                if (score2 == Double.MIN_VALUE) {
-                    return -1;
-                }
-                // 倒序排序
-                return Double.compare(score2, score1);
-            }
-
-            private double parseScore(String score) {
-                try {
-                    return Double.parseDouble(score);
-                } catch (Exception e) {
-                    // 返回一个特殊值表示解析失败
-                    return Double.MIN_VALUE;
-                }
-            }
-        });
-    }
-
-    //2.测试repo源
-    public String getTestRepo(String reviewId) {
-        StringBuilder testRepo = new StringBuilder();
-        testRepo.append("<h2>2.测试repo源</h2>");
-        testRepo.append("<table>" ) ;
-        testRepo.append("<tr bgcolor=\"#FFCA28\" align=\"center\">" +
-                "<td><b>repo_type</b></td>" +
-                "<td><b>url</b></td>" +
-                "</tr>");
-        List<TestingRepoModel> testingRepoModelList = openEulerJenkinsOperation.queryTestingRepoInfo(reviewId);
-        if (CollectionUtils.isNotEmpty(testingRepoModelList)) {
-            for (TestingRepoModel testingRepoModel : testingRepoModelList) {
-                testRepo.append("<tr bgcolor=\"#FFFFFF\" align=\"center\">" +
-                        "<td>" + testingRepoModel.getRepoType() + "</td>" +
-                        "<td>" + testingRepoModel.getRepoUrl() + "</td>" +
-                        "</tr>");
-            }
-        }
-        testRepo.append("</table>");
-        return testRepo.toString();
-    }
-
-    //3.安装、自编译问题
-    public String getInstallProblem() {
-        StringBuilder installProblem = new StringBuilder();
-        installProblem.append("<h2>3.安装、自编译问题</h2>");
-        installProblem.append("<table>" ) ;
-        installProblem.append("<tr bgcolor=\"#FFCA28\" align=\"center\">" +
-                "<td><b>issue</b></td>" +
-                "<td><b>仓库</b></td>" +
-                "<td><b>status</b></td>" +
-                "</tr>");
-        installProblem.append("</table>");
-        return installProblem.toString();
-    }
-
-    //4.遗留问题
-    public String getLegacyProblem() {
-        StringBuilder legacyProblem = new StringBuilder();
-        legacyProblem.append("<h2>4.遗留问题</h2>");
-        legacyProblem.append("<table>" ) ;
-        legacyProblem.append("<tr bgcolor=\"#FFCA28\" align=\"center\">" +
-                "<td><b>issue</b></td>" +
-                "<td><b>仓库</b></td>" +
-                "<td><b>status</b></td>" +
-                "<td><b>type</b></td>" +
-                "</tr>");
-        legacyProblem.append("</table>");
-        return legacyProblem.toString();
-    }
-
-    /**
-     * 执行sbom
-     * @param reviewId
-     * @param userId
-     * @return
-     */
-    @Override
-    public MultiResponse executeSbom(String reviewId, String userId) {
-        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
-        if (!userId.equals(reviewInfo.getCreatorId())) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
-        JenkinsJobExecStatusModel jobExecStatus =
-                openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
-        // 执行中/执行成功 不继续执行
-        if (JobStatus.EXECUTING.equals(jobExecStatus.getExecuteSbomResult())
-                || JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getExecuteSbomResult())) {
-            return new MultiResponse().message("success").code(200).result(jobExecStatus.getExecuteSbomResult());
-        }
-        openEulerJenkinsOperation.updateExecuteSbomResult(reviewId, JobStatus.EXECUTING);
-        CompletableFuture.runAsync(() -> {
-            try {
-                // sbom添加制品
-               addProduct(reviewInfo);
-            } catch (Exception e) {
-                log.error("sbom添加制品失败", e);
-                openEulerJenkinsOperation.updateExecuteSbomResult(reviewId, JobStatus.EXECUTE_FAILED);
-            }
-        });
-        // 保存操作记录
-        publishreviewDelegateImpl.saveReviewHistory(reviewId, "执行sbom",
-                userId, JobStatus.EXECUTE_SUCCESS);
-        return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
-    }
-
-    //sbom添加制品
-    public void addProduct(ReviewInfoModel reviewInfo) throws BusinessException, IOException {
-        Map<String, String> taskMap = new HashMap<>();
-        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("sbom-addProduct");
-        String url = jenkinsJobConfig.getJenkinsUrl();
-        // 请求参数
-        List<Map<String, Object>> list = new ArrayList();
-        String versionNum = reviewInfo.getVersionNum();
-        list.add(getRequestBodyMapUpdate(versionNum, "x86_64", "ISO"));
-        list.add(getRequestBodyMapUpdate(versionNum, "aarch64", "ISO"));
-        List<TestingRepoModel> testingRepoModelList = openEulerJenkinsOperation.queryTestingRepoInfo(reviewInfo.getId());
-        if (CollectionUtils.isNotEmpty(testingRepoModelList) && testingRepoModelList.stream().anyMatch(repo -> "epol".equalsIgnoreCase(repo.getRepoType()))) {
-            list.add(getRequestBodyMapUpdate(versionNum, "x86_64", "EPOL"));
-            list.add(getRequestBodyMapUpdate(versionNum, "aarch64", "EPOL"));
-        }
-        String sbomAddProductTask = reviewInfo.getSbomAddProductTask();
-        Map<String, String> sbomAddProductTaskMap = null;
-        if (StringUtils.isNotBlank(sbomAddProductTask)) {
-            sbomAddProductTaskMap = JSON.parseObject(sbomAddProductTask, new TypeReference<Map<String, String>>() {
-            });
-        }
-        for (Map<String, Object> requestBodyMap : list) {
-            if (!ObjectUtils.isEmpty(sbomAddProductTaskMap)
-                    && sbomAddProductTaskMap.containsKey(requestBodyMap.get("productName").toString())
-                    && "true".equals(sbomAddProductTaskMap.get(requestBodyMap.get("productName").toString()))) {
-                continue;
-            }
-            String requestBodyString = JSON.toJSONString(requestBodyMap);
-            try (Response response = HttpRequestUtil.postResponse(url, requestBodyString)) {
-                if (response.code() != 200) {
-                    taskMap.put(requestBodyMap.get("productName").toString(), "false");
-                    String taskMapString = new Gson().toJson(taskMap);
-                    openEulerJenkinsOperation.updateReviewInfoModelById(reviewInfo.getId(), "sbomAddProductTask", taskMapString);
-                    throw new BusinessException("请求异常", 400);
-                }
-                taskMap.put(requestBodyMap.get("productName").toString(), "true");
-                String taskMapString = new Gson().toJson(taskMap);
-                openEulerJenkinsOperation.updateReviewInfoModelById(reviewInfo.getId(), "sbomAddProductTask", taskMapString);
-                if (response.body() != null) {
-                    log.info("sbom添加制品返回结果: {}", response.body().string());
-                }
-            }
-        }
-    }
-
-
-    public Map<String, Object> getRequestBodyMapUpdate(String versionNum, String arch, String imageFormat) {
-        Map<String, Object> requestBodyMap = new HashMap<>();
-        requestBodyMap.put("productType", "openEuler");
-        requestBodyMap.put("productName", versionNum + "-"+ arch +"."+ imageFormat.toLowerCase(Locale.ENGLISH));
-        Map<String, Object> attributeMap = new HashMap<>();
-        Map<String, Object> archMap = new HashMap<>();
-        archMap.put("value", arch);
-        archMap.put("label", arch);
-        attributeMap.put("arch", archMap);
-        Map<String, Object> versionMap = new HashMap<>();
-        versionMap.put("value", versionNum);
-        versionMap.put("label", versionNum);
-        attributeMap.put("version", versionMap);
-        Map<String, Object> imageTypeMap = new HashMap<>();
-        imageTypeMap.put("value", "Update");
-        imageTypeMap.put("label", "Update");
-        attributeMap.put("imageType", imageTypeMap);
-        Map<String, Object> imageFormatMap = new HashMap<>();
-        imageFormatMap.put("value", imageFormat);
-        imageFormatMap.put("label", imageFormat);
-        attributeMap.put("imageFormat", imageFormatMap);
-        requestBodyMap.put("attribute", attributeMap);
-        return requestBodyMap;
-    }
-
-    //生成和发布SBOM
-    public String generateAndReleaseSbom(ReviewInfoModel reviewInfo) throws BusinessException, IOException {
-        JenkinsJobConfig jenkinsJobConfigGenerate = openEulerJenkinsOperation.queryJobConfigByJobName("sbom-generate-app-publish");
-        String urlGenerate = jenkinsJobConfigGenerate.getJenkinsUrl();
-        JenkinsJobConfig jenkinsJobConfigRelease = openEulerJenkinsOperation.queryJobConfigByJobName("sbom-release");
-        String urlRelease = jenkinsJobConfigRelease.getJenkinsUrl();
-
-        String versionNum = reviewInfo.getVersionNum();
-        int underscoreIndex = versionNum.lastIndexOf("update");
-        String openEulerBranch = versionNum.substring(0, underscoreIndex - 1);
-        Set<String> targetPaths = getArtifactPaths(reviewInfo, openEulerBranch);
-        PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId(reviewInfo.getProjectId());
-
-        Map<String, Object> paramGenerateMap = new HashMap<>();
-        paramGenerateMap.put("generateOpenEulerSbomUrl", publishConfig.getGenerateSbomUrl());
-        paramGenerateMap.put("releaseSbomUrl", urlRelease);
-        paramGenerateMap.put("versionNum", versionNum);
-        paramGenerateMap.put("targetPaths", targetPaths);
-        String paramGenerateJson = JSON.toJSONString(paramGenerateMap);
-        Map<String, String> headerMap = Collections.singletonMap("accessToken", SecurityManagerUtil.decrypt(verificationServiceProductionToken));
-        try (Response response = HttpRequestUtil.sendPost(urlGenerate, paramGenerateJson, headerMap)) {
-            if (response.code() != 200 || response.body() == null) {
-                log.error("生成和发布SBOM调用response.code(){}，response.body(){}", response.code(),response.body());
-                throw new BusinessException("请求异常", 400);
-            }
-            String responseString = response.body().string();
-            Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {
-            });
-            log.info("触发generateSbom生成responseMap结果: {}", responseMap);
-            if ("fail".equals(responseMap.get("sbomTaskStatus"))) {
-                throw new BusinessException("触发生成和发布SBOM异常", 400);
-            } else if ("executing".equals(responseMap.get("sbomTaskStatus"))) {
-                return null;
-            } else if ("success".equals(responseMap.get("sbomTaskStatus"))) {
-                return responseMap.get("sbomTaskMap").toString();
-            }
-        }
-        return null;
-    }
-
-    private Set<String> getArtifactPaths(ReviewInfoModel reviewInfo, String openEulerBranch) {
-        Set<String> set = new HashSet<>();
-        List<TestingRepoModel> testingRepoModelList = openEulerJenkinsOperation.queryTestingRepoInfo(reviewInfo.getId());
-        for (TestingRepoModel testingRepoModel : testingRepoModelList) {
-            if ("standard".equalsIgnoreCase(testingRepoModel.getRepoType())) {
-                set.add("/repo/openeuler/" + openEulerBranch + "/update/aarch64/");
-                set.add("/repo/openeuler/" + openEulerBranch + "/update/x86_64/");
-            } else if ("epol".equalsIgnoreCase(testingRepoModel.getRepoType())) {
-                set.add("/repo/openeuler/" + openEulerBranch + "/EPOL/update/main/aarch64/");
-                set.add("/repo/openeuler/" + openEulerBranch + "/EPOL/update/main/x86_64/");
-            }
-        }
-        return set;
-    }
-
-    /**
-     * 查询sbom结果
-     * @param reviewId
-     * @param userId
-     * @return
-     */
-    @Override
-    public MultiResponse executeSbomResult(String reviewId, String userId) {
-        Map<String, String> sbomResultMap = new HashMap<>();
-        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
-        // 执行成功/执行失败 查询数据库结果
-        JenkinsJobExecStatusModel jobExecStatus = openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
-        if (JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getExecuteSbomResult())
-                || JobStatus.EXECUTE_FAILED.equals(jobExecStatus.getExecuteSbomResult())) {
-            return buildResponse(jobExecStatus.getExecuteSbomResult(), reviewInfo.getSbomReleaseDetails());
-        }
-        try {
-            //生成和发布SBOM-获取taskId
-            String sbomReleaseTask = generateAndReleaseSbom(reviewInfo);
-            if (StringUtils.isBlank(sbomReleaseTask)) {
-                return buildResponse(JobStatus.EXECUTING, null);
-            }
-            openEulerJenkinsOperation.updateReviewInfoModelById(reviewInfo.getId(), "sbomReleaseTask", sbomReleaseTask);
-            //查询发布结果
-            JenkinsJobConfig jenkinsJobConfigGenerate = openEulerJenkinsOperation.queryJobConfigByJobName("sbom-query-result");
-            String url = jenkinsJobConfigGenerate.getJenkinsUrl();
-            Map<String, String> sbomReleaseTaskMap = JSON.parseObject(sbomReleaseTask, new TypeReference<Map<String, String>>() {});
-            boolean allFinished = true;
-            for (String productName : sbomReleaseTaskMap.keySet()){
-                String taskId = sbomReleaseTaskMap.get(productName);
-                try (Response response = HttpRequestUtil.getResponse(url + "/" + taskId)) {
-                    if (response.body() == null) {
-                        throw new BusinessException("请求异常", 400);
-                    }
-
-                    String responseString = response.body().string();
-                    Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {});
-                    log.info("触发查询sbom结果: {}", responseMap);
-
-                    if (!Boolean.parseBoolean(responseMap.get("success").toString())) {
-                        updateExecutionResult(reviewId, JobStatus.EXECUTE_FAILED, null);
-                        return buildResponse(JobStatus.EXECUTE_FAILED, null);
-                    }
-
-                    if (Boolean.parseBoolean(responseMap.get("finish").toString()) && org.apache.commons.lang3.ObjectUtils.isNotEmpty(responseMap.get("sbomRef"))) {
-                        sbomResultMap.put(productName, responseMap.get("sbomRef").toString());
-                    } else {
-                        allFinished = false;
-                        break; // 如果有任务未完成，则直接退出循环
-                    }
-                }
-            }
-            if (allFinished) {
-                String sbomReleaseDetails = new Gson().toJson(sbomResultMap);
-                updateExecutionResult(reviewId, JobStatus.EXECUTE_SUCCESS, sbomReleaseDetails);
-                return buildResponse(JobStatus.EXECUTE_SUCCESS, sbomReleaseDetails);
-            } else {
-                return buildResponse(JobStatus.EXECUTING, null);
-            }
-        } catch (Exception e) {
-            log.error("查询sbom结果失败", e);
-            updateExecutionResult(reviewId, JobStatus.EXECUTE_FAILED, null);
-            return buildResponse(JobStatus.EXECUTE_FAILED, null);
-        }
-    }
-    private void updateExecutionResult(String reviewId, String status, String sbomReleaseDetails) {
-        //更新任务状态
-        openEulerJenkinsOperation.updateExecuteSbomResult(reviewId, status);
-        if (status.equals(JobStatus.EXECUTE_SUCCESS)) {
-            //更新sbom结果数据
-            openEulerJenkinsOperation.updateReviewInfoModelById(reviewId, "sbomReleaseDetails", sbomReleaseDetails);
-        }
-    }
-    private MultiResponse buildResponse(String status, String sbomReleaseDetails) {
-        Map<String, Object> resultMap = new HashMap<>();
-        resultMap.put("executeSbomResult", status);
-        resultMap.put("sbomReleaseDetails", sbomReleaseDetails);
-        return new MultiResponse().message("success").code(200).result(resultMap);
-    }
-
-    /**
-     * 生成公告
-     * @param reviewId
-     * @param userId
-     * @return
-     */
-    @Override
-    public MultiResponse generateNotice(String reviewId, String userId) {
-        List<String> reviewIdList = Arrays.stream(reviewId.split(","))
-                .collect(Collectors.toList());
-        List<CveModelVo> cveModelAllList = new ArrayList<>();
-        String date = null;
-        Map<String, Set<String>> productMap = new HashMap<>();
-        for (String reviewIdString : reviewIdList) {
-            ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewIdString);
-            if (!userId.equals(reviewInfo.getCreatorId())) {
-                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + "Modification failed, no permission");
-            }
-            List<CveModelVo> cveModelVoList = openEulerJenkinsOperation.queryIsGenerateNoticeCveList(reviewIdString);
-            if (CollectionUtils.isEmpty(cveModelVoList)) {
-                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + "无可发布CVE");
-            }
-            productMap.put(reviewIdString, cveModelVoList.stream().map(CveModelVo::getIssueTitle).collect(Collectors.toSet()));
-
-            cveModelVoList.forEach(cveModelVo -> cveModelVo.setVersionNumSub(reviewInfo.getVersionNumSub()));
-            cveModelAllList.addAll(cveModelVoList);
-
-            List<TestingRepoModel> testingRepoModelList = openEulerJenkinsOperation.queryTestingRepoInfo(reviewIdString);
-            if (CollectionUtils.isNotEmpty(testingRepoModelList)) {
-                TestingRepoModel testingRepoModel = testingRepoModelList.get(0);
-                String repoUrl = testingRepoModel.getRepoUrl();
-                Pattern pattern = SundryConstantName.UPDATE_FORMAT;
-                Matcher matcher = pattern.matcher(repoUrl);
-                if (matcher.find()) {
-                    date = matcher.group();
-                }
-            }
-            if (StringUtils.isBlank(date)) {
-                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + "无可用测试repo源地址");
-            }
-        }
-        String finalDate = date;
-        CompletableFuture.runAsync(() -> {
-            try {
-                Map<String, Set<String>> cveNumMap = cveModelAllList.stream()
-                        .collect(Collectors.groupingBy(
-                                CveModelVo::getIssueTitle,
-                                Collectors.mapping(
-                                        CveModelVo::getVersionNumSub,
-                                        Collectors.toSet()
-                                )
-                        ));
-                //触发cve生成公告
-                this.triggerCveSecurityBulletin(cveNumMap, finalDate);
-                for (String reviewIdString : reviewIdList) {
-                    updateNoticeResult(reviewIdString, JobStatus.EXECUTE_SUCCESS, userId, productMap);
-                }
-            } catch (Exception e) {
-                for (String reviewIdString : reviewIdList) {
-                    updateNoticeResult(reviewIdString, JobStatus.EXECUTE_FAILED, userId, productMap);
-                }
-            }
-        });
-        return new MultiResponse().message("success").code(200).result(JobStatus.EXECUTE_SUCCESS);
-    }
-
-    private void updateNoticeResult(String reviewIdString, String status, String userId, Map<String, Set<String>> productMap) {
-        // 更新生成公告结果
-        openEulerJenkinsOperation.updateGenerateSafeNoticeResult(reviewIdString, status);
-        // 记录操作历史
-        Set<String> issueSet = productMap.getOrDefault(reviewIdString, Collections.emptySet());
-        String message = "执行生成cve公告,包含cve：" + (issueSet.isEmpty() ? "无" : String.join(",", issueSet));
-        publishreviewDelegateImpl.saveReviewHistory(reviewIdString, message, userId, status);
-    }
-
-
-    /**
-     * 触发cve生成安全公告
-     */
-    public void triggerCveSecurityBulletin(Map<String, Set<String>> cveNumMap, String date) throws BusinessException, IOException {
-        Map<String, Object> requestBodyMap = new HashMap<>();
-        requestBodyMap.put("cve_num", cveNumMap);
-        requestBodyMap.put("date", date);
-        String requestBodyString = JSON.toJSONString(requestBodyMap);
-        log.info("触发cve生成安全公告请求参数: {}", requestBodyString);
-        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("trigger-query-cve-security-bulletin");
-        try (Response response = HttpRequestUtil.postResponse(jenkinsJobConfig.getJenkinsUrl(), requestBodyString)) {
-            if (response.code() != 200) {
-                throw new BusinessException("请求异常", 400);
-            }
-            String responseString = response.body().string();
-            Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {
-            });
-            log.info("触发cve生成安全公告返回结果: {}", responseMap);
-            String code = responseMap.get("code").toString();
-            String message = responseMap.get("message").toString();
-            if (!code.equals("200") || !message.equals("success")) {
-                throw new BusinessException("请求异常", 400);
-            }
-        }
-    }
-
-    /**
-     * 生成缺陷公告
-     * @param reviewId
-     * @param userId
-     * @return
-     */
-    @Override
-    public MultiResponse generateBugfixNotice(String reviewId, String userId) {
-        List<String> reviewIdList = Arrays.stream(reviewId.split(","))
-                .collect(Collectors.toList());
-        for (String reviewIdString : reviewIdList) {
-            ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewIdString);
-            if (!userId.equals(reviewInfo.getCreatorId())) {
-                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + "Modification failed, no permission");
-            }
-        }
-        List<CveAndBugfixModel> bugfixModelList = openEulerJenkinsOperation.queryFromInterfaceBugfixListByReviewIdList(reviewIdList, "defect-manger");
-        if (CollectionUtils.isEmpty(bugfixModelList)) {
-            return new MultiResponse().code(400).message("无可发布缺陷公告");
-        }
-        Map<String, List<CveAndBugfixModel>> productMap = bugfixModelList.stream()
-                .collect(Collectors.groupingBy(CveAndBugfixModel::getReviewId));
-        Set<String> issueSet = bugfixModelList.stream().map(CveAndBugfixModel::getIssueId).collect(Collectors.toSet());
-        CompletableFuture.runAsync(() -> {
-            try {
-                for (String reviewIdString : reviewIdList) {
-                    updateBugfixNoticeResult(reviewIdString, JobStatus.EXECUTE_SUCCESS, userId, productMap);
-                }
-                //触发Bugfix生成公告
-                this.triggerBugfixSecurityBulletin(issueSet);
-            } catch (Exception e) {
-                for (String reviewIdString : reviewIdList) {
-                    updateBugfixNoticeResult(reviewIdString, JobStatus.EXECUTE_FAILED, userId, productMap);
-                }
-            }
-        });
-        return new MultiResponse().message("success").code(200).result(JobStatus.EXECUTE_SUCCESS);
-    }
-
-    private void updateBugfixNoticeResult(String reviewIdString, String status, String userId, Map<String, List<CveAndBugfixModel>> productMap) {
-        // 更新生成公告结果
-        openEulerJenkinsOperation.generateBugfixSafeNoticeResult(reviewIdString, status);
-        // 记录操作历史
-        List<CveAndBugfixModel> cveAndBugfixModelList = productMap.get(reviewIdString);
-        Set<String> issueSet = cveAndBugfixModelList != null && !cveAndBugfixModelList.isEmpty() ?
-                cveAndBugfixModelList.stream().map(CveAndBugfixModel::getIssueId).collect(Collectors.toSet()) :
-                Collections.emptySet();
-        String message = "执行生成缺陷公告,包含缺陷：" + (issueSet.isEmpty() ? "无" : String.join(",", issueSet));
-        publishreviewDelegateImpl.saveReviewHistory(reviewIdString, message, userId, status);
-    }
-
-
-    /**
-     * 调用接口触发Bugfix生成安全公告
-     */
-    public void triggerBugfixSecurityBulletin(Set<String> issueSet) throws BusinessException, IOException {
-        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("trigger-query-bugfix-security-bulletin");
-        Map<String, Object> requestBodyMap = new HashMap<>();
-        requestBodyMap.put("issue_number", issueSet);
-        String requestBodyString = JSON.toJSONString(requestBodyMap);
-        Response response = HttpRequestUtil.postResponse(jenkinsJobConfig.getJenkinsUrl(), requestBodyString);
-        if (response.body() == null) {
-            throw new BusinessException("请求异常", 400);
-        }
-        String responseString = response.body().string();
-        Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {
-        });
-        String data = JSON.toJSONString(responseMap.get("data"));
-        log.info("触发defect-manger中Bugfix生成安全公告返回结果: {}", data);
-        if (StringUtils.isBlank(data)) {
-            throw new BusinessException("请求异常", 400);
-        }
-    }
-
-    /**
-     * 发布公告
-     * @param reviewId
-     * @param userId
-     * @return
-     */
-    @Override
-    public MultiResponse releaseNotice(String reviewId, String userId) {
-        List<String> reviewIdList = Arrays.stream(reviewId.split(","))
-                .collect(Collectors.toList());
-        List<ReviewInfoModel> reviewInfoList = new ArrayList<>();
-        for (String reviewIdString : reviewIdList) {
-            ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewIdString);
-            if (!userId.equals(reviewInfo.getCreatorId())) {
-                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + "Modification failed, no permission");
-            }
-            reviewInfoList.add(reviewInfo);
-        }
-
-        try {
-            //触发发布公告
-            this.triggerReleaseCveSecurityBulletin();
-            for (ReviewInfoModel reviewInfoModel : reviewInfoList) {
-                updateReleaseCveSafeNoticeResult(reviewInfoModel.getId(), JobStatus.EXECUTE_SUCCESS, userId);
-                // 版本公示链接 issue状态改为关闭
-                this.closeIssue(reviewInfoModel);
-            }
-            return new MultiResponse().message("success").code(200).result(JobStatus.EXECUTE_SUCCESS);
-        } catch (Exception e) {
-            for (ReviewInfoModel reviewInfoModel : reviewInfoList) {
-                updateReleaseCveSafeNoticeResult(reviewInfoModel.getId(), JobStatus.EXECUTE_FAILED, userId);
-            }
-            return new MultiResponse().message("fail").code(500).result(JobStatus.EXECUTE_FAILED);
-        }
-
-    }
-
-    private void updateReleaseCveSafeNoticeResult(String reviewIdString, String status, String userId) {
-        // 发布公告地址
-        Map<String, Object> releaseSafeNoticeAddressMap = new HashMap();
-        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("release-email-url-prefix");
-        releaseSafeNoticeAddressMap.put("cve", jenkinsJobConfig.getJenkinsUrl() + "zh/security/security-bulletins/");
-        releaseSafeNoticeAddressMap.put("bugfix", jenkinsJobConfig.getJenkinsUrl() + "zh/security/bug-bulletins/");
-        openEulerJenkinsOperation.updateReleaseSafeNoticeResultDetails(reviewIdString, JSON.toJSONString(releaseSafeNoticeAddressMap));
-        // 更新生成公告结果
-        openEulerJenkinsOperation.updateReleaseSafeNoticeResult(reviewIdString, status);
-        // 记录操作历史
-        publishreviewDelegateImpl.saveReviewHistory(reviewIdString, "执行发布公告", userId, status);
-    }
-
-    /**
-     * 触发cve发布安全公告
-     */
-    public void triggerReleaseCveSecurityBulletin() throws BusinessException, IOException {
-        Map<String, String> requestBodyMap = new HashMap<>();
-        PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId("openeuler");
-        requestBodyMap.put("username", publishConfig.getReleaseCveSecurityBulletinKey());
-        requestBodyMap.put("password", SecurityManagerUtil.decrypt(publishConfig.getReleaseCveSecurityBulletinValue()));
-        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("trigger-release-cve-security-bulletin");
-        try (Response response = HttpRequestUtil.postResponse(jenkinsJobConfig.getJenkinsUrl(), requestBodyMap)) {
-            if (response.code() != 200) {
-                throw new BusinessException("请求异常", 400);
-            }
-            String responseString = response.body().string();
-            Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {
-            });
-            log.info("触发cve发布安全公告返回结果: {}", responseMap);
-            String success = responseMap.get("success").toString();
-            if (!success.equals("true")) {
-                throw new BusinessException("请求异常", 400);
-            }
-        }
-    }
-
-    /**
-     * cvrf转化csaf
-     * @param reviewId
-     * @param userId
-     * @return
-     */
-    @Override
-    public MultiResponse fileArchive(String reviewId, String userId) {
-        List<String> reviewIdList = Arrays.stream(reviewId.split(","))
-                .collect(Collectors.toList());
-        for (String reviewIdString : reviewIdList) {
-            ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewIdString);
-            if (!userId.equals(reviewInfo.getCreatorId())) {
-                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + "Modification failed, no permission");
-            }
-            JenkinsJobExecStatusModel jobExecStatus =
-                    openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewIdString);
-            // 执行中 不继续执行
-            if (JobStatus.EXECUTING.equals(jobExecStatus.getFileArchiveStatus())) {
-                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + jobExecStatus.getFileArchiveStatus());
-            }
-            openEulerJenkinsOperation.updateFileArchiveStatus(reviewIdString, JobStatus.EXECUTING);
-        }
-
-        CompletableFuture.runAsync(() -> {
-            try {
-                // 触发执行cvrf转化csaf
-                this.triggerFileArchive();
-                for (String reviewIdString : reviewIdList) {
-                    updateFileArchiveDetails(reviewIdString, JobStatus.EXECUTE_SUCCESS, userId);
-                }
-            } catch (Exception e) {
-                log.error("触发执行cvrf转化csaf异常:", e);
-                for (String reviewIdString : reviewIdList) {
-                    updateFileArchiveDetails(reviewIdString, JobStatus.EXECUTE_FAILED, userId);
-                }
-            }
-        });
-        return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
-    }
-
-    private void updateFileArchiveDetails(String reviewIdString, String status, String userId) {
-        // 更新文件归档结果状态
-        openEulerJenkinsOperation.updateFileArchiveStatus(reviewIdString, status);
-        // 记录操作历史
-        publishreviewDelegateImpl.saveReviewHistory(reviewIdString, "cvrf转化csaf", userId, status);
-    }
-
-    /**
-     * 触发执行cvrf转化csaf
-     */
-    public void triggerFileArchive() throws Exception {
-        MultiResponse multiResponse = vulnerabilityClient.downloadUpdateFile();
-        if (Objects.isNull(multiResponse) || multiResponse.getCode() != 200){
-            throw new BusinessException("请求异常", 400);
-        }
-    }
-
-    /**
-     * 执行文件归档
-     * @param reviewId
-     * @param userId
-     * @return
-     */
-    @Override
-    public MultiResponse executeFileArchive(String reviewId, String userId) {
-        List<String> reviewIdList = Arrays.stream(reviewId.split(","))
-                .collect(Collectors.toList());
-        for (String reviewIdString : reviewIdList) {
-            ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewIdString);
-            if (!userId.equals(reviewInfo.getCreatorId())) {
-                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + "Modification failed, no permission");
-            }
-            JenkinsJobExecStatusModel jobExecStatus =
-                    openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewIdString);
-            // 执行中 不继续执行
-            if (JobStatus.EXECUTING.equals(jobExecStatus.getExecuteFileArchiveStatus())) {
-                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + jobExecStatus.getExecuteFileArchiveStatus());
-            }
-            openEulerJenkinsOperation.updateExecuteFileArchiveStatus(reviewIdString, JobStatus.EXECUTING);
-        }
-
-        CompletableFuture.runAsync(() -> {
-            try {
-                if ("prod".equals(environment)) {
-                    triggerFileArchiveInProduction();
-                }
-                reviewIdList.forEach(reviewIdString -> updateExecuteFileArchiveDetails(reviewIdString, JobStatus.EXECUTE_SUCCESS, userId));
-            } catch (Exception e) {
-                log.error("触发执行文件归档异常:", e);
-                reviewIdList.forEach(reviewIdString -> updateExecuteFileArchiveDetails(reviewIdString, JobStatus.EXECUTE_FAILED, userId));
-            }
-
-            // 执行发布归档
-            for (String reviewIdString : reviewIdList) {
-                try {
-                    this.publishArchive(reviewIdString, userId);
-                } catch (Exception e) {
-                    log.error("执行发布归档异常:{}", e.getMessage());
-                }
-            }
-        });
-        return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
-    }
-
-    public void triggerFileArchiveInProduction() {
-        try {
-            this.triggerExecuteFileArchiveCvrf();
-        } catch (Exception e) {
-            log.error("执行文件归档-cvrf异常:{}", e.getMessage());
-        }
-        try {
-            this.triggerExecuteFileArchiveOsv();
-        } catch (Exception e) {
-            log.error("执行文件归档-osv异常:{}", e.getMessage());
-        }
-    }
-
-    // 触发执行文件归档-cvrf
-    public void triggerExecuteFileArchiveCvrf() throws Exception {
-        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("execute-file-archive-cvrf");
-        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(jenkinsJobConfig.getJenkinsUrl() + "buildWithParameters")
-                .queryParam("token", SecurityManagerUtil.decrypt(jenkinsJobConfig.getTokenName()))
-                .queryParam("server", jenkinsJobConfig.getJenkinsMateUrl())
-                .queryParam("bucketname", "openeuler-cve-cvrf")
-                .queryParam("filename", "index.txt,update_fixed.txt")
-                .queryParam("ipaddr", jenkinsJobConfig.getJenkinsMateAddr());
-        String jenkinsUrl = builder.toUriString();
-
-        Response response = HttpRequestUtil.getResponse(jenkinsUrl);
-        if (response.code() != ResponseEnum.JENKINS_HTTP_OK.getCode()) {
-            throw new BusinessException("jenkins任务调用失败，请核对jenkins任务相关配置", response.code());
-        }
-    }
-
-    // 触发执行文件归档-csaf
-    public void triggerExecuteFileArchiveCsaf() throws Exception {
-        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("execute-file-archive-csaf");
-        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(jenkinsJobConfig.getJenkinsUrl() + "buildWithParameters")
-                .queryParam("token", SecurityManagerUtil.decrypt(jenkinsJobConfig.getTokenName()))
-                .queryParam("server", jenkinsJobConfig.getJenkinsMateUrl())
-                .queryParam("bucketname", "openeuler-cve-csaf")
-                .queryParam("filename", "index.txt,update_fixed.txt")
-                .queryParam("ipaddr", jenkinsJobConfig.getJenkinsMateAddr());
-        String jenkinsUrl = builder.toUriString();
-
-        Response response = HttpRequestUtil.getResponse(jenkinsUrl);
-        if (response.code() != ResponseEnum.JENKINS_HTTP_OK.getCode()) {
-            throw new BusinessException("jenkins任务调用失败，请核对jenkins任务相关配置", response.code());
-        }
-    }
-
-    // 触发执行文件归档-osv
-    public void triggerExecuteFileArchiveOsv() throws Exception {
-        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("execute-file-archive-osv");
-        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(jenkinsJobConfig.getJenkinsUrl() + "buildWithParameters")
-                .queryParam("token", SecurityManagerUtil.decrypt(jenkinsJobConfig.getTokenName()))
-                .queryParam("server", jenkinsJobConfig.getJenkinsMateUrl())
-                .queryParam("bucketname", "openeuler-cve-cvrf")
-                .queryParam("filename", "all.json,update_osv.txt")
-                .queryParam("ipaddr", jenkinsJobConfig.getJenkinsMateAddr());
-        String jenkinsUrl = builder.toUriString();
-
-        Response response = HttpRequestUtil.getResponse(jenkinsUrl);
-        if (response.code() != ResponseEnum.JENKINS_HTTP_OK.getCode()) {
-            throw new BusinessException("jenkins任务调用失败，请核对jenkins任务相关配置", response.code());
-        }
-    }
-
-    private void updateExecuteFileArchiveDetails(String reviewIdString, String status, String userId) {
-        // 文件归档地址
-        Map<String, Object> fileArchiveMap = new HashMap();
-        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("release-repo-url-prefix");
-        fileArchiveMap.put("CVRF", jenkinsJobConfig.getJenkinsUrl() + "security/data/cvrf/");
-        fileArchiveMap.put("CSAF", jenkinsJobConfig.getJenkinsUrl() + "security/data/csaf/");
-        fileArchiveMap.put("OSV", jenkinsJobConfig.getJenkinsUrl() + "security/data/osv/");
-        openEulerJenkinsOperation.updateFileArchiveDetails(reviewIdString, JSON.toJSONString(fileArchiveMap));
-        // 更新执行文件归档结果状态
-        openEulerJenkinsOperation.updateExecuteFileArchiveStatus(reviewIdString, status);
-        // 记录操作历史
-        publishreviewDelegateImpl.saveReviewHistory(reviewIdString, "执行文件归档", userId, status);
-    }
-
-    /**
-     * 执行tag
-     * @param executeTagModel
-     * @param userId
-     * @return
-     */
-    @Override
-    public MultiResponse executeTag(ExecuteTagModel executeTagModel, String userId) {
-        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(executeTagModel.getReviewId());
-        if (!userId.equals(reviewInfo.getCreatorId())) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
-        if (!YesOrNoEnum.YES.getCode().equals(reviewInfo.getHasTag())) {
-            return new MultiResponse().code(400).message("tag status error");
-        }
-        if (!"add-everything".equals(executeTagModel.getTagType()) && !"add-epol".equals(executeTagModel.getTagType())) {
-            return new MultiResponse().code(400).message("tagType error");
-        }
-        JenkinsJobExecStatusModel jobExecStatus = openEulerJenkinsOperation.queryJenkinsJobExecStatus(executeTagModel.getReviewId());
-        if (JobStatus.EXECUTING.equals(jobExecStatus.getTagStatus())) {
-            return new MultiResponse().message("success").code(200).result(jobExecStatus.getTagStatus());
-        }
-
-        String operateTime = platformReleaseOperation.queryReleaseOperateTime(executeTagModel.getReviewId());
-        if (StringUtils.isEmpty(operateTime)) {
-            return new MultiResponse().code(400).message("release operate time is null");
-        }
-        DateTimeFormatter inputFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-        DateTimeFormatter outputFormatter = DateTimeFormatter.ofPattern("yyyyMMdd");
-        LocalDateTime dateTime = LocalDateTime.parse(operateTime, inputFormatter);
-        String formattedDate = dateTime.format(outputFormatter);
-
-        String versionNumSub = reviewInfo.getVersionNumSub();
-        String tagName = versionNumSub + "-update-" + formattedDate;
-        String project = versionNumSub.replace("-", ":");
-        TestingRepoModel repoModel;
-        if ("add-everything".equals(executeTagModel.getTagType())) {
-            repoModel = openEulerJenkinsOperation.queryTestingRepoByReviewIdAndType(executeTagModel.getReviewId(), "standard");
-        } else {
-            project += ":Epol";
-            repoModel = openEulerJenkinsOperation.queryTestingRepoByReviewIdAndType(executeTagModel.getReviewId(), "epol");
-        }
-        if (ObjectUtils.isEmpty(repoModel)) {
-            return new MultiResponse().code(400).message("测试repo源不存在");
-        }
-        String file = repoModel.getRepoUrl() + versionNumSub + "-package-commit.txt";
-
-        try {
-
-            JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("execute-tag-jenkins-url");
-
-            if (!"prod".equals(environment)) {
-                executeTagModel.setTagPackage("perl-Mojolicious");
-            }
-
-            UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(jenkinsJobConfig.getJenkinsUrl() + "buildWithParameters")
-                    .queryParam("token", SecurityManagerUtil.decrypt(jenkinsJobConfig.getTokenName()))
-                    .queryParam("tag_manage_type", "add")
-                    .queryParam("tag_name", tagName)
-                    .queryParam("project", project)
-                    .queryParam("branch", versionNumSub)
-                    .queryParam("pkgs", executeTagModel.getTagPackage())
-                    .queryParam("source", "commitid")
-                    .queryParam("file", file);
-            String jenkinsUrl = builder.toUriString();
-
-            Response response = HttpRequestUtil.getResponse(jenkinsUrl);
-            if (response.code() != ResponseEnum.JENKINS_HTTP_OK.getCode()) {
-                throw new BusinessException("jenkins任务调用失败，请核对jenkins任务相关配置", response.code());
-            }
-            Map<String, Object> tagDetailByReviewId = openEulerJenkinsOperation.getTagDetailByReviewId(executeTagModel.getReviewId());
-            Object tagDetails = tagDetailByReviewId.get("tagDetails");
-            JSONObject jsonObject = new JSONObject();
-            if (tagDetails != null) {
-                jsonObject = JSON.parseObject(tagDetails.toString());
-            }
-            int index = executeTagModel.getTagType().indexOf("-");
-            String key = executeTagModel.getTagType().substring(index + 1);
-            jsonObject.put(key, tagName);
-            openEulerJenkinsOperation.updateTagDetail(executeTagModel.getReviewId(), JSON.toJSONString(jsonObject));
-            openEulerJenkinsOperation.updateTagStatus(executeTagModel.getReviewId(), JobStatus.EXECUTE_SUCCESS);
-            publishreviewDelegateImpl.saveReviewHistory(executeTagModel.getReviewId()
-                    , "执行tag：" + executeTagModel.getTagType(), userId, JobStatus.EXECUTE_SUCCESS);
-            return new MultiResponse().message("success").code(200).result(JobStatus.EXECUTE_SUCCESS);
-        } catch (Exception e) {
-            openEulerJenkinsOperation.updateTagStatus(executeTagModel.getReviewId(), JobStatus.EXECUTE_FAILED);
-            publishreviewDelegateImpl.saveReviewHistory(executeTagModel.getReviewId()
-                    , "执行tag：" + executeTagModel.getTagType(), userId, JobStatus.EXECUTE_FAILED);
-            return new MultiResponse().message("fail").code(500).result(JobStatus.EXECUTE_FAILED);
-        }
-    }
-
-    /**
-     * 更新发布公告状态
-     * @param reviewId
-     * @param userId
-     * @return
-     */
-    @Override
-    public MultiResponse updateNoticeStatus(String reviewId, String userId) {
-        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
-        if (!userId.equals(reviewInfo.getCreatorId())) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
-        CompletableFuture.runAsync(() -> {
-            List<CveAndBugfixModel> cveModels = openEulerJenkinsOperation.queryAllCveList(reviewId);
-            List<String> issueIdList = new ArrayList<>();
-            for (CveAndBugfixModel cveModel : cveModels) {
-                String noticeStatus = openeulerjenkinsDelegateImpl.getCVEProductPackageList(reviewInfo.getVersionNum(), cveModel.getIssueTitle(), cveModel.getSoftware());
-                if (StringUtils.isNotBlank(noticeStatus) && "已发布公告".equals(noticeStatus)) {
-                    issueIdList.add(cveModel.getIssueId());
-                }
-            }
-            if (CollectionUtils.isNotEmpty(issueIdList)) {
-                openEulerJenkinsOperation.updateNoticeStatusByIssueId(issueIdList, reviewId, "已发布");
-            }
-        });
-        return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
-    }
-
-    /**
-     * 更新转测源码包
-     * @param reviewId
-     * @param userId
-     * @return
-     */
-    @Override
-    public MultiResponse updateSourceCode(String reviewId, String userId) {
-        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
-        if (!userId.equals(reviewInfo.getCreatorId())) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
-        // 操作测试repo未执行成功 不继续执行
-        JenkinsJobExecStatusModel jobExecStatus = openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
-        if (!JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getCreateOrUpdateRepo())) {
-            return new MultiResponse().code(400).message("测试repo操作未执行成功，请等待测试repo操作执行成功后再进行操作");
-        }
-        // rpm源码包
-        List<TestingRepoModel> testingRepoModelList = openEulerJenkinsOperation.queryTestingRepoInfo(reviewId);
-        List<String> publishFileList = new ArrayList<>();
-        if (CollectionUtils.isNotEmpty(testingRepoModelList)) {
-            for (TestingRepoModel testingRepoModel : testingRepoModelList) {
-                if (StringUtils.isNotBlank(testingRepoModel.getRepoUrl())) {
-                    String url = testingRepoModel.getRepoUrl() + "source/Packages/";
-                    JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("operate-repo-url-prefix");
-                    if (url.contains(jenkinsJobConfig.getJenkinsUrl())) {
-                        url = url.replace(jenkinsJobConfig.getJenkinsUrl(), jenkinsJobConfig.getJenkinsMateUrl());
-                    }
-                    List<String> publishFiles = FileFromRepoUtil.getFilesByUrl(url, "openeuler");
-                    publishFileList.addAll(publishFiles);
-                }
-            }
-        }
-
-        List<CveAndBugfixModel> cveAndBugfixModelList = openEulerJenkinsOperation.queryAcceptCveAndBugfix(reviewId);
-        for (CveAndBugfixModel cveAndBugfixModel : cveAndBugfixModelList) {
-            String software = cveAndBugfixModel.getSoftware();
-            if (StringUtils.isNotBlank(software)) {
-                String sourceCode = platformReleaseOperation.querySourceCodeBySoftware(software);
-                if (StringUtils.isNotBlank(sourceCode)) {
-                    software = sourceCode;
-                }
-                String finalSoftware = software;
-                String sourceCodeTestName = publishFileList.stream()
-                        .filter(publishFile -> publishFile.replace(".rpm", "").contains(finalSoftware))
-                        .findFirst() // 获取第一个匹配的文件名
-                        .orElse(""); // 如果没有找到匹配的文件名，返回空字符串
-                if (StringUtils.isNotBlank(sourceCodeTestName)) {
-                    platformReleaseOperation.updateSourceCode(cveAndBugfixModel.getId(), sourceCodeTestName);
-                }
-            }
-        }
-
-        return new MultiResponse().code(200).message("success");
-    }
-
-    /**
-     * 确认cve公告
-     * @param reviewId
-     * @param userId
-     * @return
-     */
-    @Override
-    public MultiResponse confirmCveNotice(String reviewId, String userId) {
-        List<String> reviewIdList = Arrays.stream(reviewId.split(","))
-                .collect(Collectors.toList());
-        for (String reviewIdString : reviewIdList) {
-            ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewIdString);
-            if (!userId.equals(reviewInfo.getCreatorId())) {
-                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + "Modification failed, no permission");
-            }
-            JenkinsJobExecStatusModel jobExecStatus = openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewIdString);
-            // 生成cve公告未执行成功 不继续执行
-            if (!JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getGenerateSafeNoticeResult())) {
-                return new MultiResponse().code(400).message(reviewInfo.getVersionNum() + "生成cve公告未执行成功，请执行生成cve公告操作执行成功后再进行操作");
-            }
-            // 执行中 不继续执行
-            if (JobStatus.EXECUTING.equals(jobExecStatus.getConfirmCveNoticeStatus())) {
-                return new MultiResponse().message("success").code(200).result(jobExecStatus.getConfirmCveNoticeStatus());
-            }
-        }
-
-        CompletableFuture.runAsync(() -> {
-            try {
-                //触发确认cve公告
-                if ("prod".equals(environment)) {
-                    this.triggerConfirmCveNotice();
-                }
-
-                for (String reviewIdString : reviewIdList) {
-                    updateConfirmCveNotice(reviewIdString, JobStatus.EXECUTE_SUCCESS, userId);
-                }
-            } catch (Exception e) {
-                for (String reviewIdString : reviewIdList) {
-                    updateConfirmCveNotice(reviewIdString, JobStatus.EXECUTE_FAILED, userId);
-                }
-            }
-        });
-        return new MultiResponse().message("success").code(200).result(JobStatus.EXECUTE_SUCCESS);
-    }
-
-    private void updateConfirmCveNotice(String reviewIdString, String status, String userId) {
-        // 更新确认cve公告结果
-        openEulerJenkinsOperation.updateConfirmCveNoticeResult(reviewIdString, status);
-        // 记录操作历史
-        publishreviewDelegateImpl.saveReviewHistory(reviewIdString, "执行确认cve公告", userId, status);
-    }
-
-
-    /**
-     * 触发确认cve公告
-     */
-    public void triggerConfirmCveNotice() throws Exception {
-        Map<String, Object> requestBodyMap = new HashMap<>();
-        String requestBodyString = JSON.toJSONString(requestBodyMap);
-        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("trigger-confirm-cve-notice");
-        try (Response response = HttpRequestUtil.postResponse(jenkinsJobConfig.getJenkinsUrl(), requestBodyString)) {
-            if (response.code() != 200 || response.body() == null) {
-                throw new BusinessException("请求异常", 400);
-            }
-            String responseString = response.body().string();
-            Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {
-            });
-            log.info("触发确认cve公告返回结果: {}", responseMap);
-        }
     }
 }

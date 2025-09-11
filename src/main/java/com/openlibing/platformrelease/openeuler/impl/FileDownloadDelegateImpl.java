@@ -5,7 +5,6 @@ import com.openlibing.platformrelease.common.utils.GiteeUtil;
 import com.openlibing.platformrelease.openeuler.entity.model.*;
 import com.openlibing.platformrelease.openeuler.entity.po.GiteeRepoPermissionPO;
 import com.openlibing.platformrelease.openeuler.entity.po.JenkinsJobConfig;
-import com.openlibing.platformrelease.openeuler.entity.po.RadiaTestPO;
 import com.openlibing.platformrelease.openeuler.entity.po.ReviewMaterialPO;
 import com.openlibing.platformrelease.openeuler.enums.ProjectName;
 import com.openlibing.platformrelease.openeuler.enums.SundryConstantName;
@@ -308,9 +307,6 @@ public class FileDownloadDelegateImpl {
         // 测试repo的信息
         List<TestingRepoModel> repoInfos = openEulerJenkinsOperation.queryTestingRepoInfo(reviewId);
         String repoTable = getMarkdownRepoTable(repoInfos);
-        // radiaTest测试结果
-        List<RadiaTestPO> radiaTestInfo = openEulerJenkinsOperation.queryRadiaTestResult(reviewId);
-        String testTable = getMarkdownTestTable(radiaTestInfo);
         // 评审领域信息
         List<ReviewFieldInReviewModel> reviewFields = publishreviewDelegate.queryReviewFields(reviewId);
         String reviewTable = getMarkdownReviewTable(reviewFields);
@@ -327,7 +323,6 @@ public class FileDownloadDelegateImpl {
                 .replace("{cveList}", cveTable)
                 .replace("{bugfixList}", bugfixTable)
                 .replace("{repoList}", repoTable)
-                .replace("{radiaTestList}", testTable)
                 .replace("{reviewList}", reviewTable)
                 .replace("{reviewContent}", reviewContent)
                 .replace("{mainReviewer}", list.get(0))
@@ -361,24 +356,6 @@ public class FileDownloadDelegateImpl {
                 sb.append(" | ").append(String.join("；", userNames));
                 sb.append(" | ").append(String.join("；", comments)).append(" |\n");
             }
-        }
-        return sb.toString();
-    }
-
-    /**
-     * 构造radiaTest信息表--markdown
-     *
-     * @param radiaTests 测试信息
-     * @return 测试信息表
-     */
-    private String getMarkdownTestTable(List<RadiaTestPO> radiaTests) {
-        if (CollectionUtils.isEmpty(radiaTests)) {
-            return "";
-        }
-        StringBuilder sb = new StringBuilder();
-        for (RadiaTestPO item : radiaTests) {
-            sb.append("| ").append(item.getTestType());
-            sb.append(" | ").append(item.getTestResultUrl()).append(" |\n");
         }
         return sb.toString();
     }

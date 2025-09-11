@@ -3,7 +3,6 @@ package com.openlibing.platformrelease.openeuler.impl;
 import com.alibaba.fastjson2.JSONObject;
 import com.openlibing.platformrelease.common.utils.CSVInjection;
 import com.openlibing.platformrelease.common.utils.FileFromRepoUtil;
-import com.openlibing.platformrelease.common.utils.PermissionsVerifyUtil;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.*;
 import com.openlibing.platformrelease.openeuler.entity.model.lts.LtsReviewRoundMilestoneModel;
@@ -109,13 +108,8 @@ public class ExportDelegateImpl {
      */
     public byte[] exportAllCveAndBugfixAll(String reviewId, String userId, Boolean hasFailMsg) {
         Workbook workbook = new XSSFWorkbook();
-        List<String> reviewIdList;
-        if (reviewId.contains(",")) {
-            reviewIdList = Arrays.asList(reviewId.split(","));
-        } else {
-            reviewIdList = new ArrayList<>();
-            reviewIdList.add(reviewId);
-        }
+        List<String> reviewIdList = Arrays.stream(reviewId.split(","))
+                .toList();
         int sheetNum = 1;
         for (String reviewIdString : reviewIdList) {
             sheetNum = this.setWorkbook(reviewIdString, workbook, sheetNum, hasFailMsg);
@@ -360,9 +354,6 @@ public class ExportDelegateImpl {
      * @return
      */
     public byte[] exportProblemSolve(QueryProblemSolveModel queryInfo, String userId) {
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-            return null;
-        }
         List<LtsReviewRoundMilestoneModel> milestoneModelList = ltsRoundOperation.queryRoundMilestoneList(queryInfo.getRoundId());
         if (org.springframework.util.CollectionUtils.isEmpty(milestoneModelList)) {
             return null;
@@ -537,9 +528,6 @@ public class ExportDelegateImpl {
      * @return
      */
     public byte[] exportPlatformCveOrBugfixSumList(PlatformBoardQueryModel queryModel, String userId) {
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-            return null;
-        }
         // 验证时间范围
         MultiResponse timeRangeValidationResponse = platformboardDelegate.validateTimeRange(queryModel);
         if (timeRangeValidationResponse != null) {
@@ -614,10 +602,6 @@ public class ExportDelegateImpl {
      * @return
      */
     public byte[] exportBugFixesList(PlatformBoardQueryModel queryModel, String userId) {
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-            return null;
-        }
-
         MultiResponse timeRangeValidationResponse = platformboardDelegate.validateTimeRange(queryModel);
         if (timeRangeValidationResponse != null) {
             return null;
@@ -688,9 +672,6 @@ public class ExportDelegateImpl {
      * @return
      */
     public byte[] exportSigProportionList(PlatformBoardQueryModel queryModel, String userId) {
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-            return null;
-        }
         // 验证时间范围
         MultiResponse timeRangeValidationResponse = platformboardDelegate.validateTimeRange(queryModel);
         if (timeRangeValidationResponse != null) {

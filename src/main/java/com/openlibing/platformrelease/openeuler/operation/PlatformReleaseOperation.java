@@ -31,36 +31,6 @@ public class PlatformReleaseOperation {
     private SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
 
     /**
-     * 保存责任田
-     * @param responsibilityModel
-     * @return
-     */
-    public ResponsibilityModel saveResponsibility(ResponsibilityModel responsibilityModel) {
-        if (!ObjectUtils.isEmpty(responsibilityModel)) {
-            responsibilityModel.setCreateTime(dateFormat.format(new Date()));
-            responsibilityModel.setIsDelete(0);
-            responsibilityModel.setId(mongoTemplate.save(responsibilityModel, PublishReviewCollectionName.RELEASE_RESPONSIBILITY).getId());
-        }
-        return responsibilityModel;
-    }
-
-    /**
-     * 新增责任田
-     * @param modelList
-     * @return
-     */
-    public void insertResponsibility(List<ResponsibilityModel> modelList) {
-        if (CollectionUtils.isNotEmpty(modelList)) {
-            for (ResponsibilityModel responsibilityModel : modelList) {
-                responsibilityModel.setCreateTime(dateFormat.format(new Date()));
-                responsibilityModel.setIsDelete(0);
-            }
-            mongoTemplate.remove(new Query(), PublishReviewCollectionName.RELEASE_RESPONSIBILITY);
-            mongoTemplate.insert(modelList, PublishReviewCollectionName.RELEASE_RESPONSIBILITY);
-        }
-    }
-
-    /**
      * 根据仓库名称 查询责任田名称
      * @param warehouseName
      * @return
@@ -152,27 +122,6 @@ public class PlatformReleaseOperation {
             model.setIsDelete(0);
             mongoTemplate.insert(model, PublishReviewCollectionName.RELEASE_TRANSFER_TEST_EMAIL_HISTORY);
         }
-    }
-
-    /**
-     * 查询时间范围内评审单操作次数
-     * @return
-     */
-    public int queryOperateCountByTimePeriod(String startTime, String endTime, String reviewId, String content) {
-        Criteria criteria = new Criteria();
-        criteria.and("reviewId").regex(RegexUtils.escapeRegExp(reviewId), "i");
-        criteria.and("content").regex(RegexUtils.escapeRegExp(content), "i");
-        criteria.andOperator(
-                Criteria.where("operateTime").gte(startTime),
-                Criteria.where("operateTime").lte(endTime)
-        );
-        Query query = new Query(criteria);
-        List<ReviewHistoryModel> modelList = mongoTemplate.find(query, ReviewHistoryModel.class,
-                PublishReviewCollectionName.REVIEW_HISTORY);
-        if (org.springframework.util.CollectionUtils.isEmpty(modelList)) {
-            return 0;
-        }
-        return modelList.size();
     }
 
     public void updateSourceCode(String id, String sourceCodeTestName) {

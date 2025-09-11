@@ -4,7 +4,6 @@ import com.openlibing.platformrelease.openeuler.entity.model.*;
 import com.openlibing.platformrelease.openeuler.entity.po.JenkinsJobConfig;
 import com.openlibing.platformrelease.openeuler.entity.po.JenkinsJobReviewRelation;
 import com.openlibing.platformrelease.openeuler.entity.po.PublishConfig;
-import com.openlibing.platformrelease.openeuler.entity.po.RadiaTestPO;
 import com.openlibing.platformrelease.openeuler.entity.po.virusscan.VirusScanDetail;
 import com.openlibing.platformrelease.openeuler.entity.vo.CveModelVo;
 import com.openlibing.platformrelease.openeuler.enums.*;
@@ -354,15 +353,6 @@ public class OpenEulerJenkinsOperation {
 
     /**
      * 保存测试repo信息
-     *
-     * @param list TestingRepoPO list
-     */
-    public void saveTestingRepoInfo(List<TestingRepoModel> list) {
-        mongoTemplate.insert(list, PublishReviewCollectionName.TESTING_REPO_INFO);
-    }
-
-    /**
-     * 保存测试repo信息
      * @param testingRepoModel
      */
     public void insertTestingRepoInfo(TestingRepoModel testingRepoModel) {
@@ -405,18 +395,6 @@ public class OpenEulerJenkinsOperation {
         Update update = new Update();
         update.set("operations", operations);
         mongoTemplate.updateMulti(new Query(criteria), update, PublishReviewCollectionName.CVE_AND_BUGFIXES);
-    }
-
-    /**
-     * 软删除对应repo_type和repo_url
-     *
-     * @param reviewId 评审单id
-     */
-    public void deleteTestingRepoInfo(String reviewId) {
-        Query query = new Query(Criteria.where("reviewId").is(reviewId));
-        Update update = new Update();
-        update.set("isDelete", 1);
-        mongoTemplate.updateMulti(query, update, PublishReviewCollectionName.TESTING_REPO_INFO);
     }
 
     /**
@@ -527,19 +505,6 @@ public class OpenEulerJenkinsOperation {
     }
 
     /**
-     * 更新触发cve-manager生成安全公告动作状态
-     *
-     * @param reviewId 评审单id
-     * @param status   执行状态
-     */
-    public void updateGenerateSaStatus(String reviewId, String status) {
-        Query query = new Query(Criteria.where("reviewId").is(reviewId));
-        Update update = new Update();
-        update.set("generateSecurityAnnouncement", status);
-        mongoTemplate.updateFirst(query, update, PublishReviewCollectionName.JENKINS_JOB_EXEC_STATUS);
-    }
-
-    /**
      * 根据reviewId查询jenkins job执行状态
      *
      * @param reviewId reviewId
@@ -563,29 +528,10 @@ public class OpenEulerJenkinsOperation {
 
     /**
      * 保存发布文件
-     *
-     * @param files 文件
-     */
-    public void savePublishFile(List<ReviewFileItemModel> files) {
-        mongoTemplate.insert(files, PublishReviewCollectionName.REVIEW_FILES);
-    }
-
-    /**
-     * 保存发布文件
      * @param fileItemModel
      */
     public void savePublishFileModel(ReviewFileItemModel fileItemModel) {
         mongoTemplate.insert(fileItemModel, PublishReviewCollectionName.REVIEW_FILES);
-    }
-
-    /**
-     * 删除待发布文件信息
-     *
-     * @param reviewId 评审单id
-     */
-    public void removePublishFile(String reviewId) {
-        mongoTemplate.remove(Query.query(Criteria.where("reviewId").is(reviewId)),
-            PublishReviewCollectionName.REVIEW_FILES);
     }
 
     /**
@@ -648,72 +594,6 @@ public class OpenEulerJenkinsOperation {
     }
 
     /**
-     * 保存评审版本号与RadiaTest测试版本号的关系
-     *
-     * @param reviewId      评审单id
-     * @param milestoneName 里程碑名
-     */
-    public void updateMilestoneName(String reviewId, String milestoneName) {
-        Query query = new Query(Criteria.where("_id").is(reviewId));
-        Update update = new Update();
-        update.set("milestoneName", milestoneName);
-        mongoTemplate.updateFirst(query, update, PublishReviewCollectionName.REVIEW_ITEMS);
-    }
-
-    /**
-     * radia版本测试任务状态更新
-     *
-     * @param reviewId 评审单id
-     * @param status   状态信息
-     */
-    public void updateRadiaVersionTestStatus(String reviewId, String status) {
-        Query query = new Query(Criteria.where("reviewId").is(reviewId));
-        Update update = new Update();
-        update.set("radiaVersionTest", status);
-        mongoTemplate.updateFirst(query, update, PublishReviewCollectionName.JENKINS_JOB_EXEC_STATUS);
-    }
-
-    /**
-     * 保存RadiaTest AT测试的查询参数
-     *
-     * @param reviewId 评审单id
-     * @param isoUrl   镜像url
-     */
-    public void updateIsoUrl(String reviewId, String isoUrl) {
-        Query query = new Query(Criteria.where("_id").is(reviewId));
-        Update update = new Update();
-        update.set("isoUrl", isoUrl);
-        mongoTemplate.updateFirst(query, update, PublishReviewCollectionName.REVIEW_ITEMS);
-    }
-
-    /**
-     * radia at测试任务状态更新
-     *
-     * @param reviewId 评审单id
-     * @param status   状态信息
-     */
-    public void updateRadiaAtTestStatus(String reviewId, String status) {
-        Query query = new Query(Criteria.where("reviewId").is(reviewId));
-        Update update = new Update();
-        update.set("radiaAtTest", status);
-        mongoTemplate.updateFirst(query, update, PublishReviewCollectionName.JENKINS_JOB_EXEC_STATUS);
-    }
-
-    /**
-     * 重置radiaTest版本测试,生成安全公告任务状态
-     *
-     * @param reviewId 评审单id
-     */
-    public void resetRadiaTestStatus(String reviewId) {
-        Query query = new Query(Criteria.where("reviewId").is(reviewId));
-        Update update = new Update();
-        update.set("generateSecurityAnnouncement", JobStatus.CAN_EXECUTE);
-        update.set("radiaVersionTest", JobStatus.CAN_EXECUTE);
-        update.set("sendData", JobStatus.CAN_EXECUTE);
-        mongoTemplate.updateFirst(query, update, PublishReviewCollectionName.JENKINS_JOB_EXEC_STATUS);
-    }
-
-    /**
      * 拒绝所有cve和bugfix
      *
      * @param reviewId 评审单id
@@ -723,41 +603,6 @@ public class OpenEulerJenkinsOperation {
         Update update = new Update();
         update.set("operations", "refuse");
         mongoTemplate.updateMulti(query, update, PublishReviewCollectionName.CVE_AND_BUGFIXES);
-    }
-
-    /**
-     * 保存测试结果
-     *
-     * @param radiaTest radiaTestPO
-     */
-    public void saveRadiaTestResult(RadiaTestPO radiaTest) {
-        mongoTemplate.save(radiaTest, PublishReviewCollectionName.RADIA_TEST_RESULT);
-    }
-
-    /**
-     * 更新测试结果url
-     *
-     * @param reviewId 评审单id
-     * @param type     测试类型
-     * @param msg      测试信息
-     */
-    public void updateRadiaTestUrl(String reviewId, String type, String url, String msg) {
-        Query query = new Query(Criteria.where("review_id").is(reviewId).and("test_type").is(type));
-        Update update = new Update();
-        update.set("test_result_url", url);
-        update.set("test_msg", msg);
-        mongoTemplate.updateFirst(query, update, PublishReviewCollectionName.RADIA_TEST_RESULT);
-    }
-
-    /**
-     * 根据reviewId查询RadiaTest结果
-     *
-     * @param reviewId 评审单id
-     * @return RadiaTestPO
-     */
-    public List<RadiaTestPO> queryRadiaTestResult(String reviewId) {
-        Query query = new Query(Criteria.where("review_id").is(reviewId));
-        return mongoTemplate.find(query, RadiaTestPO.class, PublishReviewCollectionName.RADIA_TEST_RESULT);
     }
 
     /**

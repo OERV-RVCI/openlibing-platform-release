@@ -27,7 +27,7 @@ public class ExportController {
      * @return FileResponse
      */
     @RequestLimiter(limit = 10, timeRange = 2)
-    @RequestMapping(value = "exportAllCveAndBugfix", method = RequestMethod.POST)
+    @RequestMapping(value = "/exportAllCveAndBugfix", method = RequestMethod.POST)
     public Resource exportAllCveAndBugfix(@RequestParam(value = "reviewId") String reviewId, @RequestParam(value = "userId") String userId) {
         return new FileResponse(exportDelegate.exportAllCveAndBugfixAll(reviewId, userId, true),
                 "CVE&BUGFIX-DATA-" + new SimpleDateFormat("yyyyMMddHHmmss").format(new Date()) + ".xlsx");
@@ -39,7 +39,7 @@ public class ExportController {
      * @return FileResponse
      */
     @RequestLimiter(limit = 10, timeRange = 2)
-    @RequestMapping(value = "exportManyFrameworkCveAndBugfix", method = RequestMethod.POST)
+    @RequestMapping(value = "/exportManyFrameworkCveAndBugfix", method = RequestMethod.POST)
     public Resource exportManyFrameworkCveAndBugfix(@RequestParam(value = "manyFrameworkReviewId") String manyFrameworkReviewId, @RequestParam(value = "userId") String userId) {
         return new FileResponse(exportDelegate.exportManyFrameworkCveAndBugfix(manyFrameworkReviewId, userId, false),
                 "CVE&BUGFIX-DATA-" + new SimpleDateFormat("yyyyMMddHHmmss").format(new Date()) + ".xlsx");
@@ -52,7 +52,7 @@ public class ExportController {
      * @return
      */
     @RequestLimiter(limit = 10, timeRange = 2)
-    @RequestMapping(value = "exportProblemSolve", method = RequestMethod.POST)
+    @RequestMapping(value = "/exportProblemSolve", method = RequestMethod.POST)
     public Resource exportProblemSolve(@RequestBody QueryProblemSolveModel queryInfo, @RequestParam(value = "userId") String userId) {
         return new FileResponse(exportDelegate.exportProblemSolve(queryInfo, userId),
                 "issues-" + new SimpleDateFormat("yyyyMMddHHmmss").format(new Date()) + ".xlsx");
@@ -65,7 +65,7 @@ public class ExportController {
      * @return
      */
     @RequestLimiter(limit = 10, timeRange = 2)
-    @RequestMapping(value = "exportPlatformCveOrBugfixSumList", method = RequestMethod.POST)
+    @RequestMapping(value = "/exportPlatformCveOrBugfixSumList", method = RequestMethod.POST)
     public Resource exportPlatformCveOrBugfixSumList(@RequestBody PlatformBoardQueryModel queryModel, @RequestParam(value = "userId") String userId) {
         return new FileResponse(exportDelegate.exportPlatformCveOrBugfixSumList(queryModel, userId),
                 "cve&bugfix-" + new SimpleDateFormat("yyyyMMddHHmmss").format(new Date()) + ".xlsx");
@@ -78,7 +78,7 @@ public class ExportController {
      * @return
      */
     @RequestLimiter(limit = 10, timeRange = 2)
-    @RequestMapping(value = "exportBugFixesList", method = RequestMethod.POST)
+    @RequestMapping(value = "/exportBugFixesList", method = RequestMethod.POST)
     public Resource exportBugFixesList(@RequestBody PlatformBoardQueryModel queryModel, @RequestParam(value = "userId") String userId) {
         return new FileResponse(exportDelegate.exportBugFixesList(queryModel, userId),
                 "high-issues-" + new SimpleDateFormat("yyyyMMddHHmmss").format(new Date()) + ".xlsx");
@@ -91,7 +91,7 @@ public class ExportController {
      * @return
      */
     @RequestLimiter(limit = 10, timeRange = 2)
-    @RequestMapping(value = "exportSigProportionList", method = RequestMethod.POST)
+    @RequestMapping(value = "/exportSigProportionList", method = RequestMethod.POST)
     public Resource exportSigProportionList(@RequestBody PlatformBoardQueryModel queryModel, @RequestParam(value = "userId") String userId) {
         return new FileResponse(exportDelegate.exportSigProportionList(queryModel, userId),
                 "sig-proportion-" + new SimpleDateFormat("yyyyMMddHHmmss").format(new Date()) + ".xlsx");

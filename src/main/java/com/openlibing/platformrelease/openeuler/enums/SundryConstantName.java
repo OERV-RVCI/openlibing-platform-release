@@ -10,45 +10,9 @@ public class SundryConstantName {
     public static final String YES_TAG = "是";
 
     /**
-     * 返回码字段
-     */
-    public static final String FIELD_CODE = "code";
-
-    /**
-     * 返回消息字段
-     */
-    public static final String FIELD_MSG = "msg";
-
-    /**
-     * 返回cve字段
-     */
-    public static final String FIELD_CVE = "cve";
-
-    /**
-     * 发布任务执行开始
-     */
-    public static final String PUBLISH_START = "Start publish task success.";
-
-    /**
-     * 触发cve-manager生成安全公告body返回错误信息标签
-     */
-    public static final String GENERATE_SECURITY_ERROR_TAG = "Error";
-
-    /**
      * 返回的发布结果明细json字符串字段
      */
     public static final String FIELD_PUBLISH_RESULT_DETAIL = "publishResultDetail";
-
-    /**
-     * 文件路径节点
-     */
-    public static final String X86_64_NODE_TAG = "/x86_64/";
-
-    public static final String AARCH64_NODE_TAG = "/aarch64/";
-
-    public static final String SOURCE_NODE_TAG = "/source/";
-
-    public static final String ISSUES_NODE_TAG = "/issues/";
 
     /**
      * 下划线标签
@@ -57,54 +21,9 @@ public class SundryConstantName {
 
     public static final String MIDDLE_LINE_TAG = "-";
 
-    public static final String FIELD_ERROR_CODE = "error_code";
-
-    public static final String FIELD_ERROR_MSG = "error_msg";
-
-    /**
-     * radiaTest 类型
-     */
-    public static final String AT_TEST = "AT测试";
-
-    public static final String VERSION_TEST = "版本测试";
-
-    /**
-     * radia AT测试结果
-     */
-    public static final String AT_TEST_RESULT_PASSED = "passed";
-
-    public static final String AT_TEST_RESULT_NO_TRIGGERED = "no triggered";
-
-    public static final String AT_TEST_RESULT_FAILED = "failed";
-
-    public static final String AT_TEST_RESULT_IN_PROCESS = "in process";
-
-    /**
-     * 正在爬取
-     */
-    public static final String AT_TEST_RESULT_IN_CRAWLING = "in crawling";
-
-    public static final String MESSAGE_TAG = "message";
-
-    /**
-     * 评审通过标签
-     */
-    public static final String REVIEW_PASSED_TAG = "通过";
-
-    public static final int INDEX_SIZE_14 = 14;
-
-    public static final String ASC_TAG = "asc";
-
-    public static final String YAML_TAG = "yaml";
-
     public static final String RPM_TAG = "rpm";
 
     public static final String CVE_OPERATIONS_ACCEPT = "accept";
-
-    /**
-     * 自动发布bot
-     */
-    public static final String RELEASE_BOT = "release-bot";
 
     /**
      * 评审项状态: 00-评审中
@@ -125,55 +44,6 @@ public class SundryConstantName {
      * 评审项状态: 03-不涉及
      */
     public static final String REVIEW_ITEMS_NOT_INVOLVED = "03";
-
-    /**
-     * 字符串0
-     */
-    public static final String STR_ZERO = "0";
-    /**
-     * 字符串1
-     */
-    public static final String STR_ONE = "1";
-
-    /**
-     * 添加状态为已完成的issue
-     */
-    public static final String ISSUE_STATUS_COMPLETED = "已完成";
-
-    /**
-     * 发布成功结果
-     */
-    public static final String RESULT_SUCCESS = "success";
-
-    /**
-     * 版本测试milestone does not exist
-     */
-    public static final String MILESTONE_DOES_NOT_EXIST = "milestone does not exist";
-
-    /**
-     *  发布版本号 openEuler-22.03-LTS
-     */
-    public static final String BRANCH_OPENEULER_2203_LTS = "openEuler-22.03-LTS";
-
-    /**
-     *  发布版本号 openEuler-22.03-LTS-SP1
-     */
-    public static final String BRANCH_OPENEULER_2203_LTS_SP1 = "openEuler-22.03-LTS-SP1";
-
-    /**
-     *  发布版本号 openEuler-20.03-LTS-SP1
-     */
-    public static final String BRANCH_OPENEULER_2003_LTS_SP1 = "openEuler-20.03-LTS-SP1";
-
-    /**
-     *  发布版本号 openEuler-20.03-LTS-SP3
-     */
-    public static final String BRANCH_OPENEULER_2003_LTS_SP3 = "openEuler-20.03-LTS-SP3";
-
-    /**
-     * map负载因子
-     */
-    public static final double MAP_LOAD_FACTOR = 0.75;
 
 
     /**
@@ -205,16 +75,6 @@ public class SundryConstantName {
      * 社区版本经理
      */
     public static final String COMMUNITY_VERSION_MANAGER ="version_manager";
-
-    /**
-     * standard
-     */
-    public static final String TESTING_REPO_TYPE_STANDARD = "standard";
-
-    /**
-     * epol
-     */
-    public static final String TESTING_REPO_TYPE_EPOL = "epol";
 
     /**
      *
