@@ -2564,15 +2564,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             return new MultiResponse().message("success").code(200).result(jobExecStatus.getPushPublishBulletin());
         }
         openeulerjenkinsDelegateImpl.pushPublishBulletin(reviewId, userId);
-        this.updateJenkinsJobExecStatus(reviewId);
         return new MultiResponse().message("success").code(200).result(JobStatus.EXECUTING);
-    }
-
-    public void updateJenkinsJobExecStatus(String reviewId) {
-        openEulerJenkinsOperation.updateVirusScanStatus(reviewId, JobStatus.EXECUTE_SUCCESS);
-        openEulerJenkinsOperation.updateBinaryVulnerabilityScanStatus(reviewId, JobStatus.EXECUTE_SUCCESS);
-        openEulerJenkinsOperation.updateVerifySignatureResult(reviewId, JobStatus.EXECUTE_SUCCESS);
-        openEulerJenkinsOperation.updateExecuteSbomResult(reviewId, JobStatus.EXECUTE_SUCCESS);
     }
 
     /**

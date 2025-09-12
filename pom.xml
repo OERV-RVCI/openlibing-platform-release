@@ -43,6 +43,7 @@
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-loadbalancer</artifactId>
+            <version>4.2.1</version>
         </dependency>
         <!-- 华为云sdk相关依赖 -->
         <dependency>

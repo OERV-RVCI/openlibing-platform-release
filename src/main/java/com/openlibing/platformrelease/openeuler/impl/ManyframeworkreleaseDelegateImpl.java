@@ -48,22 +48,28 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
 
     @Autowired
     private ManyFrameworkReleaseOperation manyFrameworkReleaseOperation;
+
     @Autowired
     private ReleaseConfigurationOperation releaseConfigurationOperation;
+
     @Autowired
     private OpeneulerjenkinsDelegateImpl openeulerjenkinsDelegateImpl;
+
     @Autowired
     private OpenEulerJenkinsOperation openEulerJenkinsOperation;
+
     @Autowired
     private PlatformReleaseOperation platformReleaseOperation;
+
     @Value("${spring.profiles.active}")
     private String environment;
 
     /**
-     * 添加多架构评审单
-     * @param manyFrameworkReviewsVoModel
-     * @param userId
-     * @return
+     * 多架构发布-新建评审单
+     *
+     * @param manyFrameworkReviewsVoModel 新建评审单信息
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse addManyFrameworkReviews(ManyFrameworkReviewsVoModel manyFrameworkReviewsVoModel, String userId){
@@ -81,11 +87,13 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
             manyFrameworkReviewsModelList.add(manyFrameworkReviewsModel);
         }
         try {
+            List<String> manyFrameworkReviewIdList = new ArrayList<>();
             for (ManyFrameworkReviewsModel manyFrameworkReviewsModel : manyFrameworkReviewsModelList) {
                 String manyFrameworkReviewId = manyFrameworkReleaseOperation.addManyFrameworkReviews(manyFrameworkReviewsModel, userId);
+                manyFrameworkReviewIdList.add(manyFrameworkReviewId);
                 initJenkinsJobExecStatus(manyFrameworkReviewId);
             }
-            return new MultiResponse().code(200).message("success");
+            return new MultiResponse().code(200).message("success").result(manyFrameworkReviewIdList);
         } catch (Exception e) {
             return new MultiResponse().code(500).message("添加多架构评审单失败");
         }
@@ -94,9 +102,6 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
     // 多架构评审单参数校验
     public MultiResponse verifyManyFrameworkReviewsModel(String type, String userId, ManyFrameworkReviewsModel manyFrameworkReviewsModel) {
         try {
-            if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-                return new MultiResponse().code(400).message("Modification failed, no permission");
-            }
             if ("update".equals(type)) {
                 if (StringUtils.isEmpty(manyFrameworkReviewsModel.getId())) {
                     return new MultiResponse().code(400).message("评审单ID不能为空");
@@ -194,10 +199,11 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
     }
 
     /**
-     * 修改多架构评审单
-     * @param manyFrameworkReviewsVoModel
-     * @param userId
-     * @return
+     * 多架构发布-修改评审单
+     *
+     * @param manyFrameworkReviewsVoModel 评审单信息
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse updateManyFrameworkReviews(ManyFrameworkReviewsVoModel manyFrameworkReviewsVoModel, String userId) {
@@ -215,17 +221,15 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
     }
 
     /**
-     * 批量删除多架构评审单
-     * @param ids
-     * @param userId
-     * @return
+     * 多架构发布-删除评审单
+     *
+     * @param ids 评审单ID
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse deleteManyFrameworkReviews(String ids, String userId) {
         try {
-            if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-                throw new BusinessException("no permission", 400);
-            }
             Set<String> idSet = Arrays.stream(ids.split(","))
                     .collect(Collectors.toSet());
             for (String id : idSet) {
@@ -243,17 +247,18 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
             manyFrameworkReleaseOperation.removeJenkinsJobExecStatus(ids);
             // 删除多架构评审单CVE和Bugfix
             manyFrameworkReleaseOperation.removeCveAndBugfix(ids);
-            return new MultiResponse().message("success").code(200);
-        } catch (BusinessException e) {
-            return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
+            return new MultiResponse().message("success").code(200).result(ids);
+        } catch (Exception e) {
+            return new MultiResponse().code(500).message("删除失败");
         }
     }
 
     /**
-     * 查询多架构评审单列表
-     * @param queryModel
-     * @param userId
-     * @return
+     * 多架构发布-查询评审单列表
+     *
+     * @param queryModel 查询参数
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse queryManyFrameworkReviewsList(ManyFrameworkReviewsQueryModel queryModel, String userId) {
@@ -287,10 +292,11 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
     }
 
     /**
-     * 查询多架构评审单详情
-     * @param id
-     * @param userId
-     * @return
+     * 多架构发布-查询评审单详情
+     *
+     * @param id 评审单ID
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse queryManyFrameworkReviewsDetail(String id, String userId) {
@@ -303,15 +309,17 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
     }
 
     /**
-     * 保存CVE和Bugfix
-     * @param saveCveAndBugfixModel
-     * @param userId
-     * @return
+     * 多架构发布-保存CVE和Bugfix
+     *
+     * @param saveCveAndBugfixModel 保存CVE和Bugfix的参数
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse saveCveAndBugfix(SaveCveAndBugfixModel saveCveAndBugfixModel, String userId) {
         String manyFrameworkReviewId = saveCveAndBugfixModel.getManyFrameworkReviewId();
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
+        ManyFrameworkReviewsModel reviewInfo =  manyFrameworkReleaseOperation.queryManyFrameworkReviewsById(manyFrameworkReviewId);
+        if (!userId.equals(reviewInfo.getCreatorId())) {
             return new MultiResponse().code(400).message("Modification failed, no permission");
         }
         List<CveAndBugfixModel> cveAndBugfixModelList = saveCveAndBugfixModel.getCveAndBugfixModelList();
@@ -345,10 +353,11 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
     }
 
     /**
-     * 查询cve&bugfix列表表头数据
-     * @param queryModel
-     * @param userId
-     * @return
+     * 多架构发布-查询cve&bugfix表头
+     *
+     * @param queryModel 查询参数
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse queryCveAndBugfixHeader(ManyFrameworkCveAndBugfixHeaderModel queryModel, String userId) {
@@ -434,9 +443,10 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
     }
 
     /**
-     * 条件查询cve/bugfix
-     * @param manyFrameworkCveAndBugfixModel
-     * @return
+     * 多架构发布-查询cve&bugfix列表
+     *
+     * @param manyFrameworkCveAndBugfixModel 查询参数
+     * @return MultiResponse
      */
     @Override
     public MultiResponse queryCveAndBugfix(ManyFrameworkCveAndBugfixModel manyFrameworkCveAndBugfixModel) {
@@ -485,16 +495,17 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
     }
 
     /**
-     * 操作测试repo
-     * @param manyFrameworkJenkinsQuery
-     * @param userId
-     * @return
+     * 多架构发布-导入测试repo
+     *
+     * @param manyFrameworkJenkinsQuery 参数
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse operateTestingRepo(ManyFrameworkJenkinsQuery manyFrameworkJenkinsQuery, String userId) {
         String manyFrameworkReviewId = manyFrameworkJenkinsQuery.getManyFrameworkReviewId();
         ManyFrameworkReviewsModel reviewInfo =  manyFrameworkReleaseOperation.queryManyFrameworkReviewsById(manyFrameworkReviewId);
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
+        if (!userId.equals(reviewInfo.getCreatorId())) {
             return new MultiResponse().code(400).message("Modification failed, no permission");
         }
         if(CollectionUtils.isEmpty(manyFrameworkJenkinsQuery.getIds())) {
@@ -774,10 +785,17 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
         }
     }
 
+    /**
+     * 多架构发布-更新转测源码包
+     *
+     * @param manyFrameworkReviewId 评审单ID
+     * @param userId 用户ID
+     * @return MultiResponse
+     */
     @Override
     public MultiResponse updateSourceCode(String manyFrameworkReviewId, String userId) {
         ManyFrameworkReviewsModel reviewInfo =  manyFrameworkReleaseOperation.queryManyFrameworkReviewsById(manyFrameworkReviewId);
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
+        if (!userId.equals(reviewInfo.getCreatorId())) {
             return new MultiResponse().code(400).message("Modification failed, no permission");
         }
         // 操作测试repo未执行成功 不继续执行
@@ -825,6 +843,48 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
     }
 
     /**
+     * 多架构发布-发布决策
+     *
+     * @param releaseDecisionQuery 参数
+     * @param userId 用户ID
+     * @return MultiResponse
+     */
+    @Override
+    public MultiResponse releaseDecision(ReleaseDecisionQuery releaseDecisionQuery, String userId) {
+        String manyFrameworkReviewId = releaseDecisionQuery.getManyFrameworkReviewId();
+        ManyFrameworkReviewsModel reviewInfo =  manyFrameworkReleaseOperation.queryManyFrameworkReviewsById(manyFrameworkReviewId);
+        if (!userId.equals(reviewInfo.getDecisionMakerId())) {
+            return new MultiResponse().code(400).message("Modification failed, no permission");
+        }
+        ManyFrameworkReviewsStatusModel jobExecStatus =
+                manyFrameworkReleaseOperation.queryManyFrameworkReviewsStatus(manyFrameworkReviewId);
+        // 导入测试repo未执行成功 不继续执行
+        if (!JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getCreateOrUpdateRepo())) {
+            return new MultiResponse().code(400).message("导入测试repo未执行成功，请等待导入测试repo执行成功后再进行操作");
+        }
+        // 发布决策已执行成功 不继续执行
+        if (JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getReleaseDecisionStatus())) {
+            return new MultiResponse().code(400).message("发布决策已执行成功，请勿重复执行");
+        }
+        String decisionStatus = releaseDecisionQuery.getDecisionStatus();
+        String decisionContent = releaseDecisionQuery.getDecisionContent();
+        if (!"通过".equals(decisionStatus) && !"驳回".equals(decisionStatus)) {
+            return new MultiResponse().code(400).message("不支持的评审类型");
+        }
+        if (StringUtils.isBlank(decisionContent)) {
+            return new MultiResponse().code(400).message("请填写评审意见");
+        }
+
+        Query queryCheck = Query.query(Criteria.where("_id").is(manyFrameworkReviewId));
+        Update update = new Update().set("decisionStatus", decisionStatus).set("decisionContent", decisionContent);
+        manyFrameworkReleaseOperation.updateReviewInfo(queryCheck, update);
+        manyFrameworkReleaseOperation.updateJenkinsJobExecStatus(manyFrameworkReviewId, "releaseDecisionStatus",
+                "通过".equals(decisionStatus) ? JobStatus.EXECUTE_SUCCESS : JobStatus.EXECUTE_FAILED);
+
+        return new MultiResponse().code(200).message("success");
+    }
+
+    /**
      *  发布软件包
      * @param manyFrameworkReviewId
      * @param userId
@@ -833,7 +893,7 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
     @Override
     public MultiResponse releaseSoftware(String manyFrameworkReviewId, String userId) {
         ManyFrameworkReviewsModel reviewInfo =  manyFrameworkReleaseOperation.queryManyFrameworkReviewsById(manyFrameworkReviewId);
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
+        if (!userId.equals(reviewInfo.getCreatorId())) {
             return new MultiResponse().code(400).message("Modification failed, no permission");
         }
         ManyFrameworkReviewsStatusModel jobExecStatus =
@@ -923,56 +983,16 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
     }
 
     /**
-     * 发布决策
-     * @param releaseDecisionQuery
-     * @param userId
-     * @return
-     */
-    @Override
-    public MultiResponse releaseDecision(ReleaseDecisionQuery releaseDecisionQuery, String userId) {
-        String manyFrameworkReviewId = releaseDecisionQuery.getManyFrameworkReviewId();
-        ManyFrameworkReviewsModel reviewInfo =  manyFrameworkReleaseOperation.queryManyFrameworkReviewsById(manyFrameworkReviewId);
-        if (!userId.equals(reviewInfo.getDecisionMakerId())) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
-        ManyFrameworkReviewsStatusModel jobExecStatus =
-                manyFrameworkReleaseOperation.queryManyFrameworkReviewsStatus(manyFrameworkReviewId);
-        // 导入测试repo未执行成功 不继续执行
-        if (!JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getCreateOrUpdateRepo())) {
-            return new MultiResponse().code(400).message("导入测试repo未执行成功，请等待导入测试repo执行成功后再进行操作");
-        }
-        // 发布决策已执行成功 不继续执行
-        if (JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getReleaseDecisionStatus())) {
-            return new MultiResponse().code(400).message("发布决策已执行成功，请勿重复执行");
-        }
-        String decisionStatus = releaseDecisionQuery.getDecisionStatus();
-        String decisionContent = releaseDecisionQuery.getDecisionContent();
-        if (!"通过".equals(decisionStatus) && !"驳回".equals(decisionStatus)) {
-            return new MultiResponse().code(400).message("不支持的评审类型");
-        }
-        if (StringUtils.isBlank(decisionContent)) {
-            return new MultiResponse().code(400).message("请填写评审意见");
-        }
-
-        Query queryCheck = Query.query(Criteria.where("_id").is(manyFrameworkReviewId));
-        Update update = new Update().set("decisionStatus", decisionStatus).set("decisionContent", decisionContent);
-        manyFrameworkReleaseOperation.updateReviewInfo(queryCheck, update);
-        manyFrameworkReleaseOperation.updateJenkinsJobExecStatus(manyFrameworkReviewId, "releaseDecisionStatus",
-                "通过".equals(decisionStatus) ? JobStatus.EXECUTE_SUCCESS : JobStatus.EXECUTE_FAILED);
-
-        return new MultiResponse().code(200).message("success");
-    }
-
-    /**
-     * 发布公告
-     * @param manyFrameworkReviewId
-     * @param userId
-     * @return
+     * 多架构发布-发布公告
+     *
+     * @param manyFrameworkReviewId 评审单ID
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse releaseSafeNotice(String manyFrameworkReviewId, String userId) {
         ManyFrameworkReviewsModel reviewInfo =  manyFrameworkReleaseOperation.queryManyFrameworkReviewsById(manyFrameworkReviewId);
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
+        if (!userId.equals(reviewInfo.getCreatorId())) {
             return new MultiResponse().code(400).message("Modification failed, no permission");
         }
         ManyFrameworkReviewsStatusModel jobExecStatus =

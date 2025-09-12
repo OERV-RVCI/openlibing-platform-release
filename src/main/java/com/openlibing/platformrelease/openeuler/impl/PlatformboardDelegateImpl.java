@@ -1,6 +1,5 @@
 package com.openlibing.platformrelease.openeuler.impl;
 
-import com.openlibing.platformrelease.common.utils.PermissionsVerifyUtil;
 import com.openlibing.platformrelease.openeuler.delegate.PlatformboardDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.PlatformBoardQueryModel;
@@ -31,17 +30,15 @@ public class PlatformboardDelegateImpl implements PlatformboardDelegate {
 
 
     /**
-     * 查询发布情况概览
-     * @param queryModel
-     * @param userId
-     * @return
+     * 发布视图-发布情况概览
+     *
+     * @param queryModel 查询参数
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse queryPlatformCveOrBugfixSumList(PlatformBoardQueryModel queryModel, String userId) {
         try {
-            if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-                return new MultiResponse().code(400).message("No permission");
-            }
             if (!"cve".equals(queryModel.getQueryType()) && !"bugfix".equals(queryModel.getQueryType())) {
                 return new MultiResponse().code(400).message("Invalid query type").result(null);
             }
@@ -155,16 +152,14 @@ public class PlatformboardDelegateImpl implements PlatformboardDelegate {
     }
 
     /**
-     * 查询高危漏洞修复概览
-     * @param queryModel
-     * @param userId
-     * @return
+     * 发布视图-高危漏洞修复概览
+     *
+     * @param queryModel 查询参数
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse queryBugFixesList(PlatformBoardQueryModel queryModel, String userId) {
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-            return new MultiResponse().code(400).message("No permission");
-        }
         // 验证时间范围
         MultiResponse timeRangeValidationResponse = validateTimeRange(queryModel);
         if (timeRangeValidationResponse != null) {
@@ -226,17 +221,15 @@ public class PlatformboardDelegateImpl implements PlatformboardDelegate {
     }
 
     /**
-     * 查询缺陷修复各sig占比
-     * @param queryModel
-     * @param userId
-     * @return
+     * 发布视图-缺陷修复各sig占比
+     *
+     * @param queryModel 查询参数
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse querySigProportionList(PlatformBoardQueryModel queryModel, String userId) {
         try {
-            if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-                return new MultiResponse().code(400).message("No permission");
-            }
             // 验证时间范围
             MultiResponse timeRangeValidationResponse = validateTimeRange(queryModel);
             if (timeRangeValidationResponse != null) {

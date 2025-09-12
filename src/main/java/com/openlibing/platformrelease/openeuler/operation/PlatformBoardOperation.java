@@ -11,7 +11,6 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Component;
 
-import java.text.SimpleDateFormat;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,14 +21,8 @@ import java.util.stream.Collectors;
 public class PlatformBoardOperation {
 
     @Autowired
-    private GiteeRepoOperation giteeRepoOperation;
-
-    @Autowired
     @Qualifier("platformReleaseMongoTemplate")
     private MongoTemplate mongoTemplate;
-
-    private SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
-
 
     public List<ReviewInfoModel> queryReviewLst(String createTimeStart, String createTimeEnd) {
         Criteria criteria = new Criteria();
@@ -62,9 +55,6 @@ public class PlatformBoardOperation {
         return sumTotalMap;
     }
 
-    public long queryCveCount(Query query) {
-        return mongoTemplate.count(query, PublishReviewCollectionName.CVE_AND_BUGFIXES);
-    }
     public List<BugFixesVo> queryCveList(Query query) {
         return mongoTemplate.find(query, BugFixesVo.class,
                 PublishReviewCollectionName.CVE_AND_BUGFIXES);
@@ -116,6 +106,5 @@ public class PlatformBoardOperation {
 
         return sumMap;
     }
-
 
 }

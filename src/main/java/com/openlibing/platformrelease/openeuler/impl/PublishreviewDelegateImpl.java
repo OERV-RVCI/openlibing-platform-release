@@ -1324,6 +1324,7 @@ public class PublishreviewDelegateImpl implements PublishreviewDelegate {
             // 更新签发任务状态
             if ("通过".equals(status)) {
                 openEulerJenkinsOperation.updateIssueStatus(reviewId, JobStatus.EXECUTE_SUCCESS);
+                this.updateJenkinsJobExecStatus(reviewId);
             } else {
                 openEulerJenkinsOperation.updateIssueStatus(reviewId, JobStatus.EXECUTE_FAILED);
             }
@@ -1347,6 +1348,13 @@ public class PublishreviewDelegateImpl implements PublishreviewDelegate {
         if (!userId.equals(reviewInfo.getDecisionMaker())) {
             throw new BusinessException("no permission", 400);
         }
+    }
+
+    public void updateJenkinsJobExecStatus(String reviewId) {
+        openEulerJenkinsOperation.updateVirusScanStatus(reviewId, JobStatus.EXECUTE_SUCCESS);
+        openEulerJenkinsOperation.updateBinaryVulnerabilityScanStatus(reviewId, JobStatus.EXECUTE_SUCCESS);
+        openEulerJenkinsOperation.updateVerifySignatureResult(reviewId, JobStatus.EXECUTE_SUCCESS);
+        openEulerJenkinsOperation.updateExecuteSbomResult(reviewId, JobStatus.EXECUTE_SUCCESS);
     }
 
     /**
