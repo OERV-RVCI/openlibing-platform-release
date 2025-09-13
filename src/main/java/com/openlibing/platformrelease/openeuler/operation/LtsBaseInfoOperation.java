@@ -1,6 +1,5 @@
 package com.openlibing.platformrelease.openeuler.operation;
 
-import com.mongodb.client.result.UpdateResult;
 import com.openlibing.platformrelease.openeuler.entity.model.ReviewInfoModel;
 import com.openlibing.platformrelease.openeuler.entity.model.lts.*;
 import com.openlibing.platformrelease.openeuler.enums.LtsReviewCollectionName;
@@ -40,8 +39,8 @@ public class LtsBaseInfoOperation {
      * @param ltsReviewItems LTS评审单信息
      * @return ReviewInfoModel
      */
-    public LtsReviewItems saveLtsReviewItem(LtsReviewItems ltsReviewItems) {
-        return mongoTemplate.save(ltsReviewItems, LtsReviewCollectionName.LTS_REVIEW_ITEMS);
+    public String saveLtsReviewItem(LtsReviewItems ltsReviewItems) {
+        return mongoTemplate.save(ltsReviewItems, LtsReviewCollectionName.LTS_REVIEW_ITEMS).getId();
     }
 
     /**
@@ -153,8 +152,8 @@ public class LtsBaseInfoOperation {
      * @param ltsReviewSigModel LTS评审sig信息
      * @return LtsReviewSigModel
      */
-    public LtsReviewSigModel saveLtsReviewSig(LtsReviewSigModel ltsReviewSigModel) {
-        return mongoTemplate.save(ltsReviewSigModel, LtsReviewCollectionName.LTS_REVIEW_SIG);
+    public String saveLtsReviewSig(LtsReviewSigModel ltsReviewSigModel) {
+        return mongoTemplate.save(ltsReviewSigModel, LtsReviewCollectionName.LTS_REVIEW_SIG).getId();
     }
 
     /**
@@ -191,9 +190,7 @@ public class LtsBaseInfoOperation {
         Query querySigMember = Query.query(Criteria.where("sigId").in(sigId));
         Update update = new Update();
         update.set("delFlag", YesOrNoEnum.YES.getCode());
-        UpdateResult updateResult = mongoTemplate
-                .updateMulti(querySigMember, update, LtsReviewCollectionName.LTS_REVIEW_SIG_MEMBER);
-        updateResult.getUpsertedId();
+        mongoTemplate.updateMulti(querySigMember, update, LtsReviewCollectionName.LTS_REVIEW_SIG_MEMBER);
     }
 
     /**
@@ -222,8 +219,8 @@ public class LtsBaseInfoOperation {
      * @param ltsReviewSigMemberModel LTS评审sig成员信息
      * @return LtsReviewSigModel
      */
-    public LtsReviewSigMemberModel saveLtsReviewSigMember(LtsReviewSigMemberModel ltsReviewSigMemberModel) {
-        return mongoTemplate.save(ltsReviewSigMemberModel, LtsReviewCollectionName.LTS_REVIEW_SIG_MEMBER);
+    public String saveLtsReviewSigMember(LtsReviewSigMemberModel ltsReviewSigMemberModel) {
+        return mongoTemplate.save(ltsReviewSigMemberModel, LtsReviewCollectionName.LTS_REVIEW_SIG_MEMBER).getId();
     }
 
     /**
@@ -330,13 +327,24 @@ public class LtsBaseInfoOperation {
     }
 
     /**
+     * 查询LTS版本version
+     *
+     * @param versionId ID
+     * @return version信息
+     */
+    public LtsReviewVersionModel queryLtsReviewVersionById(String versionId) {
+        Query query = Query.query(Criteria.where("_id").is(versionId));
+        return mongoTemplate.findOne(query, LtsReviewVersionModel.class, LtsReviewCollectionName.LTS_REVIEW_VERSION);
+    }
+
+    /**
      * 保存LTS评审version信息
      *
      * @param ltsReviewVersionModel LTS评审sig信息
      * @return LtsReviewSigModel
      */
-    public LtsReviewVersionModel saveLtsReviewRevision(LtsReviewVersionModel ltsReviewVersionModel) {
-        return mongoTemplate.save(ltsReviewVersionModel, LtsReviewCollectionName.LTS_REVIEW_VERSION);
+    public String saveLtsReviewRevision(LtsReviewVersionModel ltsReviewVersionModel) {
+        return mongoTemplate.save(ltsReviewVersionModel, LtsReviewCollectionName.LTS_REVIEW_VERSION).getId();
     }
 
     /**

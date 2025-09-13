@@ -23,7 +23,6 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
-import org.springframework.util.CollectionUtils;
 
 import java.text.SimpleDateFormat;
 import java.util.*;
@@ -51,73 +50,10 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
 
     private SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
 
-    /**
-     * @param ltsReviewItems 评审单信息
-     * @param userId         当前用户id
-     * @return new MultiResponse
-     */
-    @Override
-    public MultiResponse addLtsReview(LtsReviewItems ltsReviewItems, String userId) {
-        try {
-            if (StringUtils.isBlank(ltsReviewItems.getReviewName())) {
-                throw new BusinessException("versionName is null", 400);
-            }
-            Criteria criteria = new Criteria();
-            criteria.and("reviewName").is(ltsReviewItems.getReviewName());
-            criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
-            List<LtsReviewItems> ltsReviewItemsList = ltsBaseInfoOperation.queryLtsReview(Query.query(criteria));
-            if (!ltsReviewItemsList.isEmpty()) {
-                throw new BusinessException("版本已存在", 400);
-            }
-            LtsReviewItems reviewItems = new LtsReviewItems();
-            GiteeRepoPermissionPO creatorInfo = giteeRepoOperation.findGiteeById(userId).get(0);
-            GiteeRepoPermissionPO decisionMakerInfo = giteeRepoOperation.findGiteeById(ltsReviewItems.getDecisionMakerId()).get(0);
-            reviewItems.setDelFlag(YesOrNoEnum.NO.getCode());
-            reviewItems.setStatus("评审中");
-            reviewItems.setCreatorId(userId);
-            reviewItems.setDecisionMakerId(ltsReviewItems.getDecisionMakerId());
-            reviewItems.setDecisionMakerName(decisionMakerInfo.getUserName());
-            reviewItems.setCreatorName(creatorInfo.getUserName());
-            reviewItems.setReviewName(ltsReviewItems.getReviewName());
-            reviewItems.setCreateTime(dateFormat.format(new Date()));
-            this.defenseXss(ltsReviewItems);
-            reviewItems.setReleaseDescription(ltsReviewItems.getReleaseDescription());
-            ltsBaseInfoOperation.saveLtsReviewItem(reviewItems);
-            return new MultiResponse().code(200).message("success");
-        } catch (BusinessException e) {
-            return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
-        }
-    }
 
     /**
-     * 查询评审单信息
+     * lts软件发布-查询评审列表
      *
-     * @param reviewId 评审单id
-     * @return MultiResponse
-     */
-    @Override
-    public MultiResponse getLtsReviewByReviewId(String reviewId, String userId) {
-        LtsReviewItems ltsReviewItems = ltsBaseInfoOperation.queryLtsReviewItemByReviewId(reviewId);
-        List<LtsReviewFieldItemRoundModel> ltsReviewFieldItemRoundModels = ltsBaseInfoOperation.querySigByReviewId(reviewId);
-        if (ltsReviewFieldItemRoundModels.size() >0) {
-            List<String> sigIds = new ArrayList<>();
-            for (LtsReviewFieldItemRoundModel ltsReviewFieldItemRoundModel : ltsReviewFieldItemRoundModels) {
-                String[] asList = ltsReviewFieldItemRoundModel.getSigId().split(",");
-                Collections.addAll(sigIds, asList);
-            }
-            List<String> sigIdList = sigIds.stream().distinct().collect(Collectors.toList());
-            List<String> sigNameList = new ArrayList<>();
-            for (String sigId : sigIdList) {
-                Optional.ofNullable(ltsBaseInfoOperation.queryLtsReviewSigById(sigId))
-                        .map(LtsReviewSigModel::getSigName)
-                        .ifPresent(sigNameList::add);
-            }
-            ltsReviewItems.setReviewSigs(sigNameList);
-        }
-        return new MultiResponse().result(ltsReviewItems).message("success").code(200);
-    }
-
-    /**
      * @param userId       当前用户id
      * @param ltsQueryInfo 查询参数实体
      * @return new MultiResponse
@@ -125,7 +61,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse getLtsReviewList(String userId, LtsReviewItems ltsQueryInfo) {
         try {
-            this.getLtsReviewsVerification(ltsQueryInfo);
             Criteria criteria = new Criteria();
             criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
             if (StringUtils.isNotBlank(ltsQueryInfo.getReviewName())) {
@@ -157,69 +92,95 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
             result.put("totalNumber", totalNumber);
             result.put("reviews", reviewInfos);
             return new MultiResponse().result(result).message("success").code(200);
-        } catch (BusinessException e) {
-            throw new RuntimeException(e);
+        } catch (Exception e) {
+            return new MultiResponse().message("系统异常").code(500);
         }
     }
 
     /**
-     * 查询评审单校验
-     *
-     * @param ltsQueryInfo 查询信息
-     * @throws BusinessException 异常
-     */
-    private void getLtsReviewsVerification(LtsReviewItems ltsQueryInfo) throws BusinessException {
-        if (Objects.isNull(ltsQueryInfo.getCurrentPage())) {
-            throw new BusinessException("当前页码不能为空", 400);
-        }
-        if (Objects.isNull(ltsQueryInfo.getPageSize())) {
-            throw new BusinessException("页码大小不能为空", 400);
-        }
-    }
-
-    /**
-     * 删除评审单，及评审单相关数据
+     * lts软件发布-查询评审详情
      *
      * @param reviewId 评审单id
      * @return MultiResponse
      */
     @Override
-    public MultiResponse deleteLtsReviewByReviewId(String reviewId, String userId) {
-        try {
-            if (StringUtils.isEmpty(reviewId)) {
-                throw new BusinessException("reviewId is empty", 400);
+    public MultiResponse getLtsReviewByReviewId(String reviewId, String userId) {
+        LtsReviewItems ltsReviewItems = ltsBaseInfoOperation.queryLtsReviewItemByReviewId(reviewId);
+        List<LtsReviewFieldItemRoundModel> ltsReviewFieldItemRoundModels = ltsBaseInfoOperation.querySigByReviewId(reviewId);
+        if (!ltsReviewFieldItemRoundModels.isEmpty()) {
+            List<String> sigIds = new ArrayList<>();
+            for (LtsReviewFieldItemRoundModel ltsReviewFieldItemRoundModel : ltsReviewFieldItemRoundModels) {
+                String[] asList = ltsReviewFieldItemRoundModel.getSigId().split(",");
+                Collections.addAll(sigIds, asList);
             }
-            List<String> reviewIdList;
-            if (reviewId.contains(",")) {
-                reviewIdList = Arrays.asList(reviewId.split(","));
-            } else {
-                reviewIdList = new ArrayList<>();
-                reviewIdList.add(reviewId);
+            List<String> sigIdList = sigIds.stream().distinct().toList();
+            List<String> sigNameList = new ArrayList<>();
+            for (String sigId : sigIdList) {
+                Optional.ofNullable(ltsBaseInfoOperation.queryLtsReviewSigById(sigId))
+                        .map(LtsReviewSigModel::getSigName)
+                        .ifPresent(sigNameList::add);
             }
-            List<LtsReviewRoundModel> roundModelList = new ArrayList<>();
-            for (String reviewIdString : reviewIdList) {
-                LtsReviewItems ltsReviewItems = ltsBaseInfoOperation.queryLtsReviewItemByReviewId(reviewIdString);
-                if (!userId.equals(ltsReviewItems.getCreatorId())) {
-                    throw new BusinessException("Deletion failed, no permission !", 400);
-                }
-                if (YesOrNoEnum.YES.getCode().equals(ltsReviewItems.getDelFlag())) {
-                    throw new BusinessException("Repeated deletion !", 400);
-                }
-                List<LtsReviewRoundModel> roundModels = ltsRoundOperation.queryRoundList(reviewIdString);
-                roundModelList.addAll(roundModels);
-            }
-            ltsBaseInfoOperation.deleteLtsReviewByReviewId(reviewIdList);
+            ltsReviewItems.setReviewSigs(sigNameList);
+        }
+        return new MultiResponse().result(ltsReviewItems).message("success").code(200);
+    }
 
-            for (LtsReviewRoundModel roundModel : roundModelList) {
-                lecturerDelegateImpl.deleteRoundRoundId(roundModel.getId());
+    /**
+     * lts软件发布-新增评审
+     *
+     * @param ltsReviewItems 评审单信息
+     * @param userId         当前用户id
+     * @return new MultiResponse
+     */
+    @Override
+    public MultiResponse addLtsReview(LtsReviewItems ltsReviewItems, String userId) {
+        try {
+            if (StringUtils.isBlank(ltsReviewItems.getReviewName())) {
+                throw new BusinessException("versionName is null", 400);
             }
-            return new MultiResponse().message("success").code(200);
+            Criteria criteria = new Criteria();
+            criteria.and("reviewName").is(ltsReviewItems.getReviewName());
+            criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
+            List<LtsReviewItems> ltsReviewItemsList = ltsBaseInfoOperation.queryLtsReview(Query.query(criteria));
+            if (!ltsReviewItemsList.isEmpty()) {
+                throw new BusinessException("版本已存在", 400);
+            }
+            LtsReviewItems reviewItems = new LtsReviewItems();
+            GiteeRepoPermissionPO creatorInfo = giteeRepoOperation.findGiteeById(userId).get(0);
+            GiteeRepoPermissionPO decisionMakerInfo = giteeRepoOperation.findGiteeById(ltsReviewItems.getDecisionMakerId()).get(0);
+            reviewItems.setDelFlag(YesOrNoEnum.NO.getCode());
+            reviewItems.setStatus("评审中");
+            reviewItems.setCreatorId(userId);
+            reviewItems.setDecisionMakerId(ltsReviewItems.getDecisionMakerId());
+            reviewItems.setDecisionMakerName(decisionMakerInfo.getUserName());
+            reviewItems.setCreatorName(creatorInfo.getUserName());
+            reviewItems.setReviewName(ltsReviewItems.getReviewName());
+            reviewItems.setCreateTime(dateFormat.format(new Date()));
+            this.defenseXss(ltsReviewItems);
+            reviewItems.setReleaseDescription(ltsReviewItems.getReleaseDescription());
+            String reviewId = ltsBaseInfoOperation.saveLtsReviewItem(reviewItems);
+            return new MultiResponse().code(200).message("success").result(reviewId);
         } catch (BusinessException e) {
             return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
         }
     }
 
     /**
+     * 富文本防御xss攻击
+     *
+     * @param ltsReviewItems 评审单信息
+     */
+    private void defenseXss(LtsReviewItems ltsReviewItems) {
+        String richText = ltsReviewItems.getReleaseDescription();
+        // 对文本转义
+        Safelist safelist = DefenseXssUtil.getSafeList();
+        richText = DefenseXssUtil.htmlStr(richText, safelist);
+        ltsReviewItems.setReleaseDescription(richText);
+    }
+
+    /**
+     * lts软件发布-修改评审
+     *
      * @param ltsReviewItems 编辑后的评审单信息
      * @param userId         用户ID
      * @return 是否修改成功信息
@@ -238,7 +199,7 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
             Query query = Query.query(Criteria.where("_id").is(ltsReviewItems.getId()));
             Update update = this.packageReviewUpdateInfo(ltsReviewItems);
             ltsBaseInfoOperation.updateLtsReviewInfo(query, update);
-            return new MultiResponse().message("success").code(200);
+            return new MultiResponse().message("success").code(200).result(ltsReviewItems.getId());
         } catch (BusinessException e) {
             return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
         }
@@ -255,13 +216,12 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
         if (ObjectUtils.isEmpty(ltsReviewItems) || StringUtils.isBlank(ltsReviewItems.getId())) {
             throw new BusinessException("Review is null.", 400);
         }
-        //
         Criteria criteria = new Criteria();
         criteria.and("_id").ne(ltsReviewItems.getId());
         criteria.and("reviewName").is(ltsReviewItems.getReviewName());
         criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
         List<LtsReviewItems> ltsReviewItemsList = ltsBaseInfoOperation.queryLtsReview(Query.query(criteria));
-        if (ltsReviewItemsList.size() > 0) {
+        if (!ltsReviewItemsList.isEmpty()) {
             throw new BusinessException("Review is duplicated.", 400);
         }
         this.validateUpdaterIdIsReviewer(ltsReviewItems, userId);
@@ -301,20 +261,72 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     }
 
     /**
-     * 富文本防御xss攻击
+     * lts软件发布-删除评审
      *
-     * @param ltsReviewItems 评审单信息
+     * @param reviewId 评审单id
+     * @return MultiResponse
      */
-    private void defenseXss(LtsReviewItems ltsReviewItems) {
-        String richText = ltsReviewItems.getReleaseDescription();
-        // 对文本转义
-        Safelist safelist = DefenseXssUtil.getSafeList();
-        richText = DefenseXssUtil.htmlStr(richText, safelist);
-        ltsReviewItems.setReleaseDescription(richText);
+    @Override
+    public MultiResponse deleteLtsReviewByReviewId(String reviewId, String userId) {
+        try {
+            if (StringUtils.isEmpty(reviewId)) {
+                throw new BusinessException("reviewId is empty", 400);
+            }
+            List<String> reviewIdList = Arrays.stream(reviewId.split(","))
+                    .toList();
+            List<LtsReviewRoundModel> roundModelList = new ArrayList<>();
+            for (String reviewIdString : reviewIdList) {
+                LtsReviewItems ltsReviewItems = ltsBaseInfoOperation.queryLtsReviewItemByReviewId(reviewIdString);
+                if (!userId.equals(ltsReviewItems.getCreatorId())) {
+                    throw new BusinessException("Deletion failed, no permission !", 400);
+                }
+                if (YesOrNoEnum.YES.getCode().equals(ltsReviewItems.getDelFlag())) {
+                    throw new BusinessException("Repeated deletion !", 400);
+                }
+                List<LtsReviewRoundModel> roundModels = ltsRoundOperation.queryRoundList(reviewIdString);
+                roundModelList.addAll(roundModels);
+            }
+            ltsBaseInfoOperation.deleteLtsReviewByReviewId(reviewIdList);
+
+            for (LtsReviewRoundModel roundModel : roundModelList) {
+                lecturerDelegateImpl.deleteRoundRoundId(roundModel.getId());
+            }
+            return new MultiResponse().message("success").code(200).result(reviewId);
+        } catch (BusinessException e) {
+            return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
+        }
     }
 
     /**
-     * 新增sig组信息
+     * lts发布设置-查询sig组
+     *
+     * @param userId 用户id
+     * @return sig信息
+     */
+    @Override
+    public MultiResponse getLtsReviewSigs(String userId) {
+        try {
+            Criteria criteria = new Criteria();
+            criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
+            Query query = new Query().with(Sort.by(Sort.Direction.DESC, "createTime"));
+            query.addCriteria(criteria);
+            query.with(Sort.by(Sort.Direction.DESC, "_id"));
+            List<LtsReviewSigModel> querySigList = ltsBaseInfoOperation.queryLtsReviewSig(query);
+            for (LtsReviewSigModel querySig : querySigList) {
+                Criteria itemCriteria = Criteria.where("sigId").regex(".*\\b" + querySig.getId() + "\\b.*");
+                List<LtsReviewFieldItemModel> queryItem = ltsBaseInfoOperation.queryLtsReviewFieldItem(Query.query(itemCriteria));
+                if (!queryItem.isEmpty()) {
+                    querySig.setUsedFlag(YesOrNoEnum.YES.getCode());
+                }
+            }
+            return new MultiResponse().code(200).message("success").result(querySigList);
+        } catch (Exception e) {
+            return new MultiResponse().message(e.getMessage()).code(500);
+        }
+    }
+
+    /**
+     * lts发布设置-新增sig组
      *
      * @param ltsReviewSigModel SIG组信息
      * @param userId            用户ID
@@ -341,68 +353,15 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
             reviewSig.setCreatorName(creatorInfo.getUserName());
             reviewSig.setSigName(ltsReviewSigModel.getSigName());
             reviewSig.setCreateTime(dateFormat.format(new Date()));
-            ltsBaseInfoOperation.saveLtsReviewSig(reviewSig);
-            return new MultiResponse().code(200).message("success");
+            String reviewSigId = ltsBaseInfoOperation.saveLtsReviewSig(reviewSig);
+            return new MultiResponse().code(200).message("success").result(reviewSigId);
         } catch (BusinessException e) {
             return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
         }
     }
 
     /**
-     * 获取全部sig组信息
-     *
-     * @param userId 用户id
-     * @return sig信息
-     */
-    @Override
-    public MultiResponse getLtsReviewSigs(String userId) {
-        try {
-            Criteria criteria = new Criteria();
-            criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
-            Query query = new Query().with(Sort.by(Sort.Direction.ASC, "createTime"));
-            query.addCriteria(criteria);
-            List<LtsReviewSigModel> querySigList = ltsBaseInfoOperation.queryLtsReviewSig(query);
-            for (LtsReviewSigModel querySig : querySigList) {
-                Criteria itemCriteria = Criteria.where("sigId").regex(".*\\b" + querySig.getId() + "\\b.*");
-                List<LtsReviewFieldItemModel> queryItem = ltsBaseInfoOperation.queryLtsReviewFieldItem(Query.query(itemCriteria));
-                if (queryItem.size() > 0) {
-                    querySig.setUsedFlag(YesOrNoEnum.YES.getCode());
-                }
-            }
-            return new MultiResponse().code(200).message("success").result(querySigList);
-        } catch (Exception e) {
-            return new MultiResponse().message(e.getMessage()).code(500);
-        }
-    }
-
-    /**
-     * 根据id删除sig信息
-     *
-     * @param sigId  sig组id
-     * @param userId 用户id
-     * @return 是否删除成功
-     */
-    @Override
-    public MultiResponse deleteLtsReviewSigById(String sigId, String userId) {
-        try {
-            LtsReviewSigModel reviewSigModel = ltsBaseInfoOperation.queryLtsReviewSigById(sigId);
-            if (YesOrNoEnum.YES.getCode().equals(reviewSigModel.getDelFlag())) {
-                throw new BusinessException("Repeated deletion !", 400);
-            }
-            Criteria itemCriteria = Criteria.where("sigId").regex(".*\\b" + sigId + "\\b.*");
-            List<LtsReviewFieldItemModel> queryItem = ltsBaseInfoOperation.queryLtsReviewFieldItem(Query.query(itemCriteria));
-            if (queryItem.size() > 0) {
-                throw new BusinessException("SIG is used !", 400);
-            }
-            ltsBaseInfoOperation.deleteLtsReviewSig(sigId);
-            return new MultiResponse().message("success").code(200);
-        } catch (BusinessException e) {
-            return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
-        }
-    }
-
-    /**
-     * 新增sig组信息
+     * lts发布设置-修改sig组
      *
      * @param ltsReviewSigModel SIG组信息
      * @param userId            用户ID
@@ -411,9 +370,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse modifyLtsReviewSig(LtsReviewSigModel ltsReviewSigModel, String userId) {
         try {
-            if (YesOrNoEnum.YES.getCode().equals(ltsReviewSigModel.getDelFlag())) {
-                throw new BusinessException("Illegal deletion !", 400);
-            }
             Criteria criteria = new Criteria();
             criteria.and("sigName").is(ltsReviewSigModel.getSigName());
             criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
@@ -429,7 +385,7 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
             Query query = Query.query(Criteria.where("_id").is(ltsReviewSigModel.getId()));
             Update update = this.packageReviewSigUpdateInfo(ltsReviewSigModel);
             ltsBaseInfoOperation.updateLtsReviewSigInfo(query, update);
-            return new MultiResponse().message("success").code(200);
+            return new MultiResponse().message("success").code(200).result(ltsReviewSigModel.getId());
         } catch (BusinessException e) {
             return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
         }
@@ -450,7 +406,57 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     }
 
     /**
-     * 新增sig组成员
+     * lts发布设置-删除sig组
+     *
+     * @param sigId  sig组id
+     * @param userId 用户id
+     * @return 是否删除成功
+     */
+    @Override
+    public MultiResponse deleteLtsReviewSigById(String sigId, String userId) {
+        try {
+            Criteria itemCriteria = Criteria.where("sigId").regex(".*\\b" + sigId + "\\b.*");
+            List<LtsReviewFieldItemModel> queryItem = ltsBaseInfoOperation.queryLtsReviewFieldItem(Query.query(itemCriteria));
+            if (!queryItem.isEmpty()) {
+                throw new BusinessException("SIG is used !", 400);
+            }
+            ltsBaseInfoOperation.deleteLtsReviewSig(sigId);
+            return new MultiResponse().message("success").code(200).result(sigId);
+        } catch (BusinessException e) {
+            return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
+        }
+    }
+
+    /**
+     * lts发布设置-查询sig组成员
+     *
+     * @param ltsReviewSigMemberModel sig成员查询信息
+     * @param userId                  用户Id
+     * @return 成员信息列表
+     */
+    @Override
+    public MultiResponse getLtsReviewSigMembers(LtsReviewSigMemberModel ltsReviewSigMemberModel, String userId) {
+        try {
+            Criteria criteria = new Criteria();
+            criteria.and("sigId").is(ltsReviewSigMemberModel.getSigId());
+            criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
+            Query query = Query.query(criteria).with(Sort.by(Sort.Direction.DESC, "createTime"));
+            long totalNumber = ltsBaseInfoOperation.queryLtsReviewSigMemberTotalNum(query);
+            // 分页信息
+            int skipCount = (ltsReviewSigMemberModel.getCurrentPage() - 1) * ltsReviewSigMemberModel.getPageSize();
+            query.skip(skipCount).limit(ltsReviewSigMemberModel.getPageSize());
+            List<LtsReviewSigMemberModel> sigMemberModelInfos = ltsBaseInfoOperation.queryLtsReviewSigMember(query);
+            Map<String, Object> result = new HashedMap<>();
+            result.put("totalNumber", totalNumber);
+            result.put("sigMembers", sigMemberModelInfos);
+            return new MultiResponse().result(result).message("success").code(200);
+        } catch (Exception e) {
+            return new MultiResponse().message(e.getMessage()).code(500);
+        }
+    }
+
+    /**
+     * lts发布设置-新增sig组成员
      *
      * @param ltsReviewSigMemberModel sig组成员信息
      * @param userId                  用户Id
@@ -481,73 +487,15 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
             reviewSigMember.setSigMemberName(sigMemberInfo.getUserName());
             reviewSigMember.setSigMemberRole(ltsReviewSigMemberModel.getSigMemberRole());
             reviewSigMember.setCreateTime(dateFormat.format(new Date()));
-            ltsBaseInfoOperation.saveLtsReviewSigMember(reviewSigMember);
-            return new MultiResponse().code(200).message("success");
+            String reviewSigMemberId = ltsBaseInfoOperation.saveLtsReviewSigMember(reviewSigMember);
+            return new MultiResponse().code(200).message("success").result(reviewSigMemberId);
         } catch (BusinessException e) {
             return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
         }
     }
 
     /**
-     * 查询sig成员信息表
-     *
-     * @param ltsReviewSigMemberModel sig成员查询信息
-     * @param userId                  用户Id
-     * @return 成员信息列表
-     */
-    @Override
-    public MultiResponse getLtsReviewSigMembers(LtsReviewSigMemberModel ltsReviewSigMemberModel, String userId) {
-        try {
-            Criteria criteria = new Criteria();
-            criteria.and("sigId").is(ltsReviewSigMemberModel.getSigId());
-            criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
-            Query query = Query.query(criteria).with(Sort.by(Sort.Direction.ASC, "createTime"));
-            long totalNumber = ltsBaseInfoOperation.queryLtsReviewSigMemberTotalNum(query);
-            // 分页信息
-            int skipCount = (ltsReviewSigMemberModel.getCurrentPage() - 1) * ltsReviewSigMemberModel.getPageSize();
-            query.skip(skipCount).limit(ltsReviewSigMemberModel.getPageSize());
-            List<LtsReviewSigMemberModel> sigMemberModelInfos = ltsBaseInfoOperation.queryLtsReviewSigMember(query);
-            Map<String, Object> result = new HashedMap<>();
-            result.put("totalNumber", totalNumber);
-            result.put("sigMembers", sigMemberModelInfos);
-            return new MultiResponse().result(result).message("success").code(200);
-        } catch (Exception e) {
-            return new MultiResponse().message(e.getMessage()).code(500);
-        }
-    }
-
-    /**
-     * 根据id删除sig成员
-     *
-     * @param sigMemberId 成员id
-     * @param userId      用户id
-     * @return new MultiResponse() 是否删除成功信息
-     */
-    @Override
-    public MultiResponse deleteLtsReviewSigMemberById(String sigMemberId, String userId) {
-        try {
-            List<String> sigMemberIdList;
-            if (sigMemberId.contains(",")) {
-                sigMemberIdList = Arrays.asList(sigMemberId.split(","));
-            } else {
-                sigMemberIdList = new ArrayList<>();
-                sigMemberIdList.add(sigMemberId);
-            }
-            for (String memberId : sigMemberIdList) {
-                LtsReviewSigMemberModel querySigMemberModel = ltsBaseInfoOperation.queryLtsReviewSigMemberById(memberId);
-                if (YesOrNoEnum.YES.getCode().equals(querySigMemberModel.getDelFlag())) {
-                    throw new BusinessException("Repeated deletion !", 400);
-                }
-            }
-            ltsBaseInfoOperation.deleteLtsReviewSigMemberById(sigMemberIdList);
-            return new MultiResponse().message("success").code(200);
-        } catch (BusinessException e) {
-            return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
-        }
-    }
-
-    /**
-     * 修改成员信息
+     * lts发布设置-修改sig组成员
      *
      * @param ltsReviewSigMemberModel 成员信息
      * @param userId                  用户id
@@ -568,7 +516,7 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
             Query query = Query.query(Criteria.where("_id").is(ltsReviewSigMemberModel.getId()));
             Update update = this.packageSigMemberUpdateInfo(ltsReviewSigMemberModel);
             ltsBaseInfoOperation.updateLtsReviewSigMemberInfo(query, update);
-            return new MultiResponse().message("success").code(200);
+            return new MultiResponse().message("success").code(200).result(ltsReviewSigMemberModel.getId());
         } catch (BusinessException e) {
             return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
         }
@@ -591,100 +539,90 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     }
 
     /**
-     * 查询lts版本评审领域列表
+     * lts发布设置-删除sig组成员
+     *
+     * @param sigMemberId 成员id
+     * @param userId      用户id
+     * @return new MultiResponse() 是否删除成功信息
+     */
+    @Override
+    public MultiResponse deleteLtsReviewSigMemberById(String sigMemberId, String userId) {
+        List<String> sigMemberIdList = Arrays.stream(sigMemberId.split(","))
+                .toList();
+        ltsBaseInfoOperation.deleteLtsReviewSigMemberById(sigMemberIdList);
+        return new MultiResponse().message("success").code(200).result(sigMemberId);
+    }
+
+    /**
+     * lts发布设置-查询版本号列表
      *
      * @param userId 用户id
-     * @return 领域列表实体
+     * @return 版本列表信息
      */
     @Override
-    public MultiResponse getLtsReviewFields(String userId) {
+    public MultiResponse getLtsReviewVersionList(LtsReviewVersionModel ltsReviewVersionModel, String userId) {
         try {
             Criteria criteria = new Criteria();
             criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
-            Query query = new Query().with(Sort.by(Sort.Direction.ASC, "dataSort"));
+            if (StringUtils.isNotBlank(ltsReviewVersionModel.getVersionName())) {
+                criteria.and("versionName").regex(RegexUtils.escapeRegExp(ltsReviewVersionModel.getVersionName() ), "i");
+            }
+            Query query = new Query().with(Sort.by(Sort.Direction.DESC, "createTime"));
             query.addCriteria(criteria);
-            return new MultiResponse().code(200).message("success").result(ltsBaseInfoOperation.queryLtsReviewField(query));
+            long totalNum = ltsBaseInfoOperation.queryLtsReviewVersionTotalNum(query);
+            int skipCount = (ltsReviewVersionModel.getCurrentPage() - 1) * ltsReviewVersionModel.getPageSize();
+            query.skip(skipCount).limit(ltsReviewVersionModel.getPageSize());
+            List<LtsReviewVersionModel> ltsReviewVersionModelList = ltsBaseInfoOperation.queryLtsReviewVersion(query);
+            for (LtsReviewVersionModel queryVersion : ltsReviewVersionModelList) {
+                Criteria itemCriteria = Criteria.where("reviewName").is(queryVersion.getVersionName());
+                itemCriteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
+                List<LtsReviewItems> queryItem = ltsBaseInfoOperation.queryLtsReview(Query.query(itemCriteria));
+                if (!queryItem.isEmpty()) {
+                    queryVersion.setUsedFlag(YesOrNoEnum.YES.getCode());
+                }
+            }
+            Map<String, Object> result = new HashMap<>();
+            result.put("totalNum", totalNum);
+            result.put("versions", ltsReviewVersionModelList);
+            return new MultiResponse().code(200).message("success").result(result);
         } catch (Exception e) {
             return new MultiResponse().message(e.getMessage()).code(500);
         }
     }
 
     /**
-     * 查询lts版本评审领域评审项列表
+     * lts发布设置-查询所有版本号
      *
-     * @param ltsReviewFieldItemModel 查询评审项实体
-     * @param userId                  用户id
-     * @return 领域评审项列表实体
+     * @param userId 用户id
+     * @return 所有版本信息
      */
     @Override
-    public MultiResponse getLtsReviewFieldItems(LtsReviewFieldItemModel ltsReviewFieldItemModel, String userId) {
+    public MultiResponse getAllLtsReviewVersions(String userId) {
         try {
             Criteria criteria = new Criteria();
-            criteria.and("fieldId").is(ltsReviewFieldItemModel.getFieldId());
             criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
-            Query query = Query.query(criteria).with(Sort.by(Sort.Direction.ASC, "dataSort"));
-            long totalNumber = ltsBaseInfoOperation.queryLtsReviewFieldItemTotalNum(query);
-            // 分页信息
-            int skipCount = (ltsReviewFieldItemModel.getCurrentPage() - 1) * ltsReviewFieldItemModel.getPageSize();
-            query.skip(skipCount).limit(ltsReviewFieldItemModel.getPageSize());
-            List<LtsReviewFieldItemModel> ltsReviewFieldItemModelInfos = ltsBaseInfoOperation.queryLtsReviewFieldItem(query);
-            for (LtsReviewFieldItemModel ltsReviewFieldItemModelInfo : ltsReviewFieldItemModelInfos) {
-                String[] sigIds = ltsReviewFieldItemModelInfo.getSigId().split(",");
-                List<String> sigNames = new ArrayList<>();
-                for (String sigId : sigIds) {
-                    List<LtsReviewSigModel> sigInfos = ltsBaseInfoOperation.queryLtsReviewSig(Query.query(Criteria.where("_id").is(sigId)));
-                    if (!CollectionUtils.isEmpty(sigInfos)) {
-                        sigNames.add(sigInfos.get(0).getSigName());
-                    }
+            Query query = new Query().with(Sort.by(Sort.Direction.DESC, "createTime"));
+            query.addCriteria(criteria);
+            // 2.查询所有的版本信息
+            List<LtsReviewVersionModel> ltsReviewVersionModelList = ltsBaseInfoOperation.queryLtsReviewVersion(query);
+            // 3.只提取出版本号名称信息
+            for (LtsReviewVersionModel queryVersion : ltsReviewVersionModelList) {
+                Criteria itemCriteria = Criteria.where("reviewName").is(queryVersion.getVersionName());
+                itemCriteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
+                List<LtsReviewItems> queryItem = ltsBaseInfoOperation.queryLtsReview(Query.query(itemCriteria));
+                if (!queryItem.isEmpty()) {
+                    queryVersion.setUsedFlag(YesOrNoEnum.YES.getCode());
                 }
-                ltsReviewFieldItemModelInfo.setSigName(String.join(",", sigNames));
             }
-            Map<String, Object> result = new HashedMap<>();
-            result.put("totalNumber", totalNumber);
-            result.put("items", ltsReviewFieldItemModelInfos);
-            return new MultiResponse().result(result).message("success").code(200);
+            List<String> versionNameList = ltsReviewVersionModelList.stream().filter(model -> YesOrNoEnum.NO.getCode().equals(model.getUsedFlag())).map(LtsReviewVersionModel::getVersionName).collect(Collectors.toList());
+            return new MultiResponse().code(200).message("success").result(versionNameList);
         } catch (Exception e) {
             return new MultiResponse().message(e.getMessage()).code(500);
         }
     }
 
     /**
-     * 修改评审领域评审项（仅可修改责任团队和sig组id）
-     *
-     * @param ltsReviewFieldItemModel 修改信息
-     * @param userId                  用户id
-     * @return 修改成功信息
-     */
-    @Override
-    public MultiResponse modifyLtsReviewFieldItem(LtsReviewFieldItemModel ltsReviewFieldItemModel, String userId) {
-        try {
-            if (YesOrNoEnum.YES.getCode().equals(ltsReviewFieldItemModel.getDelFlag())) {
-                throw new BusinessException("Illegal deletion !", 400);
-            }
-            Query query = Query.query(Criteria.where("_id").is(ltsReviewFieldItemModel.getId()));
-            Update update = this.packageFieldItemUpdateInfo(ltsReviewFieldItemModel);
-            ltsBaseInfoOperation.updateLtsReviewFieldItemInfo(query, update);
-            return new MultiResponse().message("success").code(200);
-        } catch (BusinessException e) {
-            return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
-        }
-    }
-
-    /**
-     * 封装评审单评审项信息
-     *
-     * @param ltsReviewFieldItemModel 评审单评审项信息
-     * @return update 更新信息
-     */
-    private Update packageFieldItemUpdateInfo(LtsReviewFieldItemModel ltsReviewFieldItemModel) {
-        // 仅更新责任团队名称和sig组id
-        return Update.update("_id", ltsReviewFieldItemModel.getId())
-                .set("sigId", ltsReviewFieldItemModel.getSigId())
-                .set("responsibleTeam", ltsReviewFieldItemModel.getResponsibleTeam());
-    }
-
-    /**
-     * 添加版本评审信息
+     * lts发布设置-新增版本号
      *
      * @param ltsReviewVersionModel 版本评审实体
      * @param userId                用户id
@@ -711,93 +649,15 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
             reviewVersion.setCreatorName(creatorInfo.getUserName());
             reviewVersion.setVersionName(ltsReviewVersionModel.getVersionName());
             reviewVersion.setCreateTime(dateFormat.format(new Date()));
-            ltsBaseInfoOperation.saveLtsReviewRevision(reviewVersion);
-            return new MultiResponse().code(200).message("success");
+            String reviewVersionId = ltsBaseInfoOperation.saveLtsReviewRevision(reviewVersion);
+            return new MultiResponse().code(200).message("success").result(reviewVersionId);
         } catch (BusinessException e) {
             return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
         }
     }
 
     /**
-     * 获取版本列表
-     *
-     * @param userId 用户id
-     * @return 版本列表信息
-     */
-    @Override
-    public MultiResponse getLtsReviewVersionList(LtsReviewVersionModel ltsReviewVersionModel, String userId) {
-        try {
-            Criteria criteria = new Criteria();
-            criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
-            if (StringUtils.isNotBlank(ltsReviewVersionModel.getVersionName())) {
-                criteria.and("versionName").regex(RegexUtils.escapeRegExp(ltsReviewVersionModel.getVersionName() ), "i");
-            }
-            Query query = new Query().with(Sort.by(Sort.Direction.ASC, "createTime"));
-            query.addCriteria(criteria);
-            long totalNum = ltsBaseInfoOperation.queryLtsReviewVersionTotalNum(query);
-            int skipCount = (ltsReviewVersionModel.getCurrentPage() - 1) * ltsReviewVersionModel.getPageSize();
-            query.skip(skipCount).limit(ltsReviewVersionModel.getPageSize());
-            List<LtsReviewVersionModel> ltsReviewVersionModelList = ltsBaseInfoOperation.queryLtsReviewVersion(query);
-            for (LtsReviewVersionModel queryVersion : ltsReviewVersionModelList) {
-                Criteria itemCriteria = Criteria.where("reviewName").is(queryVersion.getVersionName());
-                List<LtsReviewItems> queryItem = ltsBaseInfoOperation.queryLtsReview(Query.query(itemCriteria));
-                if (queryItem.size() > 0) {
-                    queryVersion.setUsedFlag(YesOrNoEnum.YES.getCode());
-                }
-            }
-            Map<String, Object> result = new HashMap<>();
-            result.put("totalNum", totalNum);
-            result.put("versions", ltsReviewVersionModelList);
-            return new MultiResponse().code(200).message("success").result(result);
-        } catch (Exception e) {
-            return new MultiResponse().message(e.getMessage()).code(500);
-        }
-    }
-
-    /**
-     * 删除版本信息
-     *
-     * @param versionId 版本id
-     * @param userId    用户id
-     * @return 删除成功信息
-     */
-    @Override
-    public MultiResponse deleteLtsReviewVersionById(String versionId, String userId) {
-        try {
-            if (StringUtils.isBlank(versionId)) {
-                throw new BusinessException("versionId is null", 400);
-            }
-            List<String> versionIdList;
-            if (versionId.contains(",")) {
-                versionIdList = Arrays.asList(versionId.split(","));
-            } else {
-                versionIdList = Collections.singletonList(versionId);
-            }
-            for (String vesion : versionIdList) {
-                Criteria criteria = new Criteria();
-                criteria.and("id").is(vesion);
-                List<LtsReviewVersionModel> ltsReviewVersionModels = ltsBaseInfoOperation.queryLtsReviewVersion(Query.query(criteria));
-                if (ltsReviewVersionModels.isEmpty()) {
-                    throw new BusinessException("No such version!", 400);
-                }
-                if (YesOrNoEnum.YES.getCode().equals(ltsReviewVersionModels.get(0).getDelFlag())) {
-                    throw new BusinessException("Repeated deletion!", 400);
-                }
-                Criteria itemCriteria = Criteria.where("reviewName").is(ltsReviewVersionModels.get(0).getVersionName());
-                List<LtsReviewItems> queryItem = ltsBaseInfoOperation.queryLtsReview(Query.query(itemCriteria));
-                if (queryItem.size() > 0) {
-                    throw new BusinessException("Version is used!", 400);
-                }
-            }
-            ltsBaseInfoOperation.batchDeleteLtsReviewVersion(versionIdList);
-            return new MultiResponse().message("success").code(200);
-        } catch (BusinessException e) {
-            return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
-        }
-    }
-
-    /**
-     * 修改版本信息
+     * lts发布设置-修改版本号
      *
      * @param ltsReviewVersionModel 版本实体
      * @param userId                用户id
@@ -806,9 +666,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse modifyLtsReviewVersion(LtsReviewVersionModel ltsReviewVersionModel, String userId) {
         try {
-            if (YesOrNoEnum.YES.getCode().equals(ltsReviewVersionModel.getDelFlag())) {
-                throw new BusinessException("Illegal deletion !", 400);
-            }
             Criteria criteria = new Criteria();
             criteria.and("versionName").is(ltsReviewVersionModel.getVersionName());
             criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
@@ -824,7 +681,7 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
             Query query = Query.query(Criteria.where("_id").is(ltsReviewVersionModel.getId()));
             Update update = this.packageReviewVersionUpdateInfo(ltsReviewVersionModel);
             ltsBaseInfoOperation.updateLtsReviewVersionInfo(query, update);
-            return new MultiResponse().message("success").code(200);
+            return new MultiResponse().message("success").code(200).result(ltsReviewVersionModel.getId());
         } catch (BusinessException e) {
             return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
         }
@@ -845,25 +702,137 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     }
 
     /**
-     * 获取所有版本信息-新建评审单时查询
+     * lts发布设置-删除版本号
      *
-     * @param userId 用户id
-     * @return 所有版本信息
+     * @param versionId 版本id
+     * @param userId    用户id
+     * @return 删除成功信息
      */
     @Override
-    public MultiResponse getAllLtsReviewVersions(String userId) {
+    public MultiResponse deleteLtsReviewVersionById(String versionId, String userId) {
+        try {
+            List<String> versionIdList = Arrays.stream(versionId.split(","))
+                    .toList();
+            for (String versionIdString : versionIdList) {
+                LtsReviewVersionModel ltsReviewVersionModel = ltsBaseInfoOperation.queryLtsReviewVersionById(versionIdString);
+                if (ObjectUtils.isEmpty(ltsReviewVersionModel)) {
+                    throw new BusinessException("No such version!", 400);
+                }
+                Criteria itemCriteria = Criteria.where("reviewName").is(ltsReviewVersionModel.getVersionName());
+                itemCriteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
+                List<LtsReviewItems> queryItem = ltsBaseInfoOperation.queryLtsReview(Query.query(itemCriteria));
+                if (!queryItem.isEmpty()) {
+                    throw new BusinessException("Version is used!", 400);
+                }
+            }
+            ltsBaseInfoOperation.batchDeleteLtsReviewVersion(versionIdList);
+            return new MultiResponse().message("success").code(200).result(versionId);
+        } catch (BusinessException e) {
+            return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
+        }
+    }
+
+    /**
+     * lts发布设置-查询lts版本评审领域列表
+     *
+     * @param userId 用户id
+     * @return 领域列表实体
+     */
+    @Override
+    public MultiResponse getLtsReviewFields(String userId) {
         try {
             Criteria criteria = new Criteria();
             criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
-            Query query = new Query().with(Sort.by(Sort.Direction.ASC, "createTime"));
+            Query query = new Query().with(Sort.by(Sort.Direction.ASC, "dataSort"));
             query.addCriteria(criteria);
-            // 2.查询所有的版本信息
-            List<LtsReviewVersionModel> ltsReviewVersionModelList = ltsBaseInfoOperation.queryLtsReviewVersion(query);
-            // 3.只提取出版本号名称信息
-            List<String> versionNameList = ltsReviewVersionModelList.stream().filter(model -> YesOrNoEnum.NO.getCode().equals(model.getUsedFlag())).map(LtsReviewVersionModel::getVersionName).collect(Collectors.toList());
-            return new MultiResponse().code(200).message("success").result(versionNameList);
+            return new MultiResponse().code(200).message("success").result(ltsBaseInfoOperation.queryLtsReviewField(query));
         } catch (Exception e) {
             return new MultiResponse().message(e.getMessage()).code(500);
         }
     }
+
+    /**
+     * lts发布设置-查询评审项列表
+     *
+     * @param ltsReviewFieldItemModel 查询评审项实体
+     * @param userId                  用户id
+     * @return 领域评审项列表实体
+     */
+    @Override
+    public MultiResponse getLtsReviewFieldItems(LtsReviewFieldItemModel ltsReviewFieldItemModel, String userId) {
+        try {
+            Criteria criteria = new Criteria();
+            criteria.and("fieldId").is(ltsReviewFieldItemModel.getFieldId());
+            criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
+            Query query = Query.query(criteria).with(Sort.by(Sort.Direction.ASC, "dataSort"));
+
+            // 获取总记录数
+            long totalNumber = ltsBaseInfoOperation.queryLtsReviewFieldItemTotalNum(query);
+            // 分页查询
+            int skipCount = (ltsReviewFieldItemModel.getCurrentPage() - 1) * ltsReviewFieldItemModel.getPageSize();
+            query.skip(skipCount).limit(ltsReviewFieldItemModel.getPageSize());
+            List<LtsReviewFieldItemModel> ltsReviewFieldItemModelInfos = ltsBaseInfoOperation.queryLtsReviewFieldItem(query);
+
+            // 获取所有sigId的唯一ID
+            Set<String> sigIdsSet = new HashSet<>();
+            ltsReviewFieldItemModelInfos.forEach(item -> {
+                Collections.addAll(sigIdsSet, item.getSigId().split(","));
+            });
+
+            // 查询所有sig信息，避免多次查询数据库
+            List<LtsReviewSigModel> sigInfos = ltsBaseInfoOperation.queryLtsReviewSig(Query.query(Criteria.where("_id").in(sigIdsSet)));
+            Map<String, String> sigIdToNameMap = sigInfos.stream()
+                    .collect(Collectors.toMap(LtsReviewSigModel::getId, LtsReviewSigModel::getSigName));
+
+            // 为每个ltsReviewFieldItemModel添加sigName
+            ltsReviewFieldItemModelInfos.forEach(item -> {
+                String[] sigIds = item.getSigId().split(",");
+                List<String> sigNames = Arrays.stream(sigIds)
+                        .map(sigIdToNameMap::get)
+                        .filter(Objects::nonNull)  // 忽略为空的sigId
+                        .collect(Collectors.toList());
+                item.setSigName(String.join(",", sigNames));
+            });
+
+            Map<String, Object> result = new HashedMap<>();
+            result.put("totalNumber", totalNumber);
+            result.put("items", ltsReviewFieldItemModelInfos);
+            return new MultiResponse().result(result).message("success").code(200);
+        } catch (Exception e) {
+            return new MultiResponse().message(e.getMessage()).code(500);
+        }
+    }
+
+    /**
+     * lts发布设置-修改评审项
+     *
+     * @param ltsReviewFieldItemModel 修改信息
+     * @param userId                  用户id
+     * @return 修改成功信息
+     */
+    @Override
+    public MultiResponse modifyLtsReviewFieldItem(LtsReviewFieldItemModel ltsReviewFieldItemModel, String userId) {
+        try {
+            Query query = Query.query(Criteria.where("_id").is(ltsReviewFieldItemModel.getId()));
+            Update update = this.packageFieldItemUpdateInfo(ltsReviewFieldItemModel);
+            ltsBaseInfoOperation.updateLtsReviewFieldItemInfo(query, update);
+            return new MultiResponse().message("success").code(200).result(ltsReviewFieldItemModel.getId());
+        } catch (Exception e) {
+            return new MultiResponse().code(500).message("修改失败");
+        }
+    }
+
+    /**
+     * 封装评审单评审项信息
+     *
+     * @param ltsReviewFieldItemModel 评审单评审项信息
+     * @return update 更新信息
+     */
+    private Update packageFieldItemUpdateInfo(LtsReviewFieldItemModel ltsReviewFieldItemModel) {
+        // 仅更新责任团队名称和sig组id
+        return Update.update("_id", ltsReviewFieldItemModel.getId())
+                .set("sigId", ltsReviewFieldItemModel.getSigId())
+                .set("responsibleTeam", ltsReviewFieldItemModel.getResponsibleTeam());
+    }
+
 }

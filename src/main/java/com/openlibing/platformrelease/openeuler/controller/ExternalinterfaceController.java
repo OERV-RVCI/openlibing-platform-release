@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/majun-platform-release/publish/externalInterface")
+@RequestMapping("/publish/externalInterface")
 public class ExternalinterfaceController {
 
     @Autowired
