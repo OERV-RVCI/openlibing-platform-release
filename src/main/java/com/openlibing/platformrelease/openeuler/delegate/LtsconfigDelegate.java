@@ -7,17 +7,16 @@ import com.openlibing.platformrelease.openeuler.entity.model.lts.QueryLtsIssueOw
 
 public interface LtsconfigDelegate {
 
-    MultiResponse addLtsIssueOwner(LtsIssueOwnerModel ltsIssueOwnerModel, String userId);
-
-    MultiResponse deleteIssueOwnerInfoById(String id,String userId);
-
     MultiResponse getLtsIssueOwnerList(QueryLtsIssueOwnerModel queryLtsIssueOwnerModel, String userId);
 
-    MultiResponse manualSyncIssueOwnerList();
+    MultiResponse addLtsIssueOwner(LtsIssueOwnerModel ltsIssueOwnerModel, String userId);
 
     MultiResponse modifyLtsIssueOwner(LtsIssueOwnerModel ltsIssueOwnerModel,String userId);
 
+    MultiResponse deleteIssueOwnerInfoById(String id,String userId);
+
     MultiResponse queryLtsReviewItemHistory(LtsReviewItemHistoryModel ltsReviewItemHistoryModel, String userId);
 
-    MultiResponse scheduledSyncIssueOwnerList();
+    MultiResponse manualSyncIssueOwnerList();
+
 }

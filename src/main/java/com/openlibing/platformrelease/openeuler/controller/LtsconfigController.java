@@ -15,52 +15,79 @@ public class LtsconfigController {
     @Autowired
     private LtsconfigDelegate userLtsconfigDelegate;
 
-    @RequestMapping(value = "/addLtsIssueOwner", method = RequestMethod.POST)
-    public MultiResponse addLtsIssueOwner(@RequestBody LtsIssueOwnerModel ltsIssueOwnerModel, @RequestParam(value = "userId", required = true) String userId){
-
-        return userLtsconfigDelegate.addLtsIssueOwner(ltsIssueOwnerModel, userId);
-    }
-
-
-    @RequestMapping(value = "/deleteIssueOwnerInfoById", method = RequestMethod.POST)
-    public MultiResponse deleteIssueOwnerInfoById( @RequestParam(value = "id", required = true) String id, @RequestParam(value = "userId", required = true) String userId){
-
-        return userLtsconfigDelegate.deleteIssueOwnerInfoById(id, userId);
-    }
-
-
+    /**
+     * lts发布设置-查询issue责任人
+     *
+     * @param queryLtsIssueOwnerModel 查询参数
+     * @param userId                  操作用户id
+     * @return MultiResponse
+     */
     @RequestMapping(value = "/getLtsIssueOwnerList", method = RequestMethod.POST)
     public MultiResponse getLtsIssueOwnerList(@RequestBody QueryLtsIssueOwnerModel queryLtsIssueOwnerModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsconfigDelegate.getLtsIssueOwnerList(queryLtsIssueOwnerModel, userId);
     }
 
+    /**
+     * lts发布设置-添加issue责任人
+     *
+     * @param ltsIssueOwnerModel issue责任人信息
+     * @param userId             操作用户id
+     * @return 响应实体对象
+     */
+    @RequestMapping(value = "/addLtsIssueOwner", method = RequestMethod.POST)
+    public MultiResponse addLtsIssueOwner(@RequestBody LtsIssueOwnerModel ltsIssueOwnerModel, @RequestParam(value = "userId", required = true) String userId){
 
-    @RequestMapping(value = "/manualSyncIssueOwnerList", method = RequestMethod.POST)
-    public MultiResponse manualSyncIssueOwnerList(){
-
-        return userLtsconfigDelegate.manualSyncIssueOwnerList();
+        return userLtsconfigDelegate.addLtsIssueOwner(ltsIssueOwnerModel, userId);
     }
 
-
+    /**
+     * lts发布设置-修改issue责任人
+     *
+     * @param ltsIssueOwnerModel issue责任人信息
+     * @param userId             操作用户id
+     * @return MultiResponse
+     */
     @RequestMapping(value = "/modifyLtsIssueOwner", method = RequestMethod.POST)
     public MultiResponse modifyLtsIssueOwner( @RequestBody LtsIssueOwnerModel ltsIssueOwnerModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsconfigDelegate.modifyLtsIssueOwner(ltsIssueOwnerModel, userId);
     }
 
+    /**
+     * lts发布设置-删除issue责任人
+     *
+     * @param id     issue责任人id
+     * @param userId 操作用户id
+     * @return MultiResponse
+     */
+    @RequestMapping(value = "/deleteIssueOwnerInfoById", method = RequestMethod.POST)
+    public MultiResponse deleteIssueOwnerInfoById( @RequestParam(value = "id", required = true) String id, @RequestParam(value = "userId", required = true) String userId){
 
+        return userLtsconfigDelegate.deleteIssueOwnerInfoById(id, userId);
+    }
+
+    /**
+     * lts发布设置-查询评审项操作历史
+     *
+     * @param ltsReviewItemHistoryModel 操作历史信息
+     * @param userId                    操作用户id
+     * @return MultiResponse
+     */
     @RequestMapping(value = "/queryLtsReviewItemHistory", method = RequestMethod.POST)
     public MultiResponse queryLtsReviewItemHistory(@RequestBody LtsReviewItemHistoryModel ltsReviewItemHistoryModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsconfigDelegate.queryLtsReviewItemHistory(ltsReviewItemHistoryModel, userId);
     }
 
+    /**
+     * lts发布设置-手动同步issue责任人
+     *
+     * @return 响应实体对象
+     */
+    @RequestMapping(value = "/manualSyncIssueOwnerList", method = RequestMethod.POST)
+    public MultiResponse manualSyncIssueOwnerList(){
 
-    @RequestMapping(value = "/scheduledSyncIssueOwnerList", method = RequestMethod.POST)
-    public MultiResponse scheduledSyncIssueOwnerList(){
-
-        return userLtsconfigDelegate.scheduledSyncIssueOwnerList();
+        return userLtsconfigDelegate.manualSyncIssueOwnerList();
     }
-
 }

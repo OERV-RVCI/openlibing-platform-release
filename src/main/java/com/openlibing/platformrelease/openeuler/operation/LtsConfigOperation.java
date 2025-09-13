@@ -47,8 +47,8 @@ public class LtsConfigOperation {
      * @param ltsIssueOwnerModel issue责任人信息
      * @return issue责任人信息
      */
-    public LtsIssueOwnerModel saveLtsIssueOwner(LtsIssueOwnerModel ltsIssueOwnerModel) {
-        return mongoTemplate.save(ltsIssueOwnerModel, LtsReviewCollectionName.LTS_ISSUE_OWNER);
+    public String saveLtsIssueOwner(LtsIssueOwnerModel ltsIssueOwnerModel) {
+        return mongoTemplate.save(ltsIssueOwnerModel, LtsReviewCollectionName.LTS_ISSUE_OWNER).getId();
     }
 
     /**
