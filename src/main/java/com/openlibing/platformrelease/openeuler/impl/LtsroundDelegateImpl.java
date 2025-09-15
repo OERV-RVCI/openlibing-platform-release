@@ -9,7 +9,6 @@ import com.openlibing.platformrelease.common.aop.ratelimiter.RequestLimiter;
 import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.utils.EmailUtil;
 import com.openlibing.platformrelease.common.utils.HttpRequestUtil;
-import com.openlibing.platformrelease.common.utils.PermissionsVerifyUtil;
 import com.openlibing.platformrelease.openeuler.delegate.LtsroundDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.bo.EmailBO;
@@ -34,8 +33,10 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.ObjectUtils;
@@ -52,6 +53,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -74,32 +76,32 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
     @Autowired
     private LtssafescanDelegateImpl ltsafescanDelegateImpl;
 
+    @Autowired
+    @Qualifier("problemSolveSumExecutor")
+    private ThreadPoolTaskExecutor problemSolveSumExecutor;
+
 
     /**
-     * 查询轮次名称
-     * @param userId
-     * @return
+     * lts发布评审-查询轮次名称
+     *
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse queryRoundName(String userId) {
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
         List<LtsReviewRoundNameModel> roundNameList = ltsRoundOperation.queryReviewRoundNameList(null);
         return new MultiResponse().code(200).message("success").result(roundNameList.stream().map(LtsReviewRoundNameModel::getRoundName).collect(Collectors.toList()));
     }
 
     /**
-     * 查询轮次评审领域
-     * @param userId
-     * @param roundId
-     * @return
+     * lts发布评审-查询轮次评审领域
+     *
+     * @param userId 用户ID
+     * @param roundId 轮次ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse queryReviewField(String userId, String roundId){
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
         // 查询所有评审领域和评审项
         List<LtsReviewFieldVo> fieldList = ltsRoundOperation.queryReviewFieldList();
         List<LtsReviewFieldItemVo> fieldItemList = ltsRoundOperation.queryReviewFieldItemList();
@@ -133,10 +135,11 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
     }
 
     /**
-     * 添加轮次
-     * @param ltsReviewRoundModel
-     * @param userId
-     * @return
+     * lts发布评审-添加轮次
+     *
+     * @param ltsReviewRoundModel  轮次信息
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse addRound(LtsReviewRoundModel ltsReviewRoundModel, String userId) {
@@ -165,9 +168,6 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
 
     // 轮次参数校验
     public MultiResponse verifyLtsReviewRoundModel(LtsReviewRoundModel ltsReviewRoundModel, String userId) {
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
         if (StringUtils.isEmpty(ltsReviewRoundModel.getReviewId())) {
             return new MultiResponse().code(400).message("评审单ID不能为空");
         }
@@ -263,10 +263,11 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
     }
 
     /**
-     * 修改轮次
-     * @param ltsReviewRoundModel
-     * @param userId
-     * @return
+     * lts发布评审-修改轮次
+     *
+     * @param ltsReviewRoundModel 轮次信息
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse updateRound(LtsReviewRoundModel ltsReviewRoundModel, String userId) {
@@ -290,22 +291,16 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
     }
 
     /**
-     * 删除轮次
-     * @param roundId
-     * @param userId
-     * @return
+     * lts发布评审-删除轮次
+     *
+     * @param roundId 轮次ID
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
-    public MultiResponse deleteRound(String roundId, String userId){
-        try {
-            if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-                throw new BusinessException("no permission", 400);
-            }
-            deleteRoundRoundId(roundId);
-            return new MultiResponse().message("success").code(200);
-        } catch (BusinessException e) {
-            return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
-        }
+    public MultiResponse deleteRound(String roundId, String userId) {
+        deleteRoundRoundId(roundId);
+        return new MultiResponse().message("success").code(200).result(roundId);
     }
 
     public void deleteRoundRoundId(String roundId) {
@@ -323,31 +318,27 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
     }
 
     /**
-     * 查询轮次列表
-     * @param reviewId
-     * @param userId
-     * @return
+     * lts发布评审-查询轮次列表
+     *
+     * @param reviewId 评审ID
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse queryRoundList(String reviewId, String userId){
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
         List<LtsReviewRoundModel> roundList = ltsRoundOperation.queryRoundList(reviewId);
         return new MultiResponse().code(200).message("success").result(roundList);
     }
 
     /**
-     * 查询轮次详情
-     * @param roundId
-     * @param userId
-     * @return
+     * lts发布评审-查询轮次详情
+     *
+     * @param roundId 轮次ID
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse queryRoundDetail(String roundId, String userId){
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
         LtsReviewRoundModel roundModel = ltsRoundOperation.queryRoundById(roundId);
         List<LtsReviewFieldRoundModel> fieldRoundList = ltsRoundOperation.queryReviewFieldRoundList(roundId);
         List<LtsReviewFieldItemRoundModel> fieldItemRoundList = ltsRoundOperation.queryReviewFieldItemRoundList(roundId);
@@ -418,16 +409,15 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
     }
 
     /**
-     * 查询版本问题解决率统计
-     * @param roundId
-     * @param userId
-     * @return
+     * lts发布评审-查询版本问题解决率统计
+     *
+     * @param roundId 轮次ID
+     * @param userId 用户ID
+     * @param domain 领域
+     * @return MultiResponse
      */
     @Override
     public MultiResponse queryProblemSolveSum(String roundId, String userId, String domain) {
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
         List<LtsReviewRoundMilestoneModel> milestoneModelList = ltsRoundOperation.queryRoundMilestoneList(roundId);
         if (CollectionUtils.isEmpty(milestoneModelList)) {
             return new MultiResponse().code(400).message("里程碑不存在");
@@ -465,17 +455,25 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
                 , mainIncompleteFuture
                 , secondaryFuture
                 , secondaryIncompleteFuture);
-        allFutures.join();
+        try {
+            // 设置超时时间
+            allFutures.get(20, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            log.warn("查询问题统计数据超时，使用已完成的任务结果", e);
+            // 取消未完成的任务
+            cancelUnfinishedFutures(allFuture, allIncompleteFuture, seriousFuture, seriousIncompleteFuture,
+                    mainFuture, mainIncompleteFuture, secondaryFuture, secondaryIncompleteFuture);
+        }
 
         // 获取结果
-        Integer allCount = allFuture.join();
-        Integer allIncompleteCount = allIncompleteFuture.join();
-        Integer seriousCount = seriousFuture.join();
-        Integer seriousIncompleteCount = seriousIncompleteFuture.join();
-        Integer mainCount = mainFuture.join();
-        Integer mainIncompleteCount = mainIncompleteFuture.join();
-        Integer secondaryCount = secondaryFuture.join();
-        Integer secondaryIncompleteCount = secondaryIncompleteFuture.join();
+        Integer allCount = getResultWithDefault(allFuture);
+        Integer allIncompleteCount = getResultWithDefault(allIncompleteFuture);
+        Integer seriousCount = getResultWithDefault(seriousFuture);
+        Integer seriousIncompleteCount = getResultWithDefault(seriousIncompleteFuture);
+        Integer mainCount = getResultWithDefault(mainFuture);
+        Integer mainIncompleteCount = getResultWithDefault(mainIncompleteFuture);
+        Integer secondaryCount = getResultWithDefault(secondaryFuture);
+        Integer secondaryIncompleteCount = getResultWithDefault(secondaryIncompleteFuture);
 
         LinkedHashMap<String, Object> resultMap = new LinkedHashMap<>();
         resultMap.put("all", calculateProblemSolveSummary(allCount, allIncompleteCount));
@@ -504,13 +502,34 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
                             // 保留符合过滤条件的元素
                             return priorityMatch && stateMatch;
                         })
-                        .collect(Collectors.toList());
+                        .toList();
 
                 return filteredList.size();
             } catch (Exception e) {
                 return 0;
             }
-        });
+        }, problemSolveSumExecutor);
+    }
+
+    // 取消未完成的任务
+    private void cancelUnfinishedFutures(CompletableFuture<Integer>... futures) {
+        for (CompletableFuture<Integer> future : futures) {
+            if (future != null && !future.isDone()) {
+                future.cancel(true);
+            }
+        }
+    }
+
+    // 获取结果，如果任务未完成或被取消则返回默认值0
+    private Integer getResultWithDefault(CompletableFuture<Integer> future) {
+        try {
+            if (future != null && future.isDone() && !future.isCancelled()) {
+                return future.get();
+            }
+        } catch (Exception e) {
+            log.warn("获取异步任务结果失败", e);
+        }
+        return 0;
     }
 
     private LinkedHashMap<String, Object> calculateProblemSolveSummary(Integer totalCount, Integer incompleteCount) {
@@ -531,16 +550,14 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
     }
 
     /**
-     * 查询版本问题解决率列表头
-     * @param queryModel
-     * @param userId
-     * @return
+     * lts发布评审-查询版本问题解决率列表头
+     *
+     * @param queryModel 查询条件
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse queryProblemSolveListHeader(ProblemSolveListHeaderModel queryModel, String userId) {
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
         List<LtsReviewRoundMilestoneModel> milestoneModelList = ltsRoundOperation.queryRoundMilestoneList(queryModel.getRoundId());
         if (CollectionUtils.isEmpty(milestoneModelList)) {
             return new MultiResponse().code(400).message("里程碑不存在");
@@ -622,25 +639,23 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
 
 
     /**
-     * 查询版本问题解决率列表
-     * @param queryProblemSolveModel
-     * @param userId
-     * @return
+     * lts发布评审-查询版本问题解决率列表
+     *
+     * @param queryInfo 查询条件
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
-    public MultiResponse queryProblemSolveList(QueryProblemSolveModel queryProblemSolveModel, String userId) {
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
-        List<LtsReviewRoundMilestoneModel> milestoneModelList = ltsRoundOperation.queryRoundMilestoneList(queryProblemSolveModel.getRoundId());
+    public MultiResponse queryProblemSolveList(QueryProblemSolveModel queryInfo, String userId) {
+        List<LtsReviewRoundMilestoneModel> milestoneModelList = ltsRoundOperation.queryRoundMilestoneList(queryInfo.getRoundId());
         if (CollectionUtils.isEmpty(milestoneModelList)) {
             return new MultiResponse().code(400).message("里程碑不存在");
         }
-        List<ProblemTableVo> resultList = getProblemTableAll(milestoneModelList, queryProblemSolveModel.getPriority(), null, queryProblemSolveModel.getDomain(), queryProblemSolveModel.getFilterModel());
+        List<ProblemTableVo> resultList = getProblemTableAll(milestoneModelList, queryInfo.getPriority(), null, queryInfo.getDomain(), queryInfo.getFilterModel());
 
         LinkedHashMap<String, Object> resultMap = new LinkedHashMap<>();
         resultMap.put("totalNumber", resultList.size());
-        List subList = getResult(resultList, queryProblemSolveModel.getCurrentPage(), queryProblemSolveModel.getPageSize());
+        List subList = getResult(resultList, queryInfo.getCurrentPage(), queryInfo.getPageSize());
         resultMap.put("list", subList);
 
         return new MultiResponse().code(200).message("success").result(resultMap);
@@ -760,22 +775,21 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
     }
 
     /**
-     * 查询里程碑列表
-     * @param queryProblemSolveModel
-     * @param userId
-     * @return
+     *
+     * lts发布评审-查询里程碑列表
+     *
+     * @param queryInfo 查询条件
+     * @param userId  用户ID
+     * @return MultiResponse
      */
     @Override
-    public MultiResponse queryRoundMilestoneList(QueryProblemSolveModel queryProblemSolveModel, String userId) {
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
+    public MultiResponse queryRoundMilestoneList(QueryProblemSolveModel queryInfo, String userId) {
         try {
             JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("get-milestone");
             UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(jenkinsJobConfig.getJenkinsUrl())
-                    .queryParam("page", queryProblemSolveModel.getCurrentPage())
-                    .queryParam("per_page", queryProblemSolveModel.getPageSize())
-                    .queryParam("keyword", queryProblemSolveModel.getMilestoneName());
+                    .queryParam("page", queryInfo.getCurrentPage())
+                    .queryParam("per_page", queryInfo.getPageSize())
+                    .queryParam("keyword", queryInfo.getMilestoneName());
 
             String url = builder.toUriString();
 
@@ -807,10 +821,11 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
     }
 
     /**
-     * 评审转测领域评审项
-     * @param approvalInfo
-     * @param userId
-     * @return
+     * lts发布评审-评审转测领域评审项
+     *
+     * @param approvalInfo 审批信息
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse approvalReviewFieldItem(ApprovalInfoModel approvalInfo, String userId) {
@@ -831,14 +846,15 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
         }
         ltsRoundOperation.updateReviewFieldItemRound(approvalInfo, userId);
 
-        return new MultiResponse().code(200).message("success");
+        return new MultiResponse().code(200).message("success").result(approvalInfo.getDataId());
     }
 
     /**
-     * 评审决策轮次
-     * @param approvalInfo
-     * @param userId
-     * @return
+     * lts发布评审-评审决策轮次
+     *
+     * @param approvalInfo 审批信息
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse approvalReviewRound(ApprovalInfoModel approvalInfo, String userId) {
@@ -856,20 +872,18 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
         }
         ltsRoundOperation.updateReviewRound(approvalInfo, userId);
 
-        return new MultiResponse().code(200).message("success");
+        return new MultiResponse().code(200).message("success").result(approvalInfo.getDataId());
     }
 
     /**
-     * 获取lts转测邮件内容
-     * @param roundId
-     * @param userId
-     * @return
+     * lts发布评审-获取lts转测邮件内容
+     *
+     * @param roundId 轮次ID
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse getLtsTransferTestEmail(String roundId, String userId) {
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
         try {
             LtsTransferTestEmailModel emailModel = new LtsTransferTestEmailModel();
             emailModel.setRoundId(roundId);
@@ -1081,18 +1095,16 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
     }
 
     /**
-     * 发送lts转测邮件
-     * @param ltsTransferTestEmailModel
-     * @param userId
-     * @return
+     * lts发布评审-发送lts转测邮件
+     *
+     * @param ltsTransferTestEmailModel lts转测邮件信息
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @HeaderTokenApi(headerName = "Sendtransfertestemail-Header", returnCode = 400, returnMessage = "请阅读并同意《免责声明》")
     @RequestLimiter(limit = 5, timeRange = 10)
     @Override
     public MultiResponse sendLtsTransferTestEmail(LtsTransferTestEmailModel ltsTransferTestEmailModel, String userId) {
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
         //邮箱格式校验
         List<String> emailAddressList = new ArrayList<>();
         Optional.ofNullable(ltsTransferTestEmailModel.getRecipientList()).ifPresent(emailAddressList::addAll);
