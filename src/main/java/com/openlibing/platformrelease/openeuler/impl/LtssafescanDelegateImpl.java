@@ -6,7 +6,6 @@ import com.alibaba.fastjson2.TypeReference;
 import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.utils.ConvertUtils;
 import com.openlibing.platformrelease.common.utils.HttpRequestUtil;
-import com.openlibing.platformrelease.common.utils.PermissionsVerifyUtil;
 import com.openlibing.platformrelease.openeuler.delegate.LtssafescanDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.lts.LtsReviewRoundScanAddressModel;
@@ -66,11 +65,11 @@ public class LtssafescanDelegateImpl implements LtssafescanDelegate {
 
 
     /**
-     * 新增安全扫描
+     * lts发布评审-新增安全扫描
      *
-     * @param ltsReviewRoundScanModel
-     * @param userId
-     * @return
+     * @param ltsReviewRoundScanModel 安全扫描
+     * @param userId 用户id
+     * @return MultiResponse
      */
     @Override
     public MultiResponse addRoundScan(LtsReviewRoundScanModel ltsReviewRoundScanModel, String userId) {
@@ -94,7 +93,7 @@ public class LtssafescanDelegateImpl implements LtssafescanDelegate {
             CompletableFuture.runAsync(() -> {
                 this.saveSoftwareAndTask(scanModel, scanAddressModelList, userId);
             });
-            return new MultiResponse().code(200).message("success");
+            return new MultiResponse().code(200).message("success").result(scanModel.getId());
         } catch (BusinessException e) {
             Optional.ofNullable(ltsReviewRoundScanModel.getRoundId())
                     .ifPresent(roundId -> {
@@ -373,9 +372,6 @@ public class LtssafescanDelegateImpl implements LtssafescanDelegate {
 
     // 参数校验
     public MultiResponse verifyLtsReviewScanRound(LtsReviewRoundScanModel ltsReviewScanRoundModel, String userId) {
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
         if (StringUtils.isEmpty(ltsReviewScanRoundModel.getReviewId())) {
             return new MultiResponse().code(400).message("评审单ID不能为空");
         }
@@ -399,22 +395,19 @@ public class LtssafescanDelegateImpl implements LtssafescanDelegate {
     }
 
     /**
-     * 删除轮次扫描
+     * lts发布评审-删除轮次扫描
      *
-     * @param roundId
-     * @param userId
-     * @return
+     * @param roundId 轮次id
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse deleteRoundScan(String roundId, String userId) {
         try {
-            if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-                throw new BusinessException("no permission", 400);
-            }
             deleteRoundScanByRoundId(roundId);
-            return new MultiResponse().message("success").code(200);
-        } catch (BusinessException e) {
-            return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
+            return new MultiResponse().message("success").code(200).result(roundId);
+        } catch (Exception e) {
+            return new MultiResponse().code(500).message("删除失败");
         }
     }
 
@@ -430,16 +423,13 @@ public class LtssafescanDelegateImpl implements LtssafescanDelegate {
     }
 
     /**
-     * 查询扫描详情
-     * @param roundId
-     * @param userId
-     * @return
+     * lts发布评审-查询扫描详情
+     * @param roundId 轮次id
+     * @param userId 用户ID
+     * @return MultiResponse
      */
     @Override
     public MultiResponse queryRoundScanDetails(String roundId, String userId) {
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-            return new MultiResponse().code(400).message("Modification failed, no permission");
-        }
         return getRoundScanDetails(roundId, userId, true);
     }
 
@@ -600,12 +590,15 @@ public class LtssafescanDelegateImpl implements LtssafescanDelegate {
         return result;
     }
 
-    //执行扫描任务
+    /**
+     * lts发布评审-手动执行扫描任务
+     *
+     * @param userId 用户ID
+     * @param scanTaskId 扫描任务ID
+     * @return MultiResponse
+     */
     @Override
     public MultiResponse executeScanTask(String userId, String scanTaskId) {
-        if (PermissionsVerifyUtil.permissionsVerifyByOpenEuler(userId)) {
-            return new MultiResponse().code(400).message("execute failed, no permission");
-        }
         CompletableFuture.runAsync(() -> {
             ltsRoundScanTask.executeScanTask(scanTaskId);
         });

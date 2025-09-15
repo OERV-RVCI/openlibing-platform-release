@@ -59,9 +59,6 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
     private String scaVerifySignHeader;
 
     @Autowired
-    private ReleaseconfigurationDelegateImpl releaseconfigurationDelegate;
-
-    @Autowired
     private LtsReviewItemOperation ltsReviewItemOperation;
 
     @Autowired
@@ -92,6 +89,8 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
     ));
 
     /**
+     * lts发布评审-提交AT测试结果
+     *
      * @param ltsAtTestResultModels AT测试结果
      * @param userId                用户id
      * @return 提交结果成功信息
@@ -208,7 +207,7 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
 
 
     /**
-     * 查询AT测试结果列表
+     * lts发布评审-查询AT测试结果列表
      *
      * @param roundId 轮次id
      * @param userId  用户Id
@@ -264,7 +263,7 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
     }
 
     /**
-     * 查询构建健康度列表
+     * lts发布评审-查询构建健康度列表
      *
      * @param roundId 轮次名称
      * @param userId  用户Id
@@ -273,14 +272,14 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
     @Override
     public MultiResponse queryBuildingHealthResultList(String roundId, String userId) {
         try {
-            // 2.先去查询该轮次的下的结果列表
+            // 先去查询该轮次的下的结果列表
             Criteria criteria = new Criteria();
             criteria.and("roundId").is(roundId);
             List<LtsBuildingHealthResultModel> ltsBuildingHealthResultModels = ltsReviewItemOperation.queryBuildingHealthResultList(Query.query(criteria));
             if (!CollectionUtils.isEmpty(ltsBuildingHealthResultModels)) {
                 return new MultiResponse().code(200).message("success").result(ltsBuildingHealthResultModels);
             }
-            // 3.如果轮次下没有结果，则去获取轮次的发布件信息
+            // 如果轮次下没有结果，则去获取轮次的发布件信息
             LtsReviewRoundModel ltsReviewRoundModel = ltsRoundOperation.queryRoundById(roundId);
             if (ltsReviewRoundModel == null) {
                 throw new BusinessException("round is not exist", 400);
@@ -388,7 +387,7 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
     }
 
     /**
-     * 提交构建健康度结果
+     * lts发布评审-提交构建健康度结果
      *
      * @param ltsBuildingHealthResultModels 构建健康度结果列表
      * @param userId                        用户id
@@ -399,10 +398,10 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
         try {
             Set<String> roundIds = new HashSet<>();
             for (LtsBuildingHealthResultModel ltsBuildingHealthResultModel : ltsBuildingHealthResultModels) {
-                if (StringUtils.isBlank(ltsBuildingHealthResultModel.getId()) || StringUtils.isBlank(ltsBuildingHealthResultModel.getBuildingResult())) {
-                    throw new BusinessException("id or buildingResult is empty", 400);
+                if (StringUtils.isBlank(ltsBuildingHealthResultModel.getId())) {
+                    throw new BusinessException("id is empty", 400);
                 }
-                if (!STATUS_LIST.contains(ltsBuildingHealthResultModel.getBuildingResult()) || ltsBuildingHealthResultModel.getId().length() != 24) {
+                if (StringUtils.isNotBlank(ltsBuildingHealthResultModel.getBuildingResult()) && !STATUS_LIST.contains(ltsBuildingHealthResultModel.getBuildingResult())) {
                     throw new BusinessException("invalid data", 400);
                 }
                 LtsBuildingHealthResultModel buildingHealthResultModel = ltsReviewItemOperation.queryBuildingHealthResultById(ltsBuildingHealthResultModel.getId());
@@ -475,11 +474,11 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
     }
 
     /**
-     * 获取构建健康度结果列表
+     * lts发布评审-版本新增需求清单
      *
      * @param ltsFeatureModel 需求对象列表
      * @param userId          用户id
-     * @return 构建健康度结果列表
+     * @return 版本新增需求清单
      */
     @Override
     public MultiResponse queryFeatureList(LtsFeatureModel ltsFeatureModel, String userId) {
@@ -571,7 +570,7 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
     }
 
     /**
-     * 查询开源合规详情
+     * lts发布评审-查询开源合规详情
      *
      * @param queryOpenSourceComplianceModel 查询参数
      * @param userId                         用户id
@@ -607,7 +606,7 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
 
 
     /**
-     * 查询开源合规统计数据
+     * lts发布评审-查询开源合规统计数据
      *
      * @param userId 用户id
      * @return 结果
@@ -786,12 +785,12 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
     public Map<String, String> getVerifySignHeaderMap() {
         Map<String, String> headerMap = new HashMap<>();
         try {
-            String verifySignHeaderDecrypt = SecurityManagerUtil.decrypt(scaVerifySignHeader);
-            Map<String, String> verifySignHeaderMap = JSONObject.parseObject(verifySignHeaderDecrypt, Map.class);
+            Map<String, String> verifySignHeaderMap = JSONObject.parseObject(scaVerifySignHeader, Map.class);
             String timestamp = String.valueOf(System.currentTimeMillis());
             String appId = verifySignHeaderMap.get("appId");
             String secretKey = verifySignHeaderMap.get("secretKey");
-            String sign = HmacUtil.getBase64HmacSHA256(secretKey, appId + timestamp);
+            String secretKeyDecrypt = SecurityManagerUtil.decrypt(secretKey);
+            String sign = HmacUtil.getBase64HmacSHA256(secretKeyDecrypt, appId + timestamp);
 
             headerMap.put("timestamp", timestamp);
             headerMap.put("appId", appId);

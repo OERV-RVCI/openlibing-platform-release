@@ -7,7 +7,6 @@ import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.utils.GiteeUtil;
 import com.openlibing.platformrelease.common.utils.HttpRequestUtil;
 import com.openlibing.platformrelease.common.utils.RegexUtils;
-import com.openlibing.platformrelease.common.utils.SecurityManagerUtil;
 import com.openlibing.platformrelease.openeuler.delegate.LtsconfigDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.bo.lts.issueowner.EnterpriseMember;
@@ -20,6 +19,7 @@ import com.openlibing.platformrelease.openeuler.enums.YesOrNoEnum;
 import com.openlibing.platformrelease.openeuler.operation.GiteeRepoOperation;
 import com.openlibing.platformrelease.openeuler.operation.LtsConfigOperation;
 import com.openlibing.platformrelease.openeuler.operation.OpenEulerJenkinsOperation;
+import lombok.extern.slf4j.Slf4j;
 import okhttp3.Response;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -34,9 +34,9 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
 
 @Component
+@Slf4j
 public class LtsconfigDelegateImpl implements LtsconfigDelegate {
 
     @Autowired
@@ -298,51 +298,51 @@ public class LtsconfigDelegateImpl implements LtsconfigDelegate {
      *
      * @return 响应实体对象
      */
-
     public MultiResponse bothScheduledSyncIssueOwnerList() {
         List<LtsIssueOwnerModel> newList = new ArrayList<>();
         JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("get-enterprise-member-info");
         String url = jenkinsJobConfig.getJenkinsUrl();
-        String accessToken = SecurityManagerUtil.decrypt(jenkinsJobConfig.getTokenName());
+        String accessToken = GiteeUtil.getAccessToken();
 
         int page = 1;
-        while (true) {
+        boolean hasMore = true; // 用于控制循环是否继续
+        while (hasMore) {
             try {
-                UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(url)
+                String finalUrl = UriComponentsBuilder.fromHttpUrl(url)
                         .queryParam("page", page)
                         .queryParam("per_page", 100)
-                        .queryParam("access_token", accessToken);
-                String finalUrl = builder.toUriString();
+                        .queryParam("access_token", accessToken)
+                        .toUriString();
+
                 Response response = HttpRequestUtil.getResponse(finalUrl);
                 if (response.code() != 200) {
-                    throw new BusinessException("请求异常", 400);
+                    log.warn("请求异常，响应码：{}", response.code());
+                    hasMore = false;
                 }
+                // 解析响应
                 String jsonString = response.body().string();
                 List<EnterpriseMember> enterpriseMemberList = JSON.parseArray(jsonString, EnterpriseMember.class);
                 if (CollectionUtils.isEmpty(enterpriseMemberList)) {
-                    break;
+                    hasMore = false;
+                } else {
+                    for (EnterpriseMember member : enterpriseMemberList) {
+                        LtsIssueOwnerModel ltsIssueOwnerModel = new LtsIssueOwnerModel();
+                        ltsIssueOwnerModel.setOwnerId(String.valueOf(member.getUser().getId()));
+                        ltsIssueOwnerModel.setOwnerLogin(member.getUser().getLogin());
+                        ltsIssueOwnerModel.setOwnerName(member.getUser().getName());
+                        ltsIssueOwnerModel.setOwnerRemark(member.getRemark());
+                        ltsIssueOwnerModel.setDelFlag(YesOrNoEnum.NO.getCode());
+                        ltsIssueOwnerModel.setCreateTime(dateFormat.format(new Date()));
+                        ltsIssueOwnerModel.setCreatorName("scheduledSync");
+                        newList.add(ltsIssueOwnerModel);
+                    }
+                    page++;
                 }
-                for (EnterpriseMember member : enterpriseMemberList) {
-                    LtsIssueOwnerModel ltsIssueOwnerModel = new LtsIssueOwnerModel();
-                    ltsIssueOwnerModel.setOwnerId(String.valueOf(member.getUser().getId()));
-                    ltsIssueOwnerModel.setOwnerLogin(member.getUser().getLogin());
-                    ltsIssueOwnerModel.setOwnerName(member.getUser().getName());
-                    ltsIssueOwnerModel.setOwnerRemark(member.getRemark());
-                    ltsIssueOwnerModel.setDelFlag(YesOrNoEnum.NO.getCode());
-                    ltsIssueOwnerModel.setCreateTime(dateFormat.format(new Date()));
-                    ltsIssueOwnerModel.setCreatorName("scheduledSync");
-                    newList.add(ltsIssueOwnerModel);
-                }
-                page++;
-            } catch (IOException e) {
-                throw new RuntimeException("IO Exception while fetching data from Jenkins", e);
             } catch (Exception e) {
-                throw new RuntimeException("Unexpected exception while fetching data from Jenkins", e);
+                log.warn("请求异常：{}", e.getMessage());
             }
         }
-        CompletableFuture.runAsync(()->{
-            ltsConfigOperation.savaOrUpdateIssueOwnerList(newList);
-        });
+        ltsConfigOperation.savaOrUpdateIssueOwnerList(newList);
         return new MultiResponse().code(200).message("success");
     }
 }

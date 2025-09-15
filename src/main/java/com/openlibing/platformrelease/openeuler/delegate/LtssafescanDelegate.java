@@ -10,7 +10,7 @@ public interface LtssafescanDelegate {
 
     MultiResponse deleteRoundScan(String roundId,String userId);
 
-    MultiResponse executeScanTask(String userId,String scanTaskId);
-
     MultiResponse queryRoundScanDetails(String roundId,String userId);
+
+    MultiResponse executeScanTask(String userId,String scanTaskId);
 }
