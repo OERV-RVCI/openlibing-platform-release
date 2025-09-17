@@ -18,4 +18,10 @@ public @interface RequestLimiter {
     // 限制次数
     int limit() default 3;
 
+    // 配置项时间范围（分钟）
+    String timeRangeKey() default "";
+
+    // 配置项限制次数
+    String limitKey() default "";
+
 }

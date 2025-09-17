@@ -2,6 +2,7 @@ package com.openlibing.platformrelease.openeuler.impl;
 
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import com.alibaba.fastjson2.TypeReference;
 import com.google.common.collect.Lists;
 import com.openlibing.platformrelease.common.aop.headertoken.HeaderTokenApi;
@@ -34,6 +35,7 @@ import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
@@ -75,6 +77,9 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
     private PlatformReleaseOperation platformReleaseOperation;
     @Autowired
     private LtssafescanDelegateImpl ltsafescanDelegateImpl;
+
+    @Value("${platform.release.email.count}")
+    private String releaseEmailCount;
 
     @Autowired
     @Qualifier("problemSolveSumExecutor")
@@ -1102,9 +1107,30 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
      * @return MultiResponse
      */
     @HeaderTokenApi(headerName = "Sendtransfertestemail-Header", returnCode = 400, returnMessage = "请阅读并同意《免责声明》")
-    @RequestLimiter(limit = 5, timeRange = 10)
+    @RequestLimiter(timeRangeKey = "ltsTransferTimeRange", limitKey = "ltsTransferLimit")
     @Override
     public MultiResponse sendLtsTransferTestEmail(LtsTransferTestEmailModel ltsTransferTestEmailModel, String userId) {
+        JSONObject jsonObject = JSON.parseObject(releaseEmailCount);
+        String countString = jsonObject.getString("ltsTransfer");
+        int count = Integer.parseInt(countString);
+        if (!org.apache.commons.collections4.CollectionUtils.isEmpty(ltsTransferTestEmailModel.getRecipientList())) {
+            List<String> recipientList = ltsTransferTestEmailModel.getRecipientList();
+            Set<String> recipientSet = new HashSet<>(recipientList);
+            ltsTransferTestEmailModel.setRecipientList(new ArrayList<>(recipientSet));
+            if (recipientSet.size() > count) {
+                return new MultiResponse().message("收件人列表不能超过" + count + "个").code(400);
+            }
+        } else {
+            return new MultiResponse().message("收件人不能为空").code(400);
+        }
+        if (!org.apache.commons.collections4.CollectionUtils.isEmpty(ltsTransferTestEmailModel.getCarBonCopyList())) {
+            List<String> carBonCopyList = ltsTransferTestEmailModel.getCarBonCopyList();
+            Set<String> carBonCopySet = new HashSet<>(carBonCopyList);
+            ltsTransferTestEmailModel.setCarBonCopyList(new ArrayList<>(carBonCopySet));
+            if (carBonCopySet.size() > count) {
+                return new MultiResponse().message("抄送人列表不能超过" + count + "个").code(400);
+            }
+        }
         //邮箱格式校验
         List<String> emailAddressList = new ArrayList<>();
         Optional.ofNullable(ltsTransferTestEmailModel.getRecipientList()).ifPresent(emailAddressList::addAll);

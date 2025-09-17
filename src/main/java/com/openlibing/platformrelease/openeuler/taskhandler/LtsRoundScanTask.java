@@ -47,7 +47,7 @@ public class LtsRoundScanTask {
     @Autowired
     CveReleaseScanOperation cveReleaseScanOperation;
 
-    public static final String FILE_PATH = "/lts_vss/rpm_temp/";
+    public static final String FILE_PATH = "/opt/app/openlibing/lts_vss/rpm_temp/";
 
     public void executeScanTask(String scanTaskId) {
         log.info("LTS版本安全扫描任务开始执行");

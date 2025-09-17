@@ -108,6 +108,8 @@ public class VssDelegateImpl {
     @Value("${hwstaff.password}")
     private String hwstaffPassword;
 
+    public static final String VSS_FILE_PATH = "/opt/app/openlibing/vss/scan/";
+
     /**
      * 发布服务漏洞扫描
      *
@@ -1201,8 +1203,8 @@ public class VssDelegateImpl {
             logger.info("下载重试再次失败链接：{}", downloadRpm);
         }
         // 打包文件
-        String folderPath = "/vss/scan/" + taskDirectory + "/" + uuid; // 文件夹路径
-        String zipFilePath = "/vss/scan/" + taskDirectory; // 压缩包保存路径
+        String folderPath = VSS_FILE_PATH + taskDirectory + "/" + uuid; // 文件夹路径
+        String zipFilePath = VSS_FILE_PATH + taskDirectory; // 压缩包保存路径
         // 压缩文件
         zipFolder(folderPath, zipFilePath, releaseVo.getVersion());
         // 将压缩包进行上传
@@ -1564,7 +1566,7 @@ public class VssDelegateImpl {
             return;
         }
         // 创建一个输出流，用于写入文件
-        File file = new File("/vss/scan/" + downPath);
+        File file = new File(VSS_FILE_PATH + downPath);
         file.mkdirs();
         try (BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(file.getAbsoluteFile() + url.substring(url.lastIndexOf("/")))); InputStream inputStream = response.body().byteStream()) {
             // 从输入流中读取数据，并写入到输出流中

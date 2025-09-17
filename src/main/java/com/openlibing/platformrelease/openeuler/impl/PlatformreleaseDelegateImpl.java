@@ -20,7 +20,10 @@ import com.openlibing.platformrelease.openeuler.entity.vo.ProblemTableVo;
 import com.openlibing.platformrelease.openeuler.entity.vo.TriggerQueryBugfixVo;
 import com.openlibing.platformrelease.openeuler.enums.*;
 import com.openlibing.platformrelease.openeuler.feign.VulnerabilityClient;
-import com.openlibing.platformrelease.openeuler.operation.*;
+import com.openlibing.platformrelease.openeuler.operation.OpenEulerJenkinsOperation;
+import com.openlibing.platformrelease.openeuler.operation.PlatformReleaseOperation;
+import com.openlibing.platformrelease.openeuler.operation.PublishReviewOperation;
+import com.openlibing.platformrelease.openeuler.operation.ReleaseConfigurationOperation;
 import lombok.extern.log4j.Log4j2;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -34,6 +37,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.configurationprocessor.json.JSONArray;
+import org.springframework.context.ApplicationContext;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
@@ -90,6 +94,9 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
     @Value("${platform.release.verification.service.token.production}")
     private String verificationServiceProductionToken;
 
+    @Value("${platform.release.email.count}")
+    private String releaseEmailCount;
+
     @Autowired
     @Qualifier("publishTaskExecutor")
     private ThreadPoolTaskExecutor publishTaskExecutor;
@@ -99,6 +106,9 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
 
     @Autowired
     private VulnerabilityClient vulnerabilityClient;
+
+    @Autowired
+    private ApplicationContext applicationContext;
 
     /**
      * update发布流程-收集CVE
@@ -1161,9 +1171,29 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
      * @return
      */
     @HeaderTokenApi(headerName = "Sendtransfertestemail-Header", returnCode = 400, returnMessage = "请阅读并同意《免责声明》")
-    @RequestLimiter(limit = 5, timeRange = 10)
     @Override
     public MultiResponse sendTransferTestEmail(TransferTestEmailModel transferTestEmailModel, String userId) {
+        JSONObject jsonObject = JSON.parseObject(releaseEmailCount);
+        String countString = jsonObject.getString("transfer");
+        int count = Integer.parseInt(countString);
+        if (!CollectionUtils.isEmpty(transferTestEmailModel.getRecipientList())) {
+            List<String> recipientList = transferTestEmailModel.getRecipientList();
+            Set<String> recipientSet = new HashSet<>(recipientList);
+            transferTestEmailModel.setRecipientList(new ArrayList<>(recipientSet));
+            if (recipientSet.size() > count) {
+                return new MultiResponse().message("收件人列表不能超过" + count + "个").code(400);
+            }
+        } else {
+            return new MultiResponse().message("收件人不能为空").code(400);
+        }
+        if (!CollectionUtils.isEmpty(transferTestEmailModel.getCarBonCopyList())) {
+            List<String> carBonCopyList = transferTestEmailModel.getCarBonCopyList();
+            Set<String> carBonCopySet = new HashSet<>(carBonCopyList);
+            transferTestEmailModel.setCarBonCopyList(new ArrayList<>(carBonCopySet));
+            if (carBonCopySet.size() > count) {
+                return new MultiResponse().message("抄送人列表不能超过" + count + "个").code(400);
+            }
+        }
         //邮箱格式校验
         List<String> emailAddressList = new ArrayList<>();
         Optional.ofNullable(transferTestEmailModel.getRecipientList()).ifPresent(emailAddressList::addAll);
@@ -1180,11 +1210,11 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             return new MultiResponse().code(400).message("邮箱格式错误：" + String.join(",", errorEmailAddressList));
         }
         List<String> reviewIdList = Arrays.stream(transferTestEmailModel.getReviewId().split(","))
-                .collect(Collectors.toList());
+                .toList();
         if (reviewIdList.size() > 10) {
             return new MultiResponse().code(400).message("评审单数据量过大，请减少勾选");
         }
-        String content = "发送转测邮件";
+        String content = "已阅读并同意《免责声明》，并发送转测邮件";
         for (String reviewIdString : reviewIdList) {
             ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewIdString);
             if (!userId.equals(reviewInfo.getCreatorId())) {
@@ -1192,6 +1222,18 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             }
         }
 
+        // 从Spring容器中获取bean对象
+        PlatformreleaseDelegateImpl platformreleaseDelegate = applicationContext.getBean(PlatformreleaseDelegateImpl.class);
+        MultiResponse multiResponse = platformreleaseDelegate.sendTransferTestEmailAsync(reviewIdList, transferTestEmailModel, content, userId);
+        if (!ObjectUtils.isEmpty(multiResponse)) {
+            return multiResponse;
+        }
+
+        return new MultiResponse().code(200).message("success");
+    }
+
+    @RequestLimiter(timeRangeKey = "transferTimeRange", limitKey = "transferLimit")
+    public MultiResponse sendTransferTestEmailAsync(List<String> reviewIdList, TransferTestEmailModel transferTestEmailModel, String content, String userId) {
         CompletableFuture.runAsync(() -> {
             try {
                 //获取邮件内容
@@ -1206,15 +1248,25 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                     StringBuilder contentBuilder = new StringBuilder();
                     contentBuilder.append(content);
                     if (!CollectionUtils.isEmpty(transferTestEmailModel.getRecipientList())) {
-                        contentBuilder.append("，收件人：").append(String.join(",", transferTestEmailModel.getRecipientList()));
+                        List<String> recipientList = transferTestEmailModel.getRecipientList();
+                        List<String> recipientAnonymousList = new ArrayList<>();
+                        for (String recipient : recipientList) {
+                            recipientAnonymousList.add(maskEmail(recipient));
+                        }
+                        contentBuilder.append("，收件人：").append(String.join(",", recipientAnonymousList));
                     }
                     if (!CollectionUtils.isEmpty(transferTestEmailModel.getCarBonCopyList())) {
-                        contentBuilder.append("，抄送人：").append(String.join(",", transferTestEmailModel.getCarBonCopyList()));
+                        List<String> carBonCopyList = transferTestEmailModel.getCarBonCopyList();
+                        List<String> carBonCopyAnonymousList = new ArrayList<>();
+                        for (String carBonCopy : carBonCopyList) {
+                            carBonCopyAnonymousList.add(maskEmail(carBonCopy));
+                        }
+                        contentBuilder.append("，抄送人：").append(String.join(",", carBonCopyAnonymousList));
                     }
                     publishreviewDelegateImpl.saveReviewHistory(reviewIdString, contentBuilder.toString(),
                             userId, JobStatus.EXECUTE_SUCCESS);
                 }
-                EmailBO emailVo = this.getTransferTestEmailBO(transferTestEmailModel.getReviewId(), reviewInfoList, true, userId);
+                EmailBO emailVo = this.getTransferTestEmailBO(transferTestEmailModel.getReviewId(), reviewInfoList, true,userId);
                 emailVo.setContent(emailVo.getContent());//邮件内容
                 List<String> recipientList = transferTestEmailModel.getRecipientList();//收件人地址
                 if (CollectionUtils.isEmpty(recipientList)) {
@@ -1233,6 +1285,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 //获取发件人信息
                 this.setAccountInfo(emailVo);
                 EmailUtil.sendEmailCustomUser(emailVo);
+
                 //新增邮件发送历史
                 TransferTestEmailHistoryModel emailHistoryModel = new TransferTestEmailHistoryModel();
                 emailHistoryModel.setReviewId(transferTestEmailModel.getReviewId());
@@ -1247,7 +1300,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 log.error(e.getMessage());
             }
         });
-        return new MultiResponse().code(200).message("success");
+        return null;
     }
 
     //批量执行安全扫描
@@ -1282,17 +1335,58 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 } catch (Exception e) {
                     log.error("Verify signature failed for reviewId: {}", reviewId, e);
                 }
-
-                // 执行sbom
-                try {
-                    if (JobStatus.CAN_EXECUTE.equals(jenkinsJobExecStatusModel.getExecuteSbomResult())) {
-                        this.executeSbom(reviewId, userId);
-                    }
-                } catch (Exception e) {
-                    log.error("Execute SBOM failed for reviewId: {}", reviewId, e);
-                }
             }
         }
+    }
+
+    /**
+     * 掩码邮件
+     *
+     * @param input 邮箱地址
+     * @return 匿名邮箱地址
+     */
+    private String maskEmail(String input) {
+        if (input == null || input.isEmpty()) {
+            return "";
+        }
+        // 邮箱不符合标准格式直接返回
+        if (!input.contains("@")) {
+            return input;
+        }
+        String precendString = input.substring(0, input.indexOf("@"));
+        String maskString;
+        if (precendString.matches("\\d+") && precendString.length() > 8) {
+            maskString = anonymizeString(precendString, precendString.length() - 8, 4);
+        } else if (precendString.length() > 8) {
+            maskString = anonymizeString(precendString, precendString.length() - 4, 4);
+        } else {
+            maskString = anonymizeString(precendString, precendString.length() - 2, 2);
+        }
+        return maskString + input.substring(input.indexOf("@"));
+    }
+
+    /**
+     * 匿名化工具函数
+     *
+     * @param input 字符串
+     * @param start 匿名化起始索引
+     * @param length 匿名长度
+     * @return 匿名化字符串
+     */
+    private String anonymizeString(String input, int start, int length) {
+        if (input == null || input.isEmpty()) {
+            return "";
+        }
+        if (start < 0 || length <= 0 || start >= input.length()) {
+            return input;
+        }
+        StringBuilder anonymized = new StringBuilder(input);
+        int end = Math.min(start + length, input.length());
+        for (int i = start; i < end; i++) {
+            anonymized.setCharAt(i, '*');
+        }
+
+        return anonymized.toString();
     }
 
 
@@ -3127,9 +3221,29 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
      * @return MultiResponse
      */
     @HeaderTokenApi(headerName = "Sendreleaseemail-Header", returnCode = 400, returnMessage = "请阅读并同意《免责声明》")
-    @RequestLimiter(limit = 5, timeRange = 10)
     @Override
     public MultiResponse sendReleaseEmail(TransferTestEmailModel transferTestEmailModel, String userId) {
+        JSONObject jsonObject = JSON.parseObject(releaseEmailCount);
+        String countString = jsonObject.getString("release");
+        int count = Integer.parseInt(countString);
+        if (!CollectionUtils.isEmpty(transferTestEmailModel.getRecipientList())) {
+            List<String> recipientList = transferTestEmailModel.getRecipientList();
+            Set<String> recipientSet = new HashSet<>(recipientList);
+            transferTestEmailModel.setRecipientList(new ArrayList<>(recipientSet));
+            if (recipientSet.size() > count) {
+                return new MultiResponse().message("收件人列表不能超过" + count + "个").code(400);
+            }
+        } else {
+            return new MultiResponse().message("收件人不能为空").code(400);
+        }
+        if (!CollectionUtils.isEmpty(transferTestEmailModel.getCarBonCopyList())) {
+            List<String> carBonCopyList = transferTestEmailModel.getCarBonCopyList();
+            Set<String> carBonCopySet = new HashSet<>(carBonCopyList);
+            transferTestEmailModel.setCarBonCopyList(new ArrayList<>(carBonCopySet));
+            if (carBonCopySet.size() > count) {
+                return new MultiResponse().message("抄送人列表不能超过" + count + "个").code(400);
+            }
+        }
         //邮箱格式校验
         List<String> emailAddressList = new ArrayList<>();
         Optional.ofNullable(transferTestEmailModel.getRecipientList()).ifPresent(emailAddressList::addAll);
@@ -3146,11 +3260,11 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             return new MultiResponse().code(400).message("邮箱格式错误：" + String.join(",", errorEmailAddressList));
         }
         List<String> reviewIdList = Arrays.stream(transferTestEmailModel.getReviewId().split(","))
-                .collect(Collectors.toList());
+                .toList();
         if (reviewIdList.size() > 10) {
             return new MultiResponse().code(400).message("评审单数据量过大，请减少勾选");
         }
-        String content = "发送发布邮件";
+        String content = "已阅读并同意《免责声明》，并发送发布邮件";
         for (String reviewIdString : reviewIdList) {
             ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewIdString);
             if (!userId.equals(reviewInfo.getCreatorId())) {
@@ -3158,6 +3272,18 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             }
         }
 
+        // 从Spring容器中获取bean对象
+        PlatformreleaseDelegateImpl platformreleaseDelegate = applicationContext.getBean(PlatformreleaseDelegateImpl.class);
+        MultiResponse multiResponse = platformreleaseDelegate.sendReleaseEmailAsync(reviewIdList, transferTestEmailModel, content, userId);
+        if (!ObjectUtils.isEmpty(multiResponse)) {
+            return multiResponse;
+        }
+
+        return new MultiResponse().code(200).message("success");
+    }
+
+    @RequestLimiter(timeRangeKey = "releaseTimeRange", limitKey = "releaseLimit")
+    public MultiResponse sendReleaseEmailAsync(List<String> reviewIdList, TransferTestEmailModel transferTestEmailModel, String content, String userId) {
         CompletableFuture.runAsync(() -> {
             try {
                 //获取邮件内容
@@ -3172,10 +3298,20 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                     StringBuilder contentBuilder = new StringBuilder();
                     contentBuilder.append(content);
                     if (!CollectionUtils.isEmpty(transferTestEmailModel.getRecipientList())) {
-                        contentBuilder.append("，收件人：").append(String.join(",", transferTestEmailModel.getRecipientList()));
+                        List<String> recipientList = transferTestEmailModel.getRecipientList();
+                        List<String> recipientAnonymousList = new ArrayList<>();
+                        for (String recipient : recipientList) {
+                            recipientAnonymousList.add(maskEmail(recipient));
+                        }
+                        contentBuilder.append("，收件人：").append(String.join(",", recipientAnonymousList));
                     }
                     if (!CollectionUtils.isEmpty(transferTestEmailModel.getCarBonCopyList())) {
-                        contentBuilder.append("，抄送人：").append(String.join(",", transferTestEmailModel.getCarBonCopyList()));
+                        List<String> carBonCopyList = transferTestEmailModel.getCarBonCopyList();
+                        List<String> carBonCopyAnonymousList = new ArrayList<>();
+                        for (String carBonCopy : carBonCopyList) {
+                            carBonCopyAnonymousList.add(maskEmail(carBonCopy));
+                        }
+                        contentBuilder.append("，抄送人：").append(String.join(",", carBonCopyAnonymousList));
                     }
                     publishreviewDelegateImpl.saveReviewHistory(reviewIdString, contentBuilder.toString(),
                             userId, JobStatus.EXECUTE_SUCCESS);
@@ -3199,6 +3335,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 //获取发件人信息
                 this.setAccountInfo(emailVo);
                 EmailUtil.sendEmailCustomUser(emailVo);
+
                 //新增邮件发送历史
                 TransferTestEmailHistoryModel emailHistoryModel = new TransferTestEmailHistoryModel();
                 emailHistoryModel.setReviewId(transferTestEmailModel.getReviewId());
@@ -3211,6 +3348,6 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 log.error(e.getMessage());
             }
         });
-        return new MultiResponse().code(200).message("success");
+        return null;
     }
 }
