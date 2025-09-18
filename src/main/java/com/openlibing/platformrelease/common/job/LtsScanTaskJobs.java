@@ -28,7 +28,7 @@ public class LtsScanTaskJobs {
     private static final String LOCK_VALUE = "execute_scan_task_lock_value";
     private static final long LOCK_TIMEOUT = 3600L; // 锁的超时时间（单位：秒）
 
-    @Scheduled(cron = "0 0/1 * * * ?")
+    @Scheduled(cron = "0 0/30 * * * ?")
     public void executeScanTask() {
         // 尝试获取锁并执行任务，成功获取锁后执行任务
         Boolean success = redisTemplate.opsForValue().setIfAbsent(LOCK_KEY, LOCK_VALUE, LOCK_TIMEOUT, TimeUnit.SECONDS);

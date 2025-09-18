@@ -1564,12 +1564,8 @@ public class PublishreviewDelegateImpl implements PublishreviewDelegate {
      */
     @Override
     public MultiResponse queryRoleInformation(String userId, String projectName) {
-        List<GiteeRepoPermissionPO> userInfos = giteeRepoOperation.queryUserInfo(userId, projectName);
-        List<String> roles = new ArrayList<>();
-        for (GiteeRepoPermissionPO userInfo : userInfos) {
-            roles.add(userInfo.getType());
-        }
-        return new MultiResponse().result(roles).message("success").code(200);
+        return new MultiResponse().result(giteeRepoOperation.queryUserInfo(userId, projectName))
+                .message("success").code(200);
     }
 
     /**
