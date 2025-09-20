@@ -1,6 +1,7 @@
 package com.openlibing.platformrelease.openeuler.entity.model.lts;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.NotBlank;
 
 import java.util.Objects;
 
@@ -27,6 +28,7 @@ public class LtsReviewRoundScanModel   {
   private String roundId = null;
 
   @JsonProperty("scanUrl")
+  @NotBlank(message = "扫描路径不能为空")
   private String scanUrl = null;
 
   @JsonProperty("haveBinaryVulnerabilityScan")

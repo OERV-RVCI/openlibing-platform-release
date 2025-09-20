@@ -1,10 +1,17 @@
 package com.openlibing.platformrelease.openeuler.entity.model;
 
-import java.util.Objects;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+import java.util.Objects;
 
 public class ReviewInfoModel   {
   @JsonProperty("id")
+  @NotBlank(message = "id不能为空", groups = {CommonGroups.updateData.class})
   private String id = null;
 
   @JsonProperty("versionType")
@@ -62,15 +69,22 @@ public class ReviewInfoModel   {
   private Integer deleted = null;
 
   @JsonProperty("versionNum")
+  @NotBlank(message = "版本号不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String versionNum = null;
 
   @JsonProperty("publishResult")
   private String publishResult = null;
 
   @JsonProperty("pageSize")
+  @NotNull(message = "页大小不能为空", groups = {CommonGroups.queryData.class})
+  @Min(value = 1, message = "页大小不能小于1", groups = {CommonGroups.queryData.class})
+  @Max(value = 100, message = "页大小不能大于100", groups = {CommonGroups.queryData.class})
   private Integer pageSize = null;
 
   @JsonProperty("currentPage")
+  @NotNull(message = "页码不能为空", groups = {CommonGroups.queryData.class})
+  @Min(value = 1, message = "页码不能小于1", groups = {CommonGroups.queryData.class})
+  @Max(value = 1000000, message = "页码不能大于1000000", groups = {CommonGroups.queryData.class})
   private Integer currentPage = null;
 
   @JsonProperty("sbomRef")

@@ -1,11 +1,13 @@
 package com.openlibing.platformrelease.openeuler.controller;
 
+import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import com.openlibing.platformrelease.openeuler.delegate.LtsconfigDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.lts.LtsIssueOwnerModel;
 import com.openlibing.platformrelease.openeuler.entity.model.lts.LtsReviewItemHistoryModel;
 import com.openlibing.platformrelease.openeuler.entity.model.lts.QueryLtsIssueOwnerModel;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -23,7 +25,7 @@ public class LtsconfigController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/getLtsIssueOwnerList", method = RequestMethod.POST)
-    public MultiResponse getLtsIssueOwnerList(@RequestBody QueryLtsIssueOwnerModel queryLtsIssueOwnerModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse getLtsIssueOwnerList(@RequestBody @Validated QueryLtsIssueOwnerModel queryLtsIssueOwnerModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsconfigDelegate.getLtsIssueOwnerList(queryLtsIssueOwnerModel, userId);
     }
@@ -36,7 +38,7 @@ public class LtsconfigController {
      * @return 响应实体对象
      */
     @RequestMapping(value = "/addLtsIssueOwner", method = RequestMethod.POST)
-    public MultiResponse addLtsIssueOwner(@RequestBody LtsIssueOwnerModel ltsIssueOwnerModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse addLtsIssueOwner(@RequestBody @Validated(CommonGroups.addData.class) LtsIssueOwnerModel ltsIssueOwnerModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsconfigDelegate.addLtsIssueOwner(ltsIssueOwnerModel, userId);
     }
@@ -49,7 +51,7 @@ public class LtsconfigController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/modifyLtsIssueOwner", method = RequestMethod.POST)
-    public MultiResponse modifyLtsIssueOwner( @RequestBody LtsIssueOwnerModel ltsIssueOwnerModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse modifyLtsIssueOwner( @RequestBody @Validated(CommonGroups.updateData.class) LtsIssueOwnerModel ltsIssueOwnerModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsconfigDelegate.modifyLtsIssueOwner(ltsIssueOwnerModel, userId);
     }

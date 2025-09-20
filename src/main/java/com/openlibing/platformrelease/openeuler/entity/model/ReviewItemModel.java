@@ -1,11 +1,16 @@
 package com.openlibing.platformrelease.openeuler.entity.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 
 import java.util.*;
 
 public class ReviewItemModel   {
   @JsonProperty("reviewInfo")
+  @NotNull(message = "评审单信息不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
+  @Valid
   private ReviewInfoModel reviewInfo = null;
 
   @JsonProperty("reviewFields")

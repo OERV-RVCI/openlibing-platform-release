@@ -103,9 +103,6 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
     public MultiResponse verifyManyFrameworkReviewsModel(String type, String userId, ManyFrameworkReviewsModel manyFrameworkReviewsModel) {
         try {
             if ("update".equals(type)) {
-                if (StringUtils.isEmpty(manyFrameworkReviewsModel.getId())) {
-                    return new MultiResponse().code(400).message("评审单ID不能为空");
-                }
                 ManyFrameworkReviewsModel reviewInfo =  manyFrameworkReleaseOperation.queryManyFrameworkReviewsById(manyFrameworkReviewsModel.getId());
                 if (!userId.equals(reviewInfo.getCreatorId())) {
                     return new MultiResponse().code(400).message("Modification failed, no permission");
@@ -115,12 +112,6 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
                 return new MultiResponse().code(400).message("社区名称不能为空");
             }
             String reviewName = manyFrameworkReviewsModel.getReviewName();
-            if (StringUtils.isEmpty(reviewName)) {
-                return new MultiResponse().code(400).message("评审单名称不能为空");
-            }
-            if (StringUtils.isEmpty(manyFrameworkReviewsModel.getDecisionMakerId())) {
-                return new MultiResponse().code(400).message("决策人不能为空");
-            }
             String[] parts = reviewName.split("_");
             String versionNumber = parts[0];
             if (StringUtils.isEmpty(versionNumber)) {
@@ -362,9 +353,6 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
     @Override
     public MultiResponse queryCveAndBugfixHeader(ManyFrameworkCveAndBugfixHeaderModel queryModel, String userId) {
         String manyFrameworkReviewId = queryModel.getManyFrameworkReviewId();
-        if (StringUtils.isBlank(manyFrameworkReviewId)) {
-            return new MultiResponse().code(400).message("请选择评审单");
-        }
 
         String headerField = getHeaderField(queryModel.getHeaderType());
         if (headerField == null) {
@@ -451,9 +439,7 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
     @Override
     public MultiResponse queryCveAndBugfix(ManyFrameworkCveAndBugfixModel manyFrameworkCveAndBugfixModel) {
         String manyFrameworkReviewId = manyFrameworkCveAndBugfixModel.getManyFrameworkReviewId();
-        if (StringUtils.isEmpty(manyFrameworkReviewId)) {
-            return new MultiResponse().code(400).message("请选择评审单");
-        }
+
         Criteria criteria = new Criteria();
         List<String> manyFrameworkReviewIdList = Arrays.asList(manyFrameworkReviewId.split(","));
         if (manyFrameworkReviewIdList.size() > 10) {
@@ -508,9 +494,7 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
         if (!userId.equals(reviewInfo.getCreatorId())) {
             return new MultiResponse().code(400).message("Modification failed, no permission");
         }
-        if(CollectionUtils.isEmpty(manyFrameworkJenkinsQuery.getIds())) {
-            return new MultiResponse().code(400).message("请选择需要操作的、已接受的cve或bugfix");
-        }
+
         if(StringUtils.isBlank(manyFrameworkJenkinsQuery.getAction())
                 || !OperateRepoAction.getOperateRepoActionList().contains(manyFrameworkJenkinsQuery.getAction())) {
             return new MultiResponse().code(400).message("请选择操作类型");

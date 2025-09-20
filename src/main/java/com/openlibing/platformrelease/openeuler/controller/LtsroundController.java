@@ -1,5 +1,6 @@
 package com.openlibing.platformrelease.openeuler.controller;
 
+import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import com.openlibing.platformrelease.openeuler.delegate.LtsroundDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.LtsTransferTestEmailModel;
@@ -8,6 +9,7 @@ import com.openlibing.platformrelease.openeuler.entity.model.lts.LtsReviewRoundM
 import com.openlibing.platformrelease.openeuler.entity.model.lts.ProblemSolveListHeaderModel;
 import com.openlibing.platformrelease.openeuler.entity.model.lts.QueryProblemSolveModel;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -50,7 +52,7 @@ public class LtsroundController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/addRound", method = RequestMethod.POST)
-    public MultiResponse addRound(@RequestBody LtsReviewRoundModel ltsReviewRoundModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse addRound(@RequestBody @Validated(CommonGroups.addData.class) LtsReviewRoundModel ltsReviewRoundModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsroundDelegate.addRound(ltsReviewRoundModel, userId);
     }
@@ -63,7 +65,7 @@ public class LtsroundController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/updateRound", method = RequestMethod.POST)
-    public MultiResponse updateRound( @RequestBody LtsReviewRoundModel ltsReviewRoundModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse updateRound( @RequestBody @Validated(CommonGroups.updateData.class) LtsReviewRoundModel ltsReviewRoundModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsroundDelegate.updateRound(ltsReviewRoundModel, userId);
     }
@@ -156,7 +158,7 @@ public class LtsroundController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/queryRoundMilestoneList", method = RequestMethod.POST)
-    public MultiResponse queryRoundMilestoneList( @RequestBody QueryProblemSolveModel queryInfo, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse queryRoundMilestoneList( @RequestBody @Validated QueryProblemSolveModel queryInfo, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsroundDelegate.queryRoundMilestoneList(queryInfo, userId);
     }
@@ -169,7 +171,7 @@ public class LtsroundController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/approvalReviewFieldItem", method = RequestMethod.POST)
-    public MultiResponse approvalReviewFieldItem(@RequestBody ApprovalInfoModel approvalInfo, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse approvalReviewFieldItem(@RequestBody @Validated ApprovalInfoModel approvalInfo, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsroundDelegate.approvalReviewFieldItem(approvalInfo, userId);
     }
@@ -182,7 +184,7 @@ public class LtsroundController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/approvalReviewRound", method = RequestMethod.POST)
-    public MultiResponse approvalReviewRound( @RequestBody ApprovalInfoModel approvalInfo, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse approvalReviewRound( @RequestBody @Validated ApprovalInfoModel approvalInfo, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsroundDelegate.approvalReviewRound(approvalInfo, userId);
     }
@@ -208,7 +210,7 @@ public class LtsroundController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/sendLtsTransferTestEmail", method = RequestMethod.POST)
-    public MultiResponse sendLtsTransferTestEmail(@RequestBody LtsTransferTestEmailModel ltsTransferTestEmailModel, @RequestParam(value = "userId", required = false) String userId){
+    public MultiResponse sendLtsTransferTestEmail(@RequestBody @Validated LtsTransferTestEmailModel ltsTransferTestEmailModel, @RequestParam(value = "userId", required = false) String userId){
 
         return userLtsroundDelegate.sendLtsTransferTestEmail(ltsTransferTestEmailModel, userId);
     }

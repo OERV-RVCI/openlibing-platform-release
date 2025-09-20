@@ -1,6 +1,9 @@
 package com.openlibing.platformrelease.openeuler.entity.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -8,21 +11,26 @@ import java.util.Objects;
 
 public class ReleaseVersionInfoModel   {
   @JsonProperty("id")
+  @NotBlank(message = "id不能为空", groups = {CommonGroups.updateData.class})
   private String id = null;
 
   @JsonProperty("projectId")
   private String projectId = null;
 
   @JsonProperty("versionNumber")
+  @NotBlank(message = "版本号不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String versionNumber = null;
 
   @JsonProperty("hasTag")
+  @NotBlank(message = "是否tag流程不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String hasTag = null;
 
   @JsonProperty("isMultiVersion")
+  @NotBlank(message = "是否多架构不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String isMultiVersion = null;
 
   @JsonProperty("milestoneList")
+  @NotEmpty(message = "里程碑列表不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private List<ReviewVersionMilestoneModel> milestoneList = new ArrayList<ReviewVersionMilestoneModel>();
 
   public ReleaseVersionInfoModel id(String id) {

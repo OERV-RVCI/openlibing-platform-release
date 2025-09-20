@@ -1,6 +1,7 @@
 package com.openlibing.platformrelease.openeuler.entity.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.NotBlank;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -8,6 +9,7 @@ import java.util.Objects;
 
 public class ManyFrameworkJenkinsQuery   {
   @JsonProperty("manyFrameworkReviewId")
+  @NotBlank(message = "评审单ID不能为空")
   private String manyFrameworkReviewId = null;
 
   @JsonProperty("ids")

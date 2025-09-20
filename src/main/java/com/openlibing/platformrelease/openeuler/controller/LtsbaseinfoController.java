@@ -1,9 +1,11 @@
 package com.openlibing.platformrelease.openeuler.controller;
 
+import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import com.openlibing.platformrelease.openeuler.delegate.LtsbaseinfoDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.lts.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -21,7 +23,7 @@ public class LtsbaseinfoController {
      * @return new MultiResponse
      */
     @RequestMapping(value = "/getLtsReviewList", method = RequestMethod.POST)
-    public MultiResponse getLtsReviewList( @RequestParam(value = "userId", required = true) String userId, @RequestBody LtsReviewItems ltsQueryInfo){
+    public MultiResponse getLtsReviewList( @RequestParam(value = "userId", required = true) String userId, @RequestBody @Validated(CommonGroups.queryData.class) LtsReviewItems ltsQueryInfo){
 
         return userLtsbaseinfoDelegate.getLtsReviewList(userId, ltsQueryInfo);
     }
@@ -46,7 +48,7 @@ public class LtsbaseinfoController {
      * @return new MultiResponse
      */
     @RequestMapping(value = "/addLtsReview", method = RequestMethod.POST)
-    public MultiResponse addLtsReview(@RequestBody LtsReviewItems ltsReviewItems, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse addLtsReview(@RequestBody @Validated(CommonGroups.addData.class) LtsReviewItems ltsReviewItems, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsbaseinfoDelegate.addLtsReview(ltsReviewItems, userId);
     }
@@ -59,7 +61,7 @@ public class LtsbaseinfoController {
      * @return 是否修改成功信息
      */
     @RequestMapping(value = "/modifyLtsReview", method = RequestMethod.POST)
-    public MultiResponse modifyLtsReview( @RequestBody LtsReviewItems ltsReviewItems, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse modifyLtsReview( @RequestBody @Validated(CommonGroups.updateData.class) LtsReviewItems ltsReviewItems, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsbaseinfoDelegate.modifyLtsReview(ltsReviewItems, userId);
     }
@@ -96,7 +98,7 @@ public class LtsbaseinfoController {
      * @return MultiResponse 新增成功信息
      */
     @RequestMapping(value = "/addLtsReviewSig", method = RequestMethod.POST)
-    public MultiResponse addLtsReviewSig(@RequestBody LtsReviewSigModel ltsReviewSigModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse addLtsReviewSig(@RequestBody @Validated(CommonGroups.addData.class) LtsReviewSigModel ltsReviewSigModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsbaseinfoDelegate.addLtsReviewSig(ltsReviewSigModel, userId);
     }
@@ -109,7 +111,7 @@ public class LtsbaseinfoController {
      * @return MultiResponse 修改成功信息
      */
     @RequestMapping(value = "/modifyLtsReviewSig", method = RequestMethod.POST)
-    public MultiResponse modifyLtsReviewSig( @RequestBody LtsReviewSigModel ltsReviewSigModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse modifyLtsReviewSig( @RequestBody @Validated(CommonGroups.updateData.class) LtsReviewSigModel ltsReviewSigModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsbaseinfoDelegate.modifyLtsReviewSig(ltsReviewSigModel, userId);
     }
@@ -135,7 +137,7 @@ public class LtsbaseinfoController {
      * @return 成员信息列表
      */
     @RequestMapping(value = "/getLtsReviewSigMembers", method = RequestMethod.POST)
-    public MultiResponse getLtsReviewSigMembers( @RequestBody LtsReviewSigMemberModel ltsReviewSigMemberModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse getLtsReviewSigMembers( @RequestBody @Validated(CommonGroups.queryData.class) LtsReviewSigMemberModel ltsReviewSigMemberModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsbaseinfoDelegate.getLtsReviewSigMembers(ltsReviewSigMemberModel, userId);
     }
@@ -148,7 +150,7 @@ public class LtsbaseinfoController {
      * @return 新增成功信息
      */
     @RequestMapping(value = "/addLtsReviewSigMember", method = RequestMethod.POST)
-    public MultiResponse addLtsReviewSigMember(@RequestBody LtsReviewSigMemberModel ltsReviewSigMemberModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse addLtsReviewSigMember(@RequestBody @Validated(CommonGroups.addData.class) LtsReviewSigMemberModel ltsReviewSigMemberModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsbaseinfoDelegate.addLtsReviewSigMember(ltsReviewSigMemberModel, userId);
     }
@@ -161,7 +163,7 @@ public class LtsbaseinfoController {
      * @return 是否修改成功消息
      */
     @RequestMapping(value = "/modifyLtsReviewSigMember", method = RequestMethod.POST)
-    public MultiResponse modifyLtsReviewSigMember( @RequestBody LtsReviewSigMemberModel ltsReviewSigModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse modifyLtsReviewSigMember( @RequestBody @Validated(CommonGroups.updateData.class) LtsReviewSigMemberModel ltsReviewSigModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsbaseinfoDelegate.modifyLtsReviewSigMember(ltsReviewSigModel, userId);
     }
@@ -186,7 +188,7 @@ public class LtsbaseinfoController {
      * @return 版本列表信息
      */
     @RequestMapping(value = "/getLtsReviewVersionList", method = RequestMethod.POST)
-    public MultiResponse getLtsReviewVersionList( @RequestBody LtsReviewVersionModel ltsReviewVersionModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse getLtsReviewVersionList( @RequestBody @Validated(CommonGroups.queryData.class) LtsReviewVersionModel ltsReviewVersionModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsbaseinfoDelegate.getLtsReviewVersionList(ltsReviewVersionModel, userId);
     }
@@ -211,7 +213,7 @@ public class LtsbaseinfoController {
      * @return 添加成功信息
      */
     @RequestMapping(value = "/addLtsReviewVersion", method = RequestMethod.POST)
-    public MultiResponse addLtsReviewVersion(@RequestBody LtsReviewVersionModel ltsReviewVersionModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse addLtsReviewVersion(@RequestBody @Validated(CommonGroups.addData.class) LtsReviewVersionModel ltsReviewVersionModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsbaseinfoDelegate.addLtsReviewVersion(ltsReviewVersionModel, userId);
     }
@@ -224,7 +226,7 @@ public class LtsbaseinfoController {
      * @return 修改成功信息
      */
     @RequestMapping(value = "/modifyLtsReviewVersion", method = RequestMethod.POST)
-    public MultiResponse modifyLtsReviewVersion( @RequestBody LtsReviewVersionModel ltsReviewVersionModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse modifyLtsReviewVersion( @RequestBody @Validated(CommonGroups.updateData.class) LtsReviewVersionModel ltsReviewVersionModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsbaseinfoDelegate.modifyLtsReviewVersion(ltsReviewVersionModel, userId);
     }

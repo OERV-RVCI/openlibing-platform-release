@@ -5,6 +5,7 @@ import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.BatchModifyCveOrBugfixOperationsModel;
 import com.openlibing.platformrelease.openeuler.entity.model.JenkinsParamQuery;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -62,7 +63,7 @@ public class OpeneulerjenkinsController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/batchModifyCveOrBugfixOperations", method = RequestMethod.POST)
-    public MultiResponse batchModifyCveOrBugfixOperations(@RequestBody BatchModifyCveOrBugfixOperationsModel queryInfo, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse batchModifyCveOrBugfixOperations(@RequestBody @Validated BatchModifyCveOrBugfixOperationsModel queryInfo, @RequestParam(value = "userId", required = true) String userId){
 
         return userOpeneulerjenkinsDelegate.batchModifyCveOrBugfixOperations(queryInfo, userId);
     }

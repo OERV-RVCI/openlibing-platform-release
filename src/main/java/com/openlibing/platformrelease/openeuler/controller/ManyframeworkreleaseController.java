@@ -1,9 +1,11 @@
 package com.openlibing.platformrelease.openeuler.controller;
 
+import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import com.openlibing.platformrelease.openeuler.delegate.ManyframeworkreleaseDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -21,7 +23,7 @@ public class ManyframeworkreleaseController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/addManyFrameworkReviews", method = RequestMethod.POST)
-    public MultiResponse addManyFrameworkReviews(@RequestBody ManyFrameworkReviewsVoModel manyFrameworkReviewsVoModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse addManyFrameworkReviews(@RequestBody @Validated(CommonGroups.addData.class) ManyFrameworkReviewsVoModel manyFrameworkReviewsVoModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userManyframeworkreleaseDelegate.addManyFrameworkReviews(manyFrameworkReviewsVoModel, userId);
     }
@@ -34,7 +36,7 @@ public class ManyframeworkreleaseController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/updateManyFrameworkReviews", method = RequestMethod.POST)
-    public MultiResponse updateManyFrameworkReviews( @RequestBody ManyFrameworkReviewsVoModel manyFrameworkReviewsVoModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse updateManyFrameworkReviews( @RequestBody @Validated(CommonGroups.updateData.class) ManyFrameworkReviewsVoModel manyFrameworkReviewsVoModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userManyframeworkreleaseDelegate.updateManyFrameworkReviews(manyFrameworkReviewsVoModel, userId);
     }
@@ -60,7 +62,7 @@ public class ManyframeworkreleaseController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/queryManyFrameworkReviewsList", method = RequestMethod.POST)
-    public MultiResponse queryManyFrameworkReviewsList(@RequestBody ManyFrameworkReviewsQueryModel queryModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse queryManyFrameworkReviewsList(@RequestBody @Validated ManyFrameworkReviewsQueryModel queryModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userManyframeworkreleaseDelegate.queryManyFrameworkReviewsList(queryModel, userId);
     }
@@ -99,7 +101,7 @@ public class ManyframeworkreleaseController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/queryCveAndBugfixHeader", method = RequestMethod.POST)
-    public MultiResponse queryCveAndBugfixHeader(@RequestBody ManyFrameworkCveAndBugfixHeaderModel queryModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse queryCveAndBugfixHeader(@RequestBody @Validated ManyFrameworkCveAndBugfixHeaderModel queryModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userManyframeworkreleaseDelegate.queryCveAndBugfixHeader(queryModel, userId);
     }
@@ -111,7 +113,7 @@ public class ManyframeworkreleaseController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/queryCveAndBugfix", method = RequestMethod.POST)
-    public MultiResponse queryCveAndBugfix( @RequestBody ManyFrameworkCveAndBugfixModel manyFrameworkCveAndBugfixModel){
+    public MultiResponse queryCveAndBugfix( @RequestBody @Validated ManyFrameworkCveAndBugfixModel manyFrameworkCveAndBugfixModel){
 
         return userManyframeworkreleaseDelegate.queryCveAndBugfix(manyFrameworkCveAndBugfixModel);
     }
@@ -124,7 +126,7 @@ public class ManyframeworkreleaseController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/operateTestingRepo", method = RequestMethod.POST)
-    public MultiResponse operateTestingRepo(@RequestBody ManyFrameworkJenkinsQuery manyFrameworkJenkinsQuery, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse operateTestingRepo(@RequestBody @Validated ManyFrameworkJenkinsQuery manyFrameworkJenkinsQuery, @RequestParam(value = "userId", required = true) String userId){
 
         return userManyframeworkreleaseDelegate.operateTestingRepo(manyFrameworkJenkinsQuery, userId);
     }
@@ -150,7 +152,7 @@ public class ManyframeworkreleaseController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/releaseDecision", method = RequestMethod.POST)
-    public MultiResponse releaseDecision( @RequestBody ReleaseDecisionQuery releaseDecisionQuery, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse releaseDecision( @RequestBody @Validated ReleaseDecisionQuery releaseDecisionQuery, @RequestParam(value = "userId", required = true) String userId){
 
         return userManyframeworkreleaseDelegate.releaseDecision(releaseDecisionQuery, userId);
     }

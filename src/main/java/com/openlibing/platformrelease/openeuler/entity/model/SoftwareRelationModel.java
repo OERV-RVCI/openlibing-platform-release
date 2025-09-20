@@ -1,14 +1,18 @@
 package com.openlibing.platformrelease.openeuler.entity.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
+import jakarta.validation.constraints.NotBlank;
 
 import java.util.Objects;
 
 public class SoftwareRelationModel   {
   @JsonProperty("id")
+  @NotBlank(message = "id不能为空", groups = {CommonGroups.updateData.class})
   private String id = null;
 
   @JsonProperty("software")
+  @NotBlank(message = "仓库名不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String software = null;
 
   @JsonProperty("sourceCode")

@@ -1,9 +1,11 @@
 package com.openlibing.platformrelease.openeuler.controller;
 
+import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import com.openlibing.platformrelease.openeuler.delegate.PublishreviewDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -31,8 +33,8 @@ public class PublishreviewController {
      * @param fieldModel 评审领域
      * @return ID
      */
-    @RequestMapping(value = "/addPublishReviewField", method = RequestMethod.PUT)
-    public MultiResponse addPublishReviewField( @RequestBody ReviewFieldWriteModel fieldModel){
+    @RequestMapping(value = "/addPublishReviewField", method = RequestMethod.POST)
+    public MultiResponse addPublishReviewField( @RequestBody @Validated(CommonGroups.addData.class) ReviewFieldWriteModel fieldModel){
 
         return userPublishreviewDelegate.addPublishReviewField(fieldModel);
     }
@@ -43,7 +45,7 @@ public class PublishreviewController {
      * @return ID
      */
     @RequestMapping(value = "/modifyPublishReviewField", method = RequestMethod.POST)
-    public MultiResponse modifyPublishReviewField( @RequestBody ReviewFieldWriteModel fieldModel){
+    public MultiResponse modifyPublishReviewField( @RequestBody @Validated(CommonGroups.updateData.class) ReviewFieldWriteModel fieldModel){
 
         return userPublishreviewDelegate.modifyPublishReviewField(fieldModel);
     }
@@ -54,7 +56,7 @@ public class PublishreviewController {
      * @param fieldId 领域id
      * @return ID
      */
-    @RequestMapping(value = "/deletePublishReviewField/{fieldId}", method = RequestMethod.DELETE)
+    @RequestMapping(value = "/deletePublishReviewField/{fieldId}", method = RequestMethod.GET)
     public MultiResponse deletePublishReviewField( @PathVariable("fieldId") String fieldId){
 
         return userPublishreviewDelegate.deletePublishReviewField(fieldId);
@@ -67,7 +69,7 @@ public class PublishreviewController {
      * @return 评审项
      */
     @RequestMapping(value = "/getPublishReviewFieldItems", method = RequestMethod.POST)
-    public MultiResponse getPublishReviewFieldItems( @RequestBody ReviewFieldItemWriteModel queryInfo){
+    public MultiResponse getPublishReviewFieldItems( @RequestBody @Validated(CommonGroups.queryData.class) ReviewFieldItemWriteModel queryInfo){
 
         return userPublishreviewDelegate.getPublishReviewFieldItems(queryInfo);
     }
@@ -79,7 +81,7 @@ public class PublishreviewController {
      * @return ID
      */
     @RequestMapping(value = "/addPublishReviewFieldItem", method = RequestMethod.POST)
-    public MultiResponse addPublishReviewFieldItem( @RequestBody ReviewFieldItemWriteModel itemModel){
+    public MultiResponse addPublishReviewFieldItem( @RequestBody @Validated(CommonGroups.addData.class) ReviewFieldItemWriteModel itemModel){
 
         return userPublishreviewDelegate.addPublishReviewFieldItem(itemModel);
     }
@@ -91,7 +93,7 @@ public class PublishreviewController {
      * @return ID
      */
     @RequestMapping(value = "/modifyPublishReviewFieldItem", method = RequestMethod.POST)
-    public MultiResponse modifyPublishReviewFieldItem( @RequestBody ReviewFieldItemWriteModel itemModel){
+    public MultiResponse modifyPublishReviewFieldItem( @RequestBody @Validated(CommonGroups.updateData.class) ReviewFieldItemWriteModel itemModel){
 
         return userPublishreviewDelegate.modifyPublishReviewFieldItem(itemModel);
     }
@@ -116,7 +118,7 @@ public class PublishreviewController {
      * @return 列表
      */
     @RequestMapping(value = "/getReviews", method = RequestMethod.POST)
-    public MultiResponse getReviews( @RequestParam(value = "userId", required = true) String userId, @RequestBody ReviewInfoModel reviewItemModel){
+    public MultiResponse getReviews( @RequestParam(value = "userId", required = true) String userId, @RequestBody @Validated(CommonGroups.queryData.class) ReviewInfoModel reviewItemModel){
 
         return userPublishreviewDelegate.getReviews(userId, reviewItemModel);
     }
@@ -142,7 +144,7 @@ public class PublishreviewController {
      * @return 评审单
      */
     @RequestMapping(value = "/addReview", method = RequestMethod.POST)
-    public MultiResponse addReview(@RequestBody ReviewItemModel reviewItemModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse addReview(@RequestBody @Validated(CommonGroups.addData.class) ReviewItemModel reviewItemModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userPublishreviewDelegate.addReview(reviewItemModel, userId);
     }
@@ -155,7 +157,7 @@ public class PublishreviewController {
      * @return 评审单
      */
     @RequestMapping(value = "/modifyReview", method = RequestMethod.POST)
-    public MultiResponse modifyReview( @RequestBody ReviewItemModel reviewItemModel, @RequestParam(value = "userId", required = false) String userId){
+    public MultiResponse modifyReview( @RequestBody @Validated(CommonGroups.addData.class) ReviewItemModel reviewItemModel, @RequestParam(value = "userId", required = false) String userId){
 
         return userPublishreviewDelegate.modifyReview(reviewItemModel, userId);
     }

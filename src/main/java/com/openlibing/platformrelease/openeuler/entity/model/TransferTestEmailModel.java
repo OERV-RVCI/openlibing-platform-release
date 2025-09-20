@@ -1,6 +1,8 @@
 package com.openlibing.platformrelease.openeuler.entity.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,12 +13,14 @@ public class TransferTestEmailModel   {
   private String id = null;
 
   @JsonProperty("reviewId")
+  @NotBlank(message = "评审单id不能为空")
   private String reviewId = null;
 
   @JsonProperty("content")
   private String content = null;
 
   @JsonProperty("recipientList")
+  @NotEmpty(message = "收件人不能为空")
   private List<String> recipientList = new ArrayList<String>();
 
   @JsonProperty("carBonCopyList")

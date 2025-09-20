@@ -1,6 +1,8 @@
 package com.openlibing.platformrelease.openeuler.entity.model.lts;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
+import jakarta.validation.constraints.NotBlank;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -8,6 +10,7 @@ import java.util.Objects;
 
 public class LtsReviewRoundModel   {
   @JsonProperty("id")
+  @NotBlank(message = "id不能为空", groups = {CommonGroups.updateData.class})
   private String id = null;
 
   @JsonProperty("delFlag")
@@ -35,6 +38,7 @@ public class LtsReviewRoundModel   {
   private String reviewId = null;
 
   @JsonProperty("roundName")
+  @NotBlank(message = "名称不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String roundName = null;
 
   @JsonProperty("haveApproval")

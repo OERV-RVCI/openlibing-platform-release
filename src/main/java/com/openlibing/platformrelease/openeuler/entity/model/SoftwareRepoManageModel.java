@@ -1,26 +1,39 @@
 package com.openlibing.platformrelease.openeuler.entity.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
+import jakarta.validation.constraints.*;
 
 import java.util.Objects;
 
 public class SoftwareRepoManageModel   {
   @JsonProperty("id")
+  @NotBlank(message = "id不能为空", groups = {CommonGroups.updateData.class})
   private String id = null;
 
   @JsonProperty("software")
+  @NotBlank(message = "版本号不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String software = null;
 
   @JsonProperty("versionNumSub")
+  @NotBlank(message = "版本号不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String versionNumSub = null;
 
   @JsonProperty("repoType")
+  @NotBlank(message = "版本号不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
+  @Pattern(regexp = "^(standard|epol)$", message = "repoType值只能为standard或epol", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String repoType = null;
 
   @JsonProperty("pageSize")
+  @NotNull(message = "页大小不能为空", groups = {CommonGroups.queryData.class})
+  @Min(value = 1, message = "页大小不能小于1", groups = {CommonGroups.queryData.class})
+  @Max(value = 100, message = "页大小不能大于100", groups = {CommonGroups.queryData.class})
   private Integer pageSize = null;
 
   @JsonProperty("currentPage")
+  @NotNull(message = "页码不能为空", groups = {CommonGroups.queryData.class})
+  @Min(value = 1, message = "页码不能小于1", groups = {CommonGroups.queryData.class})
+  @Max(value = 1000000, message = "页码不能大于1000000", groups = {CommonGroups.queryData.class})
   private Integer currentPage = null;
 
   public SoftwareRepoManageModel id(String id) {
