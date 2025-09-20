@@ -1,9 +1,11 @@
 package com.openlibing.platformrelease.openeuler.controller;
 
+import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import com.openlibing.platformrelease.openeuler.delegate.ReleaseconfigurationDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -23,7 +25,7 @@ public class ReleaseconfigurationController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/queryReleaseVersion", method = RequestMethod.POST)
-    public MultiResponse queryReleaseVersion(@RequestBody QueryInfoModel queryInfo, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse queryReleaseVersion(@RequestBody @Validated QueryInfoModel queryInfo, @RequestParam(value = "userId", required = true) String userId){
 
         return userReleaseconfigurationDelegate.queryReleaseVersion(queryInfo, userId);
     }
@@ -35,7 +37,7 @@ public class ReleaseconfigurationController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/addReleaseVersion", method = RequestMethod.POST)
-    public MultiResponse addReleaseVersion(@RequestBody ReleaseVersionInfoModel releaseVersionInfo, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse addReleaseVersion(@RequestBody @Validated(CommonGroups.addData.class) ReleaseVersionInfoModel releaseVersionInfo, @RequestParam(value = "userId", required = true) String userId){
 
         return userReleaseconfigurationDelegate.addReleaseVersion(releaseVersionInfo, userId);
     }
@@ -47,7 +49,7 @@ public class ReleaseconfigurationController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/modifyReleaseVersion", method = RequestMethod.POST)
-    public MultiResponse modifyReleaseVersion( @RequestBody ReleaseVersionInfoModel releaseVersionInfo, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse modifyReleaseVersion( @RequestBody @Validated(CommonGroups.updateData.class) ReleaseVersionInfoModel releaseVersionInfo, @RequestParam(value = "userId", required = true) String userId){
 
         return userReleaseconfigurationDelegate.modifyReleaseVersion(releaseVersionInfo, userId);
     }
@@ -85,7 +87,7 @@ public class ReleaseconfigurationController {
      * @return 软件包名称管理
      */
     @RequestMapping(value = "/querySoftwareRelationModel", method = RequestMethod.POST)
-    public MultiResponse querySoftwareRelationModel( @RequestBody SoftwareRelationQueryModel queryModel){
+    public MultiResponse querySoftwareRelationModel( @RequestBody @Validated SoftwareRelationQueryModel queryModel){
 
         return userReleaseconfigurationDelegate.querySoftwareRelationModel(queryModel);
     }
@@ -97,7 +99,7 @@ public class ReleaseconfigurationController {
      * @return ID
      */
     @RequestMapping(value = "/addSoftwareRelation", method = RequestMethod.POST)
-    public MultiResponse addSoftwareRelation(@RequestBody SoftwareRelationModel softwareRelationModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse addSoftwareRelation(@RequestBody @Validated(CommonGroups.addData.class) SoftwareRelationModel softwareRelationModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userReleaseconfigurationDelegate.addSoftwareRelation(softwareRelationModel, userId);
     }
@@ -109,7 +111,7 @@ public class ReleaseconfigurationController {
      * @return ID
      */
     @RequestMapping(value = "/updateSoftwareRelationModel", method = RequestMethod.POST)
-    public MultiResponse updateSoftwareRelationModel( @RequestBody SoftwareRelationModel softwareRelationModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse updateSoftwareRelationModel( @RequestBody @Validated(CommonGroups.updateData.class) SoftwareRelationModel softwareRelationModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userReleaseconfigurationDelegate.updateSoftwareRelationModel(softwareRelationModel, userId);
     }
@@ -133,7 +135,7 @@ public class ReleaseconfigurationController {
      * @return 软件包repo源
      */
     @RequestMapping(value = "/querySoftwareRepoManage", method = RequestMethod.POST)
-    public MultiResponse querySoftwareRepoManage( @RequestBody SoftwareRepoManageModel queryModel){
+    public MultiResponse querySoftwareRepoManage( @RequestBody @Validated(CommonGroups.queryData.class) SoftwareRepoManageModel queryModel){
 
         return userReleaseconfigurationDelegate.querySoftwareRepoManage(queryModel);
     }
@@ -145,7 +147,7 @@ public class ReleaseconfigurationController {
      * @return ID
      */
     @RequestMapping(value = "/addSoftwareRepoManage", method = RequestMethod.POST)
-    public MultiResponse addSoftwareRepoManage(@RequestBody SoftwareRepoManageModel softwareRepoManageModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse addSoftwareRepoManage(@RequestBody @Validated(CommonGroups.updateData.class) SoftwareRepoManageModel softwareRepoManageModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userReleaseconfigurationDelegate.addSoftwareRepoManage(softwareRepoManageModel, userId);
     }
@@ -157,7 +159,7 @@ public class ReleaseconfigurationController {
      * @return ID
      */
     @RequestMapping(value = "/updateSoftwareRepoManage", method = RequestMethod.POST)
-    public MultiResponse updateSoftwareRepoManage( @RequestBody SoftwareRepoManageModel softwareRepoManageModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse updateSoftwareRepoManage( @RequestBody @Validated(CommonGroups.updateData.class) SoftwareRepoManageModel softwareRepoManageModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userReleaseconfigurationDelegate.updateSoftwareRepoManage(softwareRepoManageModel, userId);
     }

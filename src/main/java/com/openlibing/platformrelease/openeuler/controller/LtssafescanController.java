@@ -4,6 +4,7 @@ import com.openlibing.platformrelease.openeuler.delegate.LtssafescanDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.lts.LtsReviewRoundScanModel;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -21,7 +22,7 @@ public class LtssafescanController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/addRoundScan", method = RequestMethod.POST)
-    public MultiResponse addRoundScan(@RequestBody LtsReviewRoundScanModel ltsReviewRoundScanModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse addRoundScan(@RequestBody @Validated LtsReviewRoundScanModel ltsReviewRoundScanModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtssafescanDelegate.addRoundScan(ltsReviewRoundScanModel, userId);
     }

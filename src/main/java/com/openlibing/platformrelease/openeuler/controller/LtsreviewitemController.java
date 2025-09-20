@@ -7,6 +7,7 @@ import com.openlibing.platformrelease.openeuler.entity.model.lts.LtsBuildingHeal
 import com.openlibing.platformrelease.openeuler.entity.model.lts.LtsFeatureModel;
 import com.openlibing.platformrelease.openeuler.entity.model.lts.QueryOpenSourceComplianceModel;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -26,7 +27,7 @@ public class LtsreviewitemController {
      * @return 提交结果成功信息
      */
     @RequestMapping(value = "/submitAtTestResultList", method = RequestMethod.POST)
-    public MultiResponse submitAtTestResultList(@RequestBody LtsAtTestResultModels ltsAtTestResultModels, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse submitAtTestResultList(@RequestBody @Validated LtsAtTestResultModels ltsAtTestResultModels, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsreviewitemDelegate.submitAtTestResultList(ltsAtTestResultModels, userId);
     }
@@ -91,7 +92,7 @@ public class LtsreviewitemController {
      * @return 结果
      */
     @RequestMapping(value = "/queryOpenSourceComplianceDetails", method = RequestMethod.POST)
-    public MultiResponse queryOpenSourceComplianceDetails(@RequestBody QueryOpenSourceComplianceModel queryOpenSourceComplianceModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse queryOpenSourceComplianceDetails(@RequestBody @Validated QueryOpenSourceComplianceModel queryOpenSourceComplianceModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userLtsreviewitemDelegate.queryOpenSourceComplianceDetails(queryOpenSourceComplianceModel, userId);
     }

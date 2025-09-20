@@ -1,11 +1,14 @@
 package com.openlibing.platformrelease.openeuler.entity.model.lts;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
+import jakarta.validation.constraints.NotBlank;
 
 import java.util.Objects;
 
 public class LtsIssueOwnerModel   {
   @JsonProperty("id")
+  @NotBlank(message = "id不能为空", groups = {CommonGroups.updateData.class})
   private String id = null;
 
   @JsonProperty("delFlag")
@@ -33,6 +36,7 @@ public class LtsIssueOwnerModel   {
   private String ownerName = null;
 
   @JsonProperty("ownerLogin")
+  @NotBlank(message = "标识不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String ownerLogin = null;
 
   @JsonProperty("ownerId")
@@ -42,9 +46,11 @@ public class LtsIssueOwnerModel   {
   private String ownerRemark = null;
 
   @JsonProperty("department")
+  @NotBlank(message = "所属边界不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String department = null;
 
   @JsonProperty("domain")
+  @NotBlank(message = "所属领域不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String domain = null;
 
   public LtsIssueOwnerModel id(String id) {

@@ -4,6 +4,7 @@ import com.openlibing.platformrelease.openeuler.delegate.PlatformboardDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.PlatformBoardQueryModel;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -21,7 +22,7 @@ public class PlatformboardController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/queryPlatformCveOrBugfixSumList", method = RequestMethod.POST)
-    public MultiResponse queryPlatformCveOrBugfixSumList( @RequestBody PlatformBoardQueryModel queryModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse queryPlatformCveOrBugfixSumList(@RequestBody @Validated PlatformBoardQueryModel queryModel, @RequestParam(value = "userId", required = true) String userId){
 
         return platformboardDelegate.queryPlatformCveOrBugfixSumList(queryModel, userId);
     }
@@ -34,7 +35,7 @@ public class PlatformboardController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/queryBugFixesList", method = RequestMethod.POST)
-    public MultiResponse queryBugFixesList(@RequestBody PlatformBoardQueryModel queryModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse queryBugFixesList(@RequestBody @Validated PlatformBoardQueryModel queryModel, @RequestParam(value = "userId", required = true) String userId){
 
         return platformboardDelegate.queryBugFixesList(queryModel, userId);
     }
@@ -47,7 +48,7 @@ public class PlatformboardController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/querySigProportionList", method = RequestMethod.POST)
-    public MultiResponse querySigProportionList( @RequestBody PlatformBoardQueryModel queryModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse querySigProportionList( @RequestBody @Validated PlatformBoardQueryModel queryModel, @RequestParam(value = "userId", required = true) String userId){
 
         return platformboardDelegate.querySigProportionList(queryModel, userId);
     }

@@ -135,9 +135,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse addLtsReview(LtsReviewItems ltsReviewItems, String userId) {
         try {
-            if (StringUtils.isBlank(ltsReviewItems.getReviewName())) {
-                throw new BusinessException("versionName is null", 400);
-            }
             Criteria criteria = new Criteria();
             criteria.and("reviewName").is(ltsReviewItems.getReviewName());
             criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());

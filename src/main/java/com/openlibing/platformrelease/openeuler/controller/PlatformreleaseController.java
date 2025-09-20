@@ -7,6 +7,7 @@ import com.openlibing.platformrelease.openeuler.entity.model.ExecuteTagModel;
 import com.openlibing.platformrelease.openeuler.entity.model.JenkinsParamQuery;
 import com.openlibing.platformrelease.openeuler.entity.model.TransferTestEmailModel;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -88,7 +89,7 @@ public class PlatformreleaseController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/sendTransferTestEmail", method = RequestMethod.POST)
-    public MultiResponse sendTransferTestEmail( @RequestBody TransferTestEmailModel transferTestEmailModel, @RequestParam(value = "userId", required = false) String userId){
+    public MultiResponse sendTransferTestEmail(@RequestBody @Validated TransferTestEmailModel transferTestEmailModel, @RequestParam(value = "userId", required = false) String userId){
 
         return userPlatformreleaseDelegate.sendTransferTestEmail(transferTestEmailModel, userId);
     }
@@ -336,7 +337,7 @@ public class PlatformreleaseController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/sendReleaseEmail", method = RequestMethod.POST)
-    public MultiResponse sendReleaseEmail(@RequestBody TransferTestEmailModel transferTestEmailModel, @RequestParam(value = "userId", required = false) String userId){
+    public MultiResponse sendReleaseEmail(@RequestBody  @Validated TransferTestEmailModel transferTestEmailModel, @RequestParam(value = "userId", required = false) String userId){
 
         return userPlatformreleaseDelegate.sendReleaseEmail(transferTestEmailModel, userId);
     }

@@ -232,9 +232,6 @@ public class ReleaseconfigurationDelegateImpl implements ReleaseconfigurationDel
     }
 
     public void verifySoftwareRelation(SoftwareRelationModel softwareRelationModel, String userId) throws BusinessException {
-        if (StringUtils.isEmpty(softwareRelationModel.getSoftware())) {
-            throw new BusinessException("仓库名不能为空", 400);
-        }
         Criteria criteria = new Criteria();
         criteria.and("software").is(softwareRelationModel.getSoftware());
         //修改时校验重复排除当前ID
@@ -336,16 +333,6 @@ public class ReleaseconfigurationDelegateImpl implements ReleaseconfigurationDel
     }
 
     public void verifySoftwareRepoManage(SoftwareRepoManageModel softwareRepoManageModel, String userId) throws BusinessException {
-        if (StringUtils.isEmpty(softwareRepoManageModel.getSoftware())) {
-            throw new BusinessException("软件包名称不能为空", 400);
-        }
-        if (StringUtils.isEmpty(softwareRepoManageModel.getVersionNumSub())) {
-            throw new BusinessException("版本号不能为空", 400);
-        }
-        String repoType = softwareRepoManageModel.getRepoType();
-        if (StringUtils.isEmpty(repoType) || (!"standard".equals(repoType) && !"epol".equals(repoType))) {
-            throw new BusinessException("仓库类型错误: " + repoType, 400);
-        }
         Criteria criteria = new Criteria();
         criteria.and("software").is(softwareRepoManageModel.getSoftware());
         criteria.and("versionNumSub").is(softwareRepoManageModel.getVersionNumSub());

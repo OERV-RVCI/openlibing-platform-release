@@ -1,17 +1,28 @@
 package com.openlibing.platformrelease.openeuler.entity.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 import java.util.Objects;
 
 public class ManyFrameworkCveAndBugfixHeaderModel   {
   @JsonProperty("pageSize")
+  @NotNull(message = "页大小不能为空")
+  @Min(value = 1, message = "页大小不能小于1")
+  @Max(value = 100, message = "页大小不能大于100")
   private Integer pageSize = null;
 
   @JsonProperty("currentPage")
+  @NotNull(message = "页码不能为空")
+  @Min(value = 1, message = "页码不能小于1")
+  @Max(value = 1000000, message = "页码不能大于1000000")
   private Integer currentPage = null;
 
   @JsonProperty("manyFrameworkReviewId")
+  @NotBlank(message = "评审单ID不能为空")
   private String manyFrameworkReviewId = null;
 
   @JsonProperty("headerType")

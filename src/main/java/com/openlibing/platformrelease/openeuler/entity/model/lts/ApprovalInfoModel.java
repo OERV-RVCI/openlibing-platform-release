@@ -1,17 +1,20 @@
 package com.openlibing.platformrelease.openeuler.entity.model.lts;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.NotBlank;
 
 import java.util.Objects;
 
 public class ApprovalInfoModel   {
   @JsonProperty("dataId")
+  @NotBlank(message = "id不能为空")
   private String dataId = null;
 
   @JsonProperty("approvalContent")
   private String approvalContent = null;
 
   @JsonProperty("approvalStatus")
+  @NotBlank(message = "状态不能为空")
   private String approvalStatus = null;
 
   public ApprovalInfoModel dataId(String dataId) {

@@ -1,11 +1,13 @@
 package com.openlibing.platformrelease.openeuler.entity.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.NotBlank;
 
 import java.util.Objects;
 
 public class ReleaseDecisionQuery   {
   @JsonProperty("manyFrameworkReviewId")
+  @NotBlank(message = "评审单ID不能为空")
   private String manyFrameworkReviewId = null;
 
   @JsonProperty("decisionStatus")

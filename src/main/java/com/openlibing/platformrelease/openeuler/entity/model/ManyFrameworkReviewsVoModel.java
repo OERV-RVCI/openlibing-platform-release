@@ -1,20 +1,25 @@
 package com.openlibing.platformrelease.openeuler.entity.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
+import jakarta.validation.constraints.NotBlank;
 
 import java.util.Objects;
 
 public class ManyFrameworkReviewsVoModel   {
   @JsonProperty("id")
+  @NotBlank(message = "id不能为空", groups = {CommonGroups.updateData.class})
   private String id = null;
 
   @JsonProperty("projectId")
   private String projectId = null;
 
   @JsonProperty("reviewName")
+  @NotBlank(message = "评审单名称不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String reviewName = null;
 
   @JsonProperty("decisionMakerId")
+  @NotBlank(message = "决策人不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String decisionMakerId = null;
 
   @JsonProperty("releaseDescription")

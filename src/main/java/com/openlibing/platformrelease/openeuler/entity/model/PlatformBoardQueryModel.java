@@ -1,14 +1,17 @@
 package com.openlibing.platformrelease.openeuler.entity.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.NotBlank;
 
 import java.util.Objects;
 
 public class PlatformBoardQueryModel   {
   @JsonProperty("createTimeStart")
+  @NotBlank(message = "创建时间不能为空")
   private String createTimeStart = null;
 
   @JsonProperty("createTimeEnd")
+  @NotBlank(message = "创建时间不能为空")
   private String createTimeEnd = null;
 
   @JsonProperty("queryType")
