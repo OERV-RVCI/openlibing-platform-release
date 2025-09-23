@@ -16,11 +16,13 @@ public class PublishFilePO {
     private String size;
     private String parentDir = "";
     private String url;
+    private String verifyResult;
+
+
     private String sha256;
     private String targetPath;
     private String verifyType = "";
     private String publishResult;
-    private String verifyResult;
     private String sbomRef;
     private String scanResult;
 }

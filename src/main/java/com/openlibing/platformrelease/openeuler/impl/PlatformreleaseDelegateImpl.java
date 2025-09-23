@@ -24,6 +24,7 @@ import com.openlibing.platformrelease.openeuler.operation.OpenEulerJenkinsOperat
 import com.openlibing.platformrelease.openeuler.operation.PlatformReleaseOperation;
 import com.openlibing.platformrelease.openeuler.operation.PublishReviewOperation;
 import com.openlibing.platformrelease.openeuler.operation.ReleaseConfigurationOperation;
+import com.openlibing.platformrelease.openeuler.taskhandler.PublishVerifyTask;
 import lombok.extern.log4j.Log4j2;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -81,6 +82,8 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
     private OpeneulerjenkinsDelegateImpl openeulerjenkinsDelegateImpl;
     @Autowired
     private ReleaseConfigurationOperation releaseConfigurationOperation;
+    @Autowired
+    private PublishVerifyTask publishVerifyTask;
 
     @Value("${spring.profiles.active}")
     private String environment;
@@ -1422,65 +1425,74 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
      */
     @Override
     public MultiResponse verifySignature(String reviewId, String userId) {
-        try {
-            ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
-            if (!userId.equals(reviewInfo.getCreatorId())) {
-                return new MultiResponse().code(400).message("Modification failed, no permission");
-            }
-
-            JenkinsJobExecStatusModel jobExecStatus =
-                    openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
-            // 执行中/执行成功 不继续执行
-            if (JobStatus.EXECUTING.equals(jobExecStatus.getVerifySignatureResult())
-                    || JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getVerifySignatureResult())) {
-                return new MultiResponse().message("success").code(200).result(jobExecStatus.getVerifySignatureResult());
-            }
-            ReviewItemModel reviewItemModel = new ReviewItemModel();
-            String projectId = reviewInfo.getProjectId();
-            if (ProjectName.OPEN_EULER.equals(projectId)) {
-                reviewItemModel = openeulerjenkinsDelegateImpl.getReviewByReviewId(reviewInfo);
-            }
-            // 发布评审领域信息
-            reviewItemModel.setReviewFields(publishreviewDelegateImpl.queryReviewFields(reviewId));
-            Query queryCheck = Query.query(Criteria.where("_id").is(reviewInfo.getId()));
-            Update update = packageReviewUpdateInfo(reviewInfo);
-            List<ReviewFileItemModel> files = reviewItemModel.getFiles();
-            openEulerJenkinsOperation.updateVerifySignatureResult(reviewId, JobStatus.EXECUTING);
-            if (!CollectionUtils.isEmpty(files)) {
-                publishReviewOperation.executePublish(reviewItemModel, files, queryCheck, update);
-            }
-            // 保存操作记录
-            publishreviewDelegateImpl.saveReviewHistory(reviewId, "执行验签",
-                    userId, JobStatus.EXECUTE_SUCCESS);
-            return new MultiResponse().message("success").code(200).result(JobStatus.EXECUTING);
-        } catch (Exception e) {
-            openEulerJenkinsOperation.updateVerifySignatureResult(reviewId, JobStatus.EXECUTE_FAILED);
-            // 保存操作记录
-            publishreviewDelegateImpl.saveReviewHistory(reviewId, "执行验签",
-                    userId, JobStatus.EXECUTE_FAILED);
-            return new MultiResponse().code(500).message("执行验签失败");
+        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
+        if (!userId.equals(reviewInfo.getCreatorId())) {
+            return new MultiResponse().code(400).message("execute failed, no permission");
         }
-    }
+        JenkinsJobExecStatusModel jobExecStatus =
+                openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
+        // 执行中 不继续执行
+        if (JobStatus.EXECUTING.equals(jobExecStatus.getVerifySignatureResult())) {
+            return new MultiResponse().message("success").code(200).result(jobExecStatus.getVerifySignatureResult());
+        }
+        List<TestingRepoModel> testingRepoModelList = openEulerJenkinsOperation.queryTestingRepoInfo(reviewId);
+        if (org.springframework.util.CollectionUtils.isEmpty(testingRepoModelList)) {
+            return new MultiResponse().code(400).message("execute failed, lack testing repo");
+        }
 
-    /**
-     * 封装评审单更新信息
-     *
-     * @param reviewInfoModel 评审单信息
-     * @return update 更新信息
-     */
-    private Update packageReviewUpdateInfo(ReviewInfoModel reviewInfoModel) {
-        return Update.update("_id", reviewInfoModel.getId())
-                .set("reviewType", reviewInfoModel.getReviewType())
-                .set("versionType", reviewInfoModel.getVersionType())
-                .set("reviewerContent", reviewInfoModel.getReviewerContent())
-                .set("richText", reviewInfoModel.getRichText())
-                .set("status", reviewInfoModel.getStatus())
-                .set("versionNum", reviewInfoModel.getVersionNum())
-                .set("testReport", reviewInfoModel.getTestReport())
-                .set("publishPath", reviewInfoModel.getPublishPath())
-                .set("planIssue", reviewInfoModel.getPlanIssue())
-                .set("mainReviewer", reviewInfoModel.getMainReviewer())
-                .set("decisionMaker", reviewInfoModel.getDecisionMaker());
+        openEulerJenkinsOperation.updateVerifySignatureResult(reviewId, JobStatus.EXECUTING);
+        CompletableFuture.runAsync(() -> {
+            try {
+                List<PublishFilePO> files = new ArrayList<>();
+                JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("operate-repo-url-prefix");
+                String jenkinsUrl = jenkinsJobConfig.getJenkinsUrl();
+                String jenkinsMateUrl = jenkinsJobConfig.getJenkinsMateUrl();
+
+                for (TestingRepoModel testingRepoModel : testingRepoModelList) {
+                    String repoUrl = testingRepoModel.getRepoUrl();
+                    String url = repoUrl + "source/Packages/";
+                    // 替换URL前缀
+                    if (url.contains(jenkinsUrl)) {
+                        url = url.replace(jenkinsUrl, jenkinsMateUrl);
+                    }
+
+                    files.addAll(FileFromRepoUtil.getFiles(url));
+                }
+                if (CollectionUtils.isEmpty(files)) {
+                    return;
+                }
+                // 下载软件包、执行验签
+                PublishResultPO resultPO = publishVerifyTask.executeVerifySignature(reviewId, files);
+                // 计算验证签名结果的统计
+                List<PublishFilePO> filesList = resultPO.getFiles();
+                int total = filesList.size();
+                long success = filesList.stream().filter(file -> "success".equals(file.getVerifyResult())).count();
+                int fail = total - (int) success;
+                Map<String, Object> verifySignatureResultMap = new HashMap<>();
+                verifySignatureResultMap.put("total", total);
+                verifySignatureResultMap.put("success", success);
+                verifySignatureResultMap.put("fail", fail);
+                // 更新数据库
+                Query queryCheck = Query.query(Criteria.where("_id").is(reviewId));
+                Update update = new Update();
+                update.set("publishResultDetail", JSON.toJSONString(resultPO));
+                update.set("verifySignatureResult", JSON.toJSONString(verifySignatureResultMap));
+                publishReviewOperation.updateReviewInfo(queryCheck, update);
+
+
+                openEulerJenkinsOperation.updateVerifySignatureResult(reviewId, JobStatus.EXECUTE_SUCCESS);
+                // 保存操作记录
+                publishreviewDelegateImpl.saveReviewHistory(reviewId, "执行验签",
+                        userId, JobStatus.EXECUTE_SUCCESS);
+            } catch (Exception e) {
+                openEulerJenkinsOperation.updateVerifySignatureResult(reviewId, JobStatus.EXECUTE_FAILED);
+                // 保存操作记录
+                publishreviewDelegateImpl.saveReviewHistory(reviewId, "执行验签",
+                        userId, JobStatus.EXECUTE_FAILED);
+                log.error("Failed to verify signature: ", e);
+            }
+        });
+        return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
     }
 
     /**
@@ -1493,77 +1505,27 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
      */
     @Override
     public MultiResponse verifySignatureResult(String reviewId, String userId, String status) {
-        try {
-            //查询数据库结果
-            Map<String, Object> info = publishReviewOperation.getPublishResultDetailByReviewId(reviewId);
-            List<PublishFilePO> files = null;
-            if (info != null
-                    && info.containsKey(SundryConstantName.FIELD_PUBLISH_RESULT_DETAIL)
-                    && !ObjectUtils.isEmpty(info.get(SundryConstantName.FIELD_PUBLISH_RESULT_DETAIL))) {
-                PublishResultPO publishResult =
-                        new Gson().fromJson(info.get(SundryConstantName.FIELD_PUBLISH_RESULT_DETAIL).toString()
-                                , PublishResultPO.class);
-                files = Optional.ofNullable(publishResult).map(PublishResultPO::getFiles).orElse(null);
-            }
-            ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
-            // 执行成功/执行失败 查询数据库结果
-            JenkinsJobExecStatusModel jobExecStatus = openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
-            if (JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getVerifySignatureResult())
-                    || JobStatus.EXECUTE_FAILED.equals(jobExecStatus.getVerifySignatureResult())) {
-                return new MultiResponse().message("success").code(200)
-                        .result(getResultMap(jobExecStatus.getVerifySignatureResult(), files, status, reviewInfo.getVerifySignatureResult()));
-            }
-            Map<String, PublishConfig> publishConfigMap = publishReviewOperation.queryAllCommunityPublishConfig();
-            PublishConfig config = publishConfigMap.get(reviewInfo.getProjectId());
-            Map<String, String> headerMap = Collections.singletonMap("accessToken", SecurityManagerUtil.decrypt(verificationServiceToken));
-            Response response = HttpRequestUtil.sendGet(config.getPublishResult() + "?publishId=" + reviewId, headerMap);
-            if (response == null || response.code() != 200 || response.body() == null) {
-                return new MultiResponse().message("success").code(200).result(getResultMap(JobStatus.EXECUTING, null, status, null));
-            }
-            String publishResult = response.body().string();
-            PublishResultPO result = new Gson().fromJson(publishResult, PublishResultPO.class);
-            String jobStatus = JobStatus.EXECUTING;
-            if ("success".equals(result.getResult())) {
-                jobStatus = JobStatus.EXECUTE_SUCCESS;
-            } else if ("fail".equals(result.getResult())) {
-                jobStatus = JobStatus.EXECUTE_FAILED;
-            }
-            openEulerJenkinsOperation.updateVerifySignatureResult(reviewId, jobStatus);
-            Map<String, Integer> verifySignatureResultMap = new HashMap<>();
-            verifySignatureResultMap.put("total", 0);
-            verifySignatureResultMap.put("success", 0);
-            verifySignatureResultMap.put("fail", 0);
-            if (CollectionUtils.isNotEmpty(result.getFiles())) {
-                files = result.getFiles();
-                Query queryCheck = Query.query(Criteria.where("_id").is(reviewId));
-                Update update = new Update();
-                update.set("publishResultDetail", publishResult);
-
-                Integer successVerifySignatureResult = 0;
-                Integer failVerifySignatureResult = 0;
-                for (PublishFilePO file : files) {
-                    if (StringUtils.isBlank(file.getVerifyResult())) {
-                        file.setVerifyResult("skip");
-                    }
-                    if ("success".equals(file.getVerifyResult())) {
-                        successVerifySignatureResult++;
-                    } else if (!"skip".equals(file.getVerifyResult())) {
-                        failVerifySignatureResult++;
-                    }
-                }
-                verifySignatureResultMap.put("total", files.size());
-                verifySignatureResultMap.put("success", successVerifySignatureResult);
-                verifySignatureResultMap.put("fail", failVerifySignatureResult);
-                update.set("verifySignatureResult", JSON.toJSONString(verifySignatureResultMap));
-                publishReviewOperation.updateReviewInfo(queryCheck, update);
-            }
-            return new MultiResponse().message("success").code(200)
-                    .result(getResultMap(jobStatus, files, status, JSON.toJSONString(verifySignatureResultMap)));
-        } catch (Exception e) {
-            openEulerJenkinsOperation.updateVerifySignatureResult(reviewId, JobStatus.EXECUTE_FAILED);
-            return new MultiResponse().message("success").code(200)
-                    .result(getResultMap(JobStatus.EXECUTE_FAILED, null, status, null));
+        JenkinsJobExecStatusModel jobExecStatus =
+                openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
+        // 若验签未成功完成，直接返回当前状态
+        if (!JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getVerifySignatureResult())) {
+            return new MultiResponse().code(200).message("success").result(jobExecStatus.getVerifySignatureResult());
         }
+        //查询数据库结果
+        Map<String, Object> info = publishReviewOperation.getPublishResultDetailByReviewId(reviewId);
+        List<PublishFilePO> files = null;
+        if (info != null
+                && info.containsKey(SundryConstantName.FIELD_PUBLISH_RESULT_DETAIL)
+                && !ObjectUtils.isEmpty(info.get(SundryConstantName.FIELD_PUBLISH_RESULT_DETAIL))) {
+            PublishResultPO publishResult =
+                    new Gson().fromJson(info.get(SundryConstantName.FIELD_PUBLISH_RESULT_DETAIL).toString()
+                            , PublishResultPO.class);
+            files = Optional.ofNullable(publishResult).map(PublishResultPO::getFiles).orElse(null);
+        }
+        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
+
+        return new MultiResponse().message("success").code(200)
+                .result(getResultMap(jobExecStatus.getVerifySignatureResult(), files, status, reviewInfo.getVerifySignatureResult()));
     }
 
     private Map<String, Object> getResultMap(String verifySignatureResult, List<PublishFilePO> files, String status, String verifySignature) {

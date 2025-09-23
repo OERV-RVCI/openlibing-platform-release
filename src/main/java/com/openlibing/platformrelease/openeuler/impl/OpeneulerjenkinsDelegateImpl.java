@@ -1323,8 +1323,14 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                 openEulerJenkinsOperation.saveVirusScanDetails(reviewId, virusScanDetails);
 
                 openEulerJenkinsOperation.updateVirusScanStatus(reviewId, JobStatus.EXECUTE_SUCCESS);
+                // 保存操作记录
+                publishreviewDelegateImpl.saveReviewHistory(reviewId, "执行病毒扫描",
+                        userId, JobStatus.EXECUTE_SUCCESS);
             } catch (Exception e) {
                 openEulerJenkinsOperation.updateVirusScanStatus(reviewId, JobStatus.EXECUTE_FAILED);
+                // 保存操作记录
+                publishreviewDelegateImpl.saveReviewHistory(reviewId, "执行病毒扫描",
+                        userId, JobStatus.EXECUTE_FAILED);
                 log.error("Failed to virus scan: ", e);
             }
         });
@@ -1438,7 +1444,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                             }
                         }
                     } catch (IOException e) {
-                        throw new RuntimeException(e);
+                        log.error("get rpm url error", e);
                     }
                 }
             }

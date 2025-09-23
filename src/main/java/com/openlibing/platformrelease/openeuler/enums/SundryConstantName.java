@@ -143,6 +143,9 @@ public class SundryConstantName {
      */
     public static final Pattern VECTOR_SCORE_REGEX = Pattern.compile("Vector：CVSS：(2\\.0|3\\.0)/([A-Za-z0-9:/-]+)");
 
+
+    public static final Pattern REPO_URL_REGEX = Pattern.compile("repo.openeuler.org(/.*)");
+
     private SundryConstantName() {
         throw new IllegalStateException("enums class");
     }
