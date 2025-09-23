@@ -6,25 +6,26 @@ import com.alibaba.fastjson2.JSONObject;
 import com.alibaba.fastjson2.TypeReference;
 import com.google.gson.Gson;
 import com.openlibing.platformrelease.common.exception.BusinessException;
+import com.openlibing.platformrelease.common.utils.FileFromRepoUtil;
 import com.openlibing.platformrelease.common.utils.GiteeUtil;
 import com.openlibing.platformrelease.common.utils.HttpRequestUtil;
 import com.openlibing.platformrelease.common.utils.SecurityManagerUtil;
 import com.openlibing.platformrelease.openeuler.delegate.OpeneulerjenkinsDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.*;
-import com.openlibing.platformrelease.openeuler.entity.po.*;
+import com.openlibing.platformrelease.openeuler.entity.po.ArchiveInfoPO;
+import com.openlibing.platformrelease.openeuler.entity.po.JenkinsJobConfig;
+import com.openlibing.platformrelease.openeuler.entity.po.PublishConfig;
+import com.openlibing.platformrelease.openeuler.entity.po.ReleaseVersionInfoPO;
 import com.openlibing.platformrelease.openeuler.entity.po.virusscan.VirusScanDetail;
-import com.openlibing.platformrelease.openeuler.entity.po.virusscan.VirusScanPO;
-import com.openlibing.platformrelease.openeuler.entity.po.virusscan.VirusScanResultPO;
 import com.openlibing.platformrelease.openeuler.entity.vo.ReleaseVo;
 import com.openlibing.platformrelease.openeuler.entity.vo.vulnerability.BinaryVulnerabilityResultVo;
 import com.openlibing.platformrelease.openeuler.enums.*;
 import com.openlibing.platformrelease.openeuler.operation.OpenEulerJenkinsOperation;
 import com.openlibing.platformrelease.openeuler.operation.PublishReviewOperation;
 import com.openlibing.platformrelease.openeuler.operation.ReleaseConfigurationOperation;
-import com.openlibing.platformrelease.openeuler.service.OpenEulerPublishService;
-import com.openlibing.platformrelease.openeuler.service.PublishService;
 import com.openlibing.platformrelease.openeuler.taskhandler.CVSSCalculator;
+import com.openlibing.platformrelease.openeuler.taskhandler.PublishVerifyTask;
 import lombok.extern.log4j.Log4j2;
 import okhttp3.Response;
 import org.apache.commons.lang3.StringUtils;
@@ -45,7 +46,6 @@ import org.springframework.util.ObjectUtils;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
-import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -85,6 +85,9 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
 
     @Autowired
     private ReleaseConfigurationOperation releaseConfigurationOperation;
+
+    @Autowired
+    private PublishVerifyTask publishVerifyTask;
 
     @Value("${platform.release.verification.service.token}")
     private String verificationServiceToken;
@@ -356,7 +359,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                 }
             }
         } catch (Exception e) {
-            log.error("解析影响分支失败", e);
+            log.error("Failed to parse affected branches", e);
         }
         return versionImpactMap;
     }
@@ -376,7 +379,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                 }
             }
         } catch (Exception e) {
-            log.error("查询与nvd评分不一致失败", e);
+            log.error("Failed to query inconsistency with NVD score", e);
         }
         return failMsg;
     }
@@ -404,7 +407,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                 }
             }
         } catch (Exception e) {
-            log.error("查询评分向量不一致失败", e);
+            log.error("Failed to query vector score inconsistency", e);
         }
         return failMsg;
     }
@@ -438,7 +441,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                 failMsg = "未合入PR";
             }
         } catch (Exception e) {
-            log.error("查询未合入PR失败", e);
+            log.error("Failed to query unmerged PR", e);
         }
         return failMsg;
     }
@@ -475,7 +478,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                 }
             }
         } catch (Exception e) {
-            log.error("查询是否已发布公告失败", e);
+            log.error("Failed to query whether announcement has been published", e);
         }
         return failMsg;
     }
@@ -601,7 +604,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                 // 更新状态
                 openEulerJenkinsOperation.updateJenkinsJobExecStatus(JenkinsJobName.CHECK_VERSIONS, reviewId, null, JobStatus.EXECUTE_SUCCESS);
             } catch (Exception e) {
-                log.error("版本检查异常", e);
+                log.error("Version check exception", e);
                 // 保存记录
                 publishreviewDelegateImpl.saveReviewHistory(reviewId, content, userId, JobStatus.EXECUTE_FAILED);
                 // 更新状态
@@ -842,52 +845,33 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
         // 更新jenkins job执行状态为执行中
         openEulerJenkinsOperation.updateJenkinsJobExecStatus(jobName,
                 reviewId, jenkinsParamQuery.getAction(), JobStatus.EXECUTING);
-        // 保存job uuid和评审单关系
-        JenkinsJobReviewRelation relation = new JenkinsJobReviewRelation();
-        String uuid = UUID.randomUUID().toString();
-        relation.setJobUuid(uuid);
-        relation.setJobName(jobName);
-        relation.setReviewId(reviewId);
-        relation.setAction(jenkinsParamQuery.getAction());
-        openEulerJenkinsOperation.saveJobReviewRelation(relation);
         CompletableFuture.runAsync(() -> {
             try {
                 // 匹配仓库名与源码包名称不一致的名称,返回源码包名
                 Set<String> sourceCodeSet = getSourceCodeSet(softwareList);
                 // 区分出everything还是epol的软件包-本次
-                Map<String, String> softWareTypeMap = this.getSoftWareTypeMap(reviewId + "-one", reviewInfo.getVersionNum(), sourceCodeSet);
+                Map<String, String> softWareTypeMap = this.getSoftWareTypeMap(reviewInfo.getVersionNumSub(), sourceCodeSet);
 
 
-                List<String> softwareAllList = openEulerJenkinsOperation.querySoftwareListById(null, jenkinsParamQuery.getReviewId());
-                boolean isEqual = new HashSet<>(softwareList).equals(new HashSet<>(softwareAllList));
-                Map<String, String> softWareTypeAllMap;
-                if (isEqual) {
-                    softWareTypeAllMap = softWareTypeMap;
-                } else {
-                    // 匹配仓库名与源码包名称不一致的名称,返回源码包名-全部
-                    Set<String> sourceCodeAllSet = getSourceCodeSet(softwareAllList);
-                    // 区分出everything还是epol的软件包-全部
-                    softWareTypeAllMap = this.getSoftWareTypeMap(reviewId + "-all", reviewInfo.getVersionNum(), sourceCodeAllSet);
-                }
+
 
                 // 获取操作类型
-                Map<String, String> actionMap = getAction(jenkinsParamQuery, softWareTypeAllMap, softWareTypeMap);
+                Map<String, String> actionMap = getAction(jenkinsParamQuery, softWareTypeMap, softwareList, reviewInfo.getVersionNumSub());
                 String actionStandard = actionMap.get("actionStandard");
                 String actionEpol = actionMap.get("actionEpol");
 
                 // 触发工程Jenkins
                 Map<String, String> map = triggerJenkins(jenkinsParamQuery.getAction(), actionStandard, actionEpol, reviewInfo.getVersionNum(), softWareTypeMap);
 
-                // 保存记录
-                publishreviewDelegateImpl.saveReviewHistoryForJenkins(reviewId, map.get("content"), userId, uuid);
-
                 // 更新jenkins job执行状态
                 openEulerJenkinsOperation.updateJenkinsJobExecStatus(jobName,
                         reviewId, jenkinsParamQuery.getAction(), JobStatus.EXECUTE_SUCCESS);
-                publishReviewOperation.updateReviewHistoryStatus(reviewId, uuid, JobStatus.EXECUTE_SUCCESS);
 
                 // 处理repo结果
                 updateRepoResult(map, jenkinsParamQuery.getAction(), actionStandard, actionEpol, reviewId, softwareList, reviewInfo);
+                // 保存记录
+                publishreviewDelegateImpl.saveReviewHistory(jenkinsParamQuery.getReviewId(), map.get("content"),
+                        userId, JobStatus.EXECUTE_FAILED);
             } catch (BusinessException e) {
                 // 更新jenkins job执行状态
                 openEulerJenkinsOperation.updateJenkinsJobExecStatus(jobName,
@@ -962,7 +946,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
             //导入测试repo create执行成功成功后，自动执行同步到公示链接
             platformreleaseDelegateImpl.publicityIssueAddress(reviewId, reviewInfo.getCreatorId());
         } catch (Exception e) {
-            log.error("自动执行同步到公示链接失败", e);
+            log.error("Failed to automatically sync to public link", e);
         }
     }
 
@@ -1049,30 +1033,35 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
         resultMap.put("content", content.toString());
         return resultMap;
     }
-    private String buildJenkinsUrl(String action, String versionNumSub, String formattedDate, String packageFamily, String pkgnamelist) {
+    public String buildJenkinsUrl(String action, String versionNumSub, String formattedDate, String packageFamily, String pkgnamelist) {
         JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("operate-repo-jenkins");
-        String jenkinsUrl = jenkinsJobConfig.getJenkinsUrl()
-                + "buildWithParameters?token=" + SecurityManagerUtil.decrypt(jenkinsJobConfig.getTokenName())
-                + "&action=" + action
-                + "&update_dir=" + formattedDate;
 
-        if ("everything".equals(packageFamily)) {
-            jenkinsUrl += "&project=" + versionNumSub + ":everything";
-        } else if ("epol".equals(packageFamily)) {
-            jenkinsUrl += "&project=" + versionNumSub + ":epol";
-        }
+        // 使用 StringBuilder 拼接URL，避免使用 +=
+        StringBuilder jenkinsUrl = new StringBuilder();
+        jenkinsUrl.append(jenkinsJobConfig.getJenkinsUrl())
+                .append("buildWithParameters?token=")
+                .append(SecurityManagerUtil.decrypt(jenkinsJobConfig.getTokenName()))
+                .append("&action=")
+                .append(action)
+                .append("&update_dir=")
+                .append(formattedDate)
+                .append("&project=")
+                .append(versionNumSub)
+                .append(":")
+                .append(packageFamily);
 
         if (!"release".equals(action)) {
-            jenkinsUrl += "&pkglist=" + pkgnamelist;
+            jenkinsUrl.append("&pkglist=")
+                    .append(pkgnamelist);
         }
 
-        return jenkinsUrl;
+        return jenkinsUrl.toString();
     }
 
     public void executeJenkinsJob(String jenkinsUrl) throws BusinessException {
         Response response = HttpRequestUtil.getResponse(jenkinsUrl);
         if (response.code() != ResponseEnum.JENKINS_HTTP_OK.getCode()) {
-            log.error("jenkins任务调用失败，调用状态码为{}", response.code());
+            log.error("Jenkins task call failed, status code: {}", response.code());
             throw new BusinessException("jenkins任务调用失败，请核对jenkins任务相关配置", response.code());
         }
     }
@@ -1138,55 +1127,8 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
     }
 
     // 区分出everything还是epol的软件包
-    public Map<String, String> getSoftWareTypeMap(String dataId, String versionNum, Set<String> sourceCodeSet) throws BusinessException {
-        String versionNumSub = versionNum.substring(0, versionNum.indexOf("_"));
-        Map<String, String> resultMap = new HashMap<>();
-        //请求地址
-        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("query-software-type");
-        String url = jenkinsJobConfig.getJenkinsUrl();
-        //构建请求参数
-        Map<String, Object> paramGenerateMap = new HashMap<>();
-        paramGenerateMap.put("dataId", dataId);
-        paramGenerateMap.put("versionNum", versionNumSub);
-        paramGenerateMap.put("softwareList", sourceCodeSet);
-        String paramGenerateJson = JSON.toJSONString(paramGenerateMap);
-        String token =  SecurityManagerUtil.decrypt(verificationServiceToken);
-        Map<String, String> headerMap = Collections.singletonMap("accessToken", token);
-
-        int requestNum = 0;
-        int maxRequestNum = 10;
-        boolean success = false;
-        while (requestNum < maxRequestNum && !success) {
-            try (Response response = HttpRequestUtil.sendPost(url, paramGenerateJson, headerMap)) {
-                if (response.code() != 200 || response.body() == null) {
-                    log.error("查询软件包类型调用response.code(){}，response.body(){}", response.code(),response.body());
-                    throw new BusinessException("查询软件包类型调用请求失败", 400);
-                }
-                String responseString = response.body().string();
-                Map<String, String> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, String>>() {
-                });
-                log.info("查询软件包类型调用结果: {}", responseMap);
-                if ("success".equals(responseMap.get("taskStatus"))) {
-                    success = true;
-                    resultMap = responseMap;
-                } else if ("executing".equals(responseMap.get("taskStatus"))) {
-                    // Wait and retry
-                    Thread.sleep(30000);
-                } else {
-                    throw new BusinessException("查询软件包类型调用异常", 400);
-                }
-            } catch (Exception e) {
-                log.error("查询软件包类型调用请求异常: ", e);
-                throw new BusinessException("查询软件包类型调用请求异常", 400);
-            } finally {
-                requestNum++;
-            }
-        }
-        if (!success) {
-            log.warn("已达到最大请求次数({}), 但未成功查询软件包类型调用结果", maxRequestNum);
-            throw new BusinessException("已达到最大请求次数(" + maxRequestNum + "), 但未成功查询软件包类型调用结果", 400);
-        }
-
+    public Map<String, String> getSoftWareTypeMap(String versionNumSub, Set<String> sourceCodeSet) throws BusinessException {
+        Map<String, String> resultMap = publishVerifyTask.returnEverythingOrEpol(versionNumSub, sourceCodeSet);
         setSoftwareRepoManage(resultMap, sourceCodeSet, versionNumSub);
         return resultMap;
     }
@@ -1227,7 +1169,8 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
     }
 
     // 获取操作测试repo源操作类型
-    public Map<String, String> getAction(JenkinsParamQuery jenkinsParamQuery, Map<String, String> softWareTypeAllMap, Map<String, String> softWareTypeMap) throws BusinessException {
+    public Map<String, String> getAction(JenkinsParamQuery jenkinsParamQuery, Map<String, String> softWareTypeMap,
+                                         List<String> softwareList, String versionNumSub) throws BusinessException {
         Map<String, String> actionMap = new HashMap<>();
         String actionStandard = null;
         String actionEpol = null;
@@ -1239,6 +1182,18 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
             List<TestingRepoModel> repoInfoEpol = openEulerJenkinsOperation.queryTestingRepoInfoByReviewIdAndType(reviewId, "epol");
             actionEpol = (!CollectionUtils.isEmpty(repoInfoEpol)) ? OperateRepoAction.UPDATE : OperateRepoAction.CREATE;
         } else if (OperateRepoAction.DELETE.equals(primaryAction)) {
+            List<String> softwareAllList = openEulerJenkinsOperation.querySoftwareListById(null, jenkinsParamQuery.getReviewId());
+            boolean isEqual = new HashSet<>(softwareList).equals(new HashSet<>(softwareAllList));
+            Map<String, String> softWareTypeAllMap;
+            if (isEqual) {
+                softWareTypeAllMap = softWareTypeMap;
+            } else {
+                // 匹配仓库名与源码包名称不一致的名称,返回源码包名-全部
+                Set<String> sourceCodeAllSet = getSourceCodeSet(softwareAllList);
+                // 区分出everything还是epol的软件包-全部
+                softWareTypeAllMap = this.getSoftWareTypeMap(versionNumSub, sourceCodeAllSet);
+            }
+
             // standard
             // 查询所有standard软件包
             Set<String> softwareStandardAllSet = null;
@@ -1329,55 +1284,51 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
      */
     @Override
     public MultiResponse executeVirusScanning(String reviewId, String userId) {
-
         ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
         if (!userId.equals(reviewInfo.getCreatorId())) {
             return new MultiResponse().code(400).message("execute failed, no permission");
         }
-        PublishService publishService = new OpenEulerPublishService();
-        String projectId = reviewInfo.getProjectId();
-        List<ReviewFileItemModel> files = publishReviewOperation.queryReviewFiles(reviewId);
-        PublishConfig config = publishReviewOperation.queryPublishConfigByProjectId(projectId);
-        if (config == null) {
-            return new MultiResponse().code(400).message("execute failed, lack config");
+        JenkinsJobExecStatusModel jobExecStatus =
+                openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
+        // 执行中 不继续执行
+        if (JobStatus.EXECUTING.equals(jobExecStatus.getVirusScan())) {
+            return new MultiResponse().message("success").code(200).result(jobExecStatus.getVirusScan());
         }
-        PublishPO publish = new PublishPO();
-        config.setPublishPath(reviewInfo.getPublishPath());
-        publish = publishService.getPublish(files, config);
-        VirusScanPO virusScan = new VirusScanPO();
-        SimpleDateFormat dateFormat = new SimpleDateFormat("yyyyMMddHHmmss", Locale.ROOT);
-        virusScan.setTempDir(SundryConstantName.VIRUS_SCAN_TEMP + dateFormat.format(new Date())
-                + SundryConstantName.URL_SPLIT);
-        virusScan.setRemoteRepoIp(publish.getRemoteRepoIp());
-        virusScan.setScanId(reviewId);
-        virusScan.setFiles(publish.getFiles());
-        virusScan.setConflict(publish.getConflict());
-        String json = new Gson().toJson(virusScan);
-        Map<String, String> headerMap = new HashMap<>(2);
-        headerMap.put("accessToken", SecurityManagerUtil.decrypt(verificationServiceToken));
-        try {
-            Response response = HttpRequestUtil.sendPost(config.getVirusScanUrl(), json, headerMap);
-            log.info("执行病毒扫描接口调用:"+ JSON.toJSONString(response));
-            if (Objects.isNull(response) || response.code() != ResponseEnum.RESPONSE_SUCCESS_CODE.getCode()
-                    || response.body() == null) {
-                throw new BusinessException("请求异常", 400);
-            }
-            String sbomResultStr = response.body().string();
-            if (StringUtils.isEmpty(sbomResultStr)) {
-                throw new BusinessException("病毒扫描失败", 400);
-            }
-            openEulerJenkinsOperation.updateVirusScanStatus(reviewId, JobStatus.EXECUTING);
-            // 保存操作记录
-            publishreviewDelegateImpl.saveReviewHistory(reviewId, "执行病毒扫描",
-                    userId, JobStatus.EXECUTE_SUCCESS);
-            return new MultiResponse().message("success").code(200)
-                    .result(openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId));
-        } catch (Exception e) {
-            // 保存操作记录
-            publishreviewDelegateImpl.saveReviewHistory(reviewId, "执行病毒扫描",
-                    userId, JobStatus.EXECUTE_FAILED);
-            return new MultiResponse().code(400).message("解析response body失败:" + e.getMessage());
+        List<TestingRepoModel> testingRepoModelList = openEulerJenkinsOperation.queryTestingRepoInfo(reviewId);
+        if (CollectionUtils.isEmpty(testingRepoModelList)) {
+            return new MultiResponse().code(400).message("execute failed, lack testing repo");
         }
+
+
+        openEulerJenkinsOperation.updateVirusScanStatus(reviewId, JobStatus.EXECUTING);
+        CompletableFuture.runAsync(() -> {
+            try {
+                List<String> fileUrlList = new ArrayList<>();
+                JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("operate-repo-url-prefix");
+                String jenkinsUrl = jenkinsJobConfig.getJenkinsUrl();
+                String jenkinsMateUrl = jenkinsJobConfig.getJenkinsMateUrl();
+
+                for (TestingRepoModel testingRepoModel : testingRepoModelList) {
+                    String repoUrl = testingRepoModel.getRepoUrl();
+                    String url = repoUrl + "source/Packages/";
+                    // 替换URL前缀
+                    if (url.contains(jenkinsUrl)) {
+                        url = url.replace(jenkinsUrl, jenkinsMateUrl);
+                    }
+
+                    List<String> fileUrls = FileFromRepoUtil.getFilesUrlByUrl(url);
+                    fileUrlList.addAll(fileUrls);
+                }
+                List<VirusScanDetail> virusScanDetails = publishVerifyTask.executeVirusScanning(reviewId, fileUrlList);
+                openEulerJenkinsOperation.saveVirusScanDetails(reviewId, virusScanDetails);
+
+                openEulerJenkinsOperation.updateVirusScanStatus(reviewId, JobStatus.EXECUTE_SUCCESS);
+            } catch (Exception e) {
+                openEulerJenkinsOperation.updateVirusScanStatus(reviewId, JobStatus.EXECUTE_FAILED);
+                log.error("Failed to virus scan: ", e);
+            }
+        });
+        return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
     }
 
     /**
@@ -1389,64 +1340,40 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
      */
     @Override
     public MultiResponse queryVirusScanningResult(String reviewId, String userId) {
-        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
-        PublishConfig config = publishReviewOperation.queryPublishConfigByProjectId(reviewInfo.getProjectId());
-        if (config == null) {
-            return new MultiResponse().code(400).message("execute failed, lack config");
+        JenkinsJobExecStatusModel jobExecStatus =
+                openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
+        // 若病毒扫描未成功完成，直接返回当前状态
+        if (!JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getVirusScan())) {
+            return new MultiResponse().code(200).message("success").result(jobExecStatus.getVirusScan());
         }
-        String token = SecurityManagerUtil.decrypt(verificationServiceToken);
-        if (StringUtils.isEmpty(token)) {
-            return new MultiResponse().code(400).message("execute failed, lack config");
-        }
-        Map<String, String> headerMap = new HashMap<>(1);
-        headerMap.put("accessToken", token);
-        Response response = HttpRequestUtil.sendGet(config.getQueryVirusScanResultUrl() + "?scanId="
-                + reviewId, headerMap);
-        if (Objects.isNull(response) || response.code() != 200 || response.body() == null) {
-            return new MultiResponse().code(400).message("query virus scan result fail");
-        }
-        String scanResultString = null;
-        try {
-            scanResultString = response.body().string();
-        } catch (IOException e) {
-            throw new RuntimeException(e.getMessage());
-        }
-        VirusScanResultPO virusScanResult = new Gson().fromJson(scanResultString, VirusScanResultPO.class);
-        List<VirusScanDetail> details = virusScanResult.getDetails();
-        // 保存病毒扫描明细信息
-        if (CollectionUtils.isEmpty(details)) {
-            return new MultiResponse().code(200).message("virusScanning is executing");
-        }
-        openEulerJenkinsOperation.saveVirusScanDetails(reviewId, details);
-        HashMap<String, Object> virusScanData = new HashMap<>(5);
-        virusScanData.put("total", details.size());
-        virusScanData.put("reuslt", virusScanResult.getResult());
-        Integer success = 0;
-        Integer fail = 0;
-        for (VirusScanDetail detail : details) {
-            if (!"success".equals(detail.getVirusScanResult())) {
-                fail = fail + 1;
-                continue;
-            }
-            success = success + 1 ;
-        }
-        virusScanData.put("pass", success);
-        virusScanData.put("fail",fail);
-        // 使用Gson将Map转换为JSON字符串
-        Gson gson = new Gson();
-        // 保存virusScanData
-        openEulerJenkinsOperation.updateVirusScanResult(reviewId, gson.toJson(virusScanData));
-        if ("success".equals(virusScanResult.getResult())) {
-            openEulerJenkinsOperation.updateVirusScanStatus(reviewId, JobStatus.EXECUTE_SUCCESS);
-        } else {
-            openEulerJenkinsOperation.updateVirusScanStatus(reviewId, JobStatus.EXECUTE_FAILED);
-        }
-        JenkinsJobExecStatusModel statusModel = openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
 
-        HashMap<String, Object> dataMap = new HashMap<>(5);
-        dataMap.put("status", statusModel);
-        dataMap.put("virusScanResult", gson.toJson(virusScanData));
+        List<VirusScanDetail> details = openEulerJenkinsOperation.queryVirusScanDetails(reviewId, "all");
+        // 若无扫描结果，返回错误
+        if (CollectionUtils.isEmpty(details)) {
+            return new MultiResponse().code(400).message("execute failed, lack virus scan result");
+        }
+
+        // 统计扫描结果
+        int total = details.size();
+        long success = details.stream()
+                .map(VirusScanDetail::getVirusScanResult)
+                .filter("success"::equals)
+                .count();
+        int fail = total - (int) success;
+        // 构造返回数据
+        HashMap<String, Object> virusScanData = new HashMap<>();
+        virusScanData.put("total", total);
+        virusScanData.put("pass", success);
+        virusScanData.put("fail", fail);
+        Gson gson = new Gson();
+        String virusScanResultJson = gson.toJson(virusScanData);
+        openEulerJenkinsOperation.updateVirusScanResult(reviewId, virusScanResultJson);
+        // 构造最终返回数据
+        HashMap<String, Object> dataMap = new HashMap<>();
+        dataMap.put("status", jobExecStatus);
+        dataMap.put("virusScanResult", virusScanResultJson);
         String json = gson.toJson(dataMap);
+
         return new MultiResponse().message("success").code(200).result(json);
     }
 
@@ -1565,7 +1492,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
             return new MultiResponse().message("failed").code(400).result(null);
         }
         MultiResponse multiResponse = vssDelegate.creatVssTaskByReleaseStatus(binaryVulnerabilityScanResult);
-        log.info("查询二进制漏洞扫描结果" + JSON.toJSONString(multiResponse));
+        log.info("Query binary vulnerability scan result: " + JSON.toJSONString(multiResponse));
         if (Objects.isNull(multiResponse) || multiResponse.getCode() != 200 || Objects.isNull(multiResponse.getResult())){
             openEulerJenkinsOperation.updateBinaryVulnerabilityScanStatus(reviewId, JobStatus.EXECUTE_FAILED);
             return new MultiResponse().message("binaryVulnerabilityScan is failed").code(400).result(null);

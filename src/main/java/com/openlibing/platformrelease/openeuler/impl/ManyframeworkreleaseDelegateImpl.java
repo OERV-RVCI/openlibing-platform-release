@@ -520,22 +520,10 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
                 // 匹配仓库名与源码包名称不一致的名称,返回源码包名
                 Set<String> sourceCodeSet = openeulerjenkinsDelegateImpl.getSourceCodeSet(softwareList);
                 // 区分出everything还是epol的软件包-本次
-                Map<String, String> softWareTypeMap = openeulerjenkinsDelegateImpl.getSoftWareTypeMap(manyFrameworkReviewId + "-one", reviewInfo.getReviewName(), sourceCodeSet);
-
-                List<String> softwareAllList = manyFrameworkReleaseOperation.querySoftwareListById(null, manyFrameworkJenkinsQuery.getManyFrameworkReviewId());
-                boolean isEqual = new HashSet<>(softwareList).equals(new HashSet<>(softwareAllList));
-                Map<String, String> softWareTypeAllMap;
-                if (isEqual) {
-                    softWareTypeAllMap = softWareTypeMap;
-                } else {
-                    // 匹配仓库名与源码包名称不一致的名称,返回源码包名-全部
-                    Set<String> sourceCodeAllSet = openeulerjenkinsDelegateImpl.getSourceCodeSet(softwareAllList);
-                    // 区分出everything还是epol的软件包-全部
-                    softWareTypeAllMap = openeulerjenkinsDelegateImpl.getSoftWareTypeMap(manyFrameworkReviewId + "-all", reviewInfo.getReviewName(), sourceCodeAllSet);
-                }
+                Map<String, String> softWareTypeMap = openeulerjenkinsDelegateImpl.getSoftWareTypeMap(reviewInfo.getVersionNum(), sourceCodeSet);
 
                 // 获取操作类型
-                Map<String, String> actionMap = getAction(manyFrameworkJenkinsQuery, softWareTypeAllMap, softWareTypeMap);
+                Map<String, String> actionMap = getAction(manyFrameworkJenkinsQuery, softWareTypeMap, softwareList, reviewInfo.getVersionNum());
                 String actionStandard = actionMap.get("actionStandard");
                 String actionEpol = actionMap.get("actionEpol");
 
@@ -611,7 +599,8 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
     }
 
     // 获取操作测试repo源操作类型
-    public Map<String, String> getAction(ManyFrameworkJenkinsQuery manyFrameworkJenkinsQuery, Map<String, String> softWareTypeAllMap, Map<String, String> softWareTypeMap) throws BusinessException {
+    public Map<String, String> getAction(ManyFrameworkJenkinsQuery manyFrameworkJenkinsQuery, Map<String, String> softWareTypeMap,
+                                         List<String> softwareList, String versionNumSub) throws BusinessException {
         Map<String, String> actionMap = new HashMap<>();
         String actionStandard = null;
         String actionEpol = null;
@@ -623,6 +612,17 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
             List<ManyFrameworkTestingRepoModel> repoInfoEpol = manyFrameworkReleaseOperation.queryTestingRepoInfoByReviewIdAndType(manyFrameworkReviewId, "epol");
             actionEpol = (!CollectionUtils.isEmpty(repoInfoEpol)) ? OperateRepoAction.UPDATE : OperateRepoAction.CREATE;
         } else if (OperateRepoAction.DELETE.equals(primaryAction)) {
+            List<String> softwareAllList = manyFrameworkReleaseOperation.querySoftwareListById(null, manyFrameworkJenkinsQuery.getManyFrameworkReviewId());
+            boolean isEqual = new HashSet<>(softwareList).equals(new HashSet<>(softwareAllList));
+            Map<String, String> softWareTypeAllMap;
+            if (isEqual) {
+                softWareTypeAllMap = softWareTypeMap;
+            } else {
+                // 匹配仓库名与源码包名称不一致的名称,返回源码包名-全部
+                Set<String> sourceCodeAllSet = openeulerjenkinsDelegateImpl.getSourceCodeSet(softwareAllList);
+                // 区分出everything还是epol的软件包-全部
+                softWareTypeAllMap = openeulerjenkinsDelegateImpl.getSoftWareTypeMap(versionNumSub, sourceCodeAllSet);
+            }
             // standard
             // 查询所有standard软件包
             Set<String> softwareStandardAllSet = null;
@@ -791,14 +791,14 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
         List<ManyFrameworkTestingRepoModel> testingRepoModelList = manyFrameworkReleaseOperation.queryTestingRepoInfoByReviewIdAndType(manyFrameworkReviewId, null);
         List<String> publishFileList = new ArrayList<>();
         if (org.apache.commons.collections4.CollectionUtils.isNotEmpty(testingRepoModelList)) {
+            JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("operate-repo-url-prefix");
             for (ManyFrameworkTestingRepoModel testingRepoModel : testingRepoModelList) {
                 if (StringUtils.isNotBlank(testingRepoModel.getRepoUrl())) {
                     String url = testingRepoModel.getRepoUrl() + reviewInfo.getManyFrameworkTypeName() + "64/Packages/";
-                    JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("operate-repo-url-prefix");
                     if (url.contains(jenkinsJobConfig.getJenkinsUrl())) {
                         url = url.replace(jenkinsJobConfig.getJenkinsUrl(), jenkinsJobConfig.getJenkinsMateUrl());
                     }
-                    List<String> publishFiles = FileFromRepoUtil.getFilesByUrl(url, "openeuler");
+                    List<String> publishFiles = FileFromRepoUtil.getFilesByUrl(url);
                     publishFileList.addAll(publishFiles);
                 }
             }
@@ -899,42 +899,13 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
 
         CompletableFuture.runAsync(() -> {
             try {
-                // 匹配仓库名与源码包名称不一致的名称,返回源码包名
-                Set<String> sourceCodeSet = openeulerjenkinsDelegateImpl.getSourceCodeSet(softwareList);
-
-                // 区分出everything还是epol的软件包
-                Map<String, String> softWareTypeMap = openeulerjenkinsDelegateImpl.getSoftWareTypeMap(manyFrameworkReviewId, reviewInfo.getReviewName(), sourceCodeSet);
-
-                // 获取操作类型
-                String actionStandard;
-                String actionEpol;
-                if ("production".equals(environment)) {
-                    actionStandard = "release";
-                    actionEpol = "release";
-                } else {
-                    actionStandard = "update";
-                    actionEpol = "update";
-                }
-
+                // 查询repo信息
                 List<ManyFrameworkTestingRepoModel> repoInfoEpol = manyFrameworkReleaseOperation.queryTestingRepoInfoByReviewIdAndType(manyFrameworkReviewId, "epol");
-
-                boolean isEpolSetStringEmpty = StringUtils.isBlank(softWareTypeMap.get("epolSetString"));
-                boolean isRepoInfoEpolEmpty = org.apache.commons.collections4.CollectionUtils.isEmpty(repoInfoEpol);
-
-                if (isEpolSetStringEmpty) {
-                    // 如果 "epolSetString" 不存在或为空，并且 repoInfoEpol 不为空，设置默认值 "无"
-                    if (!isRepoInfoEpolEmpty) {
-                        softWareTypeMap.put("epolSetString", "无");
-                    }
-                } else {
-                    // 如果 "epolSetString" 存在并且非空，且 repoInfoEpol 为空，则移除 "epolSetString"
-                    if (isRepoInfoEpolEmpty) {
-                        softWareTypeMap.remove("epolSetString");
-                    }
-                }
+                String actionStandard = ("prod".equals(environment)) ? "release" : "update";
+                String actionEpol = (org.apache.commons.collections4.CollectionUtils.isEmpty(repoInfoEpol)) ? null : actionStandard;
 
                 // 触发工程Jenkins
-                Map<String, String> map = triggerJenkins("release", actionStandard, actionEpol, reviewInfo.getReviewName(), softWareTypeMap);
+                Map<String, String> map = triggerReleaseJenkins("release", actionStandard, actionEpol, reviewInfo.getReviewName());
                 // 更新jenkins job执行状态
                 manyFrameworkReleaseOperation.updateJenkinsJobExecStatus(manyFrameworkReviewId, "releaseSoftwareResult", JobStatus.EXECUTE_SUCCESS);
                 // 保存记录
@@ -949,6 +920,36 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
             }
         });
         return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
+    }
+
+    // 触发工程Jenkins
+    public Map<String, String> triggerReleaseJenkins(String action, String actionStandard, String actionEpol, String reviewName) throws BusinessException {
+        Map<String, String> resultMap = new HashMap<>();
+        StringBuilder content = new StringBuilder();
+
+        // 处理版本号
+        String[] parts = reviewName.split("_");
+        String versionNumSub = parts[0]; // openEuler-24.03-LTS
+        String versionNumFramework = parts[1]; // loongarch
+        String datePart = new SimpleDateFormat("yyyyMMdd").format(new Date());
+        // 格式化新日期为所需格式 "update_20220101"
+        String formattedDate = "update_" + datePart;
+
+        // 触发工程Jenkins
+        if (StringUtils.isNotBlank(actionStandard)) {
+            content.append("测试repo操作类型:").append(actionStandard);
+            String jenkinsUrl = this.buildJenkinsUrl(actionStandard, versionNumSub , formattedDate , "standard" , null, versionNumFramework);
+            openeulerjenkinsDelegateImpl.executeJenkinsJob(jenkinsUrl);
+            this.handleJenkinsJobResult(resultMap, "standard", versionNumSub, formattedDate, action, versionNumFramework);
+        }
+        if (StringUtils.isNotBlank(actionEpol)) {
+            content.append("；测试repo操作类型:").append(actionEpol);
+            String jenkinsUrl = this.buildJenkinsUrl(actionEpol, versionNumSub , formattedDate , "EPOL-main" , null, versionNumFramework);
+            openeulerjenkinsDelegateImpl.executeJenkinsJob(jenkinsUrl);
+            this.handleJenkinsJobResult(resultMap, "epol", versionNumSub, formattedDate, action, versionNumFramework);
+        }
+        resultMap.put("content", content.toString());
+        return resultMap;
     }
 
     public void updateReleaseResult(Map<String, String> map, String manyFrameworkReviewId) {
@@ -1057,7 +1058,7 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
             String responseString = response.body().string();
             Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {
             });
-            log.info("触发cve发布安全公告返回结果: {}", responseMap);
+            log.info("CVE security bulletin release trigger result: {}", responseMap);
             String success = responseMap.get("success").toString();
             if (!success.equals("true")) {
                 throw new BusinessException("请求异常", 400);

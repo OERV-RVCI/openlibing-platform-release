@@ -1,0 +1,72 @@
+#generic-repos is licensed under the Mulan PSL v2.
+#You can use this software according to the terms and conditions of the Mulan PSL v2.
+#You may obtain a copy of Mulan PSL v2 at:
+#    http://license.coscl.org.cn/MulanPSL2
+#THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR
+#IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY OR FIT FOR A PARTICULAR
+#PURPOSE.
+#See the Mulan PSL v2 for more details.
+
+#binary repo
+ 
+[published-everything]
+name=published-everything
+baseurl=https://repo.openeuler.org/{versionNum}/everything/$basearch/
+enabled=1
+gpgcheck=0
+priority=2
+gpgkey=https://repo.openeuler.org/{versionNum}/everything/$basearch/RPM-GPG-KEY-openEuler
+
+[published-update]
+name=published-update
+baseurl=https://repo.openeuler.org/{versionNum}/update/$basearch/
+enabled=1
+gpgcheck=0
+priority=1
+gpgkey=https://repo.openeuler.org/{versionNum}/update/$basearch/RPM-GPG-KEY-openEuler
+
+[published-debuginfo]
+name=published-debuginfo
+baseurl=https://repo.openeuler.org/{versionNum}/debuginfo/$basearch/
+enabled=0
+gpgcheck=0
+gpgkey=https://repo.openeuler.org/{versionNum}/debuginfo/$basearch/RPM-GPG-KEY-openEuler
+
+#source repo
+
+[published-everything-src]
+name=published-everything-src
+baseurl=https://repo.openeuler.org/{versionNum}/source
+enabled=0
+gpgcheck=0
+gpgkey=https://repo.openeuler.org/{versionNum}/source/$basearch/RPM-GPG-KEY-openEuler
+
+[published-update-src]
+name=published-update-src
+baseurl=https://repo.openeuler.org/{versionNum}/update/source
+enabled=0
+gpgcheck=0
+gpgkey=https://repo.openeuler.org/{versionNum}/update/source/RPM-GPG-KEY-openEuler
+
+#EPOL binary repo
+
+[published-EPOL]
+name=published-EPOL
+baseurl=https://repo.openeuler.org/{versionNum}/EPOL/$basearch/
+enabled=0
+gpgcheck=0
+gpgkey=https://repo.openeuler.org/{versionNum}/OS/$basearch/RPM-GPG-KEY-openEuler
+
+[published-Epol-src]
+name=published-Epol-src
+baseurl=https://repo.openeuler.org/{versionNum}/EPOL/main/source/
+enabled=0
+gpgcheck=0
+gpgkey=https://repo.openeuler.org/{versionNum}/EPOL/main/source/RPM-GPG-KEY-openEuler
+
+[published-Epol-update-src]
+name=published-Epol-update-src
+baseurl=https://repo.openeuler.org/{versionNum}/EPOL/update/main/source
+enabled=0
+gpgcheck=0
+gpgkey=https://repo.openeuler.org/{versionNum}/EPOL/update/main/source/RPM-GPG-KEY-openEuler

@@ -36,16 +36,18 @@ public class LtsReviewSigMemberModel   {
   private String updateTime = null;
 
   @JsonProperty("sigId")
+  @NotBlank(message = "sigId不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String sigId = null;
 
   @JsonProperty("sigMemberRole")
+  @NotBlank(message = "sigMemberRole不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String sigMemberRole = null;
 
   @JsonProperty("sigMemberId")
+  @NotBlank(message = "sigMemberId不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String sigMemberId = null;
 
   @JsonProperty("sigMemberName")
-  @NotBlank(message = "名称不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String sigMemberName = null;
 
   @JsonProperty("pageSize")

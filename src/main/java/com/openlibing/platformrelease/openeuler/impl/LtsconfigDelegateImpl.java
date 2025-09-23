@@ -201,14 +201,6 @@ public class LtsconfigDelegateImpl implements LtsconfigDelegate {
     @Override
     public MultiResponse modifyLtsIssueOwner(LtsIssueOwnerModel ltsIssueOwnerModel, String userId) {
         try {
-            Criteria criteria = new Criteria();
-            criteria.and("ownerLogin").is(ltsIssueOwnerModel.getOwnerLogin());
-            criteria.and("delFlag").is(YesOrNoEnum.NO.getCode());
-            criteria.and("_id").ne(ltsIssueOwnerModel.getId());
-            List<LtsIssueOwnerModel> ownerModelList = ltsConfigOperation.queryLtsIssueOwner(Query.query(criteria));
-            if (!ownerModelList.isEmpty()) {
-                throw new BusinessException("OwnerInfo is already exists", 400);
-            }
             GiteeRepoPermissionPO updaterInfo = giteeRepoOperation.findGiteeById(userId).get(0);
             ltsIssueOwnerModel.setUpdaterId(userId);
             ltsIssueOwnerModel.setUpdaterName(updaterInfo.getUserName());
@@ -217,8 +209,8 @@ public class LtsconfigDelegateImpl implements LtsconfigDelegate {
             Update update = this.packageIssueOwnerUpdateInfo(ltsIssueOwnerModel);
             ltsConfigOperation.updateLtsIssueOwnerInfo(query, update);
             return new MultiResponse().message("success").code(200).result(ltsIssueOwnerModel.getId());
-        } catch (BusinessException e) {
-            return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
+        } catch (Exception e) {
+            return new MultiResponse().code(500).message("修改失败");
         }
     }
 
@@ -316,7 +308,7 @@ public class LtsconfigDelegateImpl implements LtsconfigDelegate {
 
                 Response response = HttpRequestUtil.getResponse(finalUrl);
                 if (response.code() != 200) {
-                    log.warn("请求异常，响应码：{}", response.code());
+                    log.warn("Request exception, response code: {}", response.code());
                     hasMore = false;
                 }
                 // 解析响应
@@ -339,7 +331,7 @@ public class LtsconfigDelegateImpl implements LtsconfigDelegate {
                     page++;
                 }
             } catch (Exception e) {
-                log.warn("请求异常：{}", e.getMessage());
+                log.warn("Request exception: {}", e.getMessage());
             }
         }
         ltsConfigOperation.savaOrUpdateIssueOwnerList(newList);

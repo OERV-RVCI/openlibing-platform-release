@@ -50,7 +50,7 @@ public class LtsRoundScanTask {
     public static final String FILE_PATH = "/opt/app/openlibing/lts_vss/rpm_temp/";
 
     public void executeScanTask(String scanTaskId) {
-        log.info("LTS版本安全扫描任务开始执行");
+        log.info("LTS version security scan task started");
         long timeMillis = System.currentTimeMillis();
         String downFilePath = FILE_PATH + timeMillis; // 下载保存路径
         String zipFilePath = FILE_PATH + timeMillis + "_zip"; // 压缩包保存路径
@@ -73,7 +73,7 @@ public class LtsRoundScanTask {
         query.with(Sort.by(Sort.Direction.ASC, "scanSort"));
         LtsReviewScanTaskModel scanTaskModel = ltsSafeScanOperation.queryScanTask(query);
         if (ObjectUtils.isEmpty(scanTaskModel)) {
-            log.info("没有可执行的任务");
+            log.info("No executable tasks");
             return;
         }
         scanTaskId = scanTaskModel.getId();
@@ -92,7 +92,7 @@ public class LtsRoundScanTask {
                     // 5.病毒扫描
                     // 6.验签
                 } catch (BusinessException e) {
-                    log.error("LTS版本安全扫描任务执行失败", e);
+                    log.error("LTS version security scan task execution failed", e);
                 }
             }
 
@@ -110,7 +110,7 @@ public class LtsRoundScanTask {
                     ltsSafeScanOperation.updateTaskFieldById(scanTaskId, "binaryVulnerabilityScanTaskId", binaryVulnerabilityScanTaskId);
                     ltsSafeScanOperation.updateTaskFieldById(scanTaskId, "binaryVulnerabilityScan", LtsScanStatusType.EXECUTING);
                 } catch (Exception e) {
-                    log.error("漏扫任务失败", e);
+                    log.error("Vulnerability scan task failed", e);
                     ltsSafeScanOperation.updateTaskFieldById(scanTaskId, "binaryVulnerabilityScan", LtsScanStatusType.EXECUTE_FAILED);
                     throw new BusinessException("漏扫任务失败", 400);
                 }
@@ -120,7 +120,7 @@ public class LtsRoundScanTask {
             // 8.完成任务
             ltsSafeScanOperation.updateTaskStatus(scanTaskId, LtsScanTaskStatusEnum.TWO.getCode());
         } catch (Exception e) {
-            log.error("LTS版本安全扫描任务执行失败", e);
+            log.error("LTS version security scan task execution failed", e);
             ltsSafeScanOperation.updateTaskStatus(scanTaskId, LtsScanTaskStatusEnum.THREE.getCode());
             ltsSafeScanOperation.updateTaskIntegerFieldById(scanTaskId, "failCount", scanTaskModel.getFailCount() + 1);
         } finally {
@@ -128,18 +128,18 @@ public class LtsRoundScanTask {
             deleteFolder(downPath);
             deleteFolder(zipPath);
         }
-        log.info("LTS版本安全扫描任务结束执行，耗时{}s", (System.currentTimeMillis() - timeMillis) / 1000);
+        log.info("LTS version security scan task finished, took {}s", (System.currentTimeMillis() - timeMillis) / 1000);
     }
 
     // 下载软件包
     public void downloadRpm(String filePath, File file) throws BusinessException {
         Response response = HttpRequestUtil.sendGetOrDelete(filePath, null, "GET");
         if (response == null) {
-            log.error("HTTP请求失败，response为null：{}", filePath);
+            log.error("HTTP request failed, response is null: {}", filePath);
             throw new BusinessException("HTTP请求失败，response为null", 400);
         }
         if (response.body() == null) {
-            log.error("HTTP响应体为空：{}", filePath);
+            log.error("HTTP response body is empty: {}", filePath);
             throw new BusinessException("HTTP响应体为空", 400);
         }
         try (BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(file.getAbsoluteFile() + filePath.substring(filePath.lastIndexOf("/"))));
@@ -153,7 +153,7 @@ public class LtsRoundScanTask {
             }
             outputStream.flush();
         } catch (IOException e) {
-            log.error("发布包文件下载失败：" + filePath, e);
+            log.error("Release package file download failed: " + filePath, e);
             throw new BusinessException("发布包文件下载失败", 400);
         }
     }
@@ -213,7 +213,7 @@ public class LtsRoundScanTask {
             saveScanTask(softwareTotalSize, roundId, taskName, filePath, uploadId, taskId, scanTaskId);
             return taskId;
         } catch (Exception e) {
-            log.error("rpm包上传、创建华为云漏扫任务失败", e);
+            log.error("rpm package upload and Huawei Cloud vulnerability scan task creation failed", e);
             throw new BusinessException("rpm包上传、创建华为云漏扫任务失败", 400);
         }
     }
@@ -250,14 +250,14 @@ public class LtsRoundScanTask {
             if (files != null) {
                 for (File file : files) {
                     if (!file.delete()) {
-                        log.warn("无法删除文件: {}", file.getAbsolutePath());
+                        log.warn("Unable to delete file: {}", file.getAbsolutePath());
                     }
                 }
             }
             if (!folder.delete()) {
-                log.warn("无法删除文件夹: {}", folder.getAbsolutePath());
+                log.warn("Unable to delete folder: {}", folder.getAbsolutePath());
             } else {
-                log.info("{} 文件删除成功！", folder.getAbsolutePath());
+                log.info("{} file deleted successfully!", folder.getAbsolutePath());
             }
         }
     }

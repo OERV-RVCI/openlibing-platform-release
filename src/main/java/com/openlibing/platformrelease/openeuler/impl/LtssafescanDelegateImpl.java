@@ -276,11 +276,11 @@ public class LtssafescanDelegateImpl implements LtssafescanDelegate {
                     }
 
                 } catch (Exception e) {
-                    log.error("获取软件包扫描路径失败", e);
+                    log.error("Failed to retrieve software package scan path", e);
                 }
             }
         } catch (Exception e) {
-            log.error("保存软件包失败，请检查扫描路径", e);
+            log.error("Failed to save software packages, please check the scan path", e);
             this.deleteRoundScan(scanModel.getRoundId(), userId);
         }
     }
@@ -512,7 +512,7 @@ public class LtssafescanDelegateImpl implements LtssafescanDelegate {
                         binaryVulnerabilitySummaryMap.put("task_id", taskId);
                         ltsSafeScanOperation.updateTaskFieldById(scanTaskId, "binaryVulnerabilitySummary", JSON.toJSONString(binaryVulnerabilitySummaryMap));
                     } catch (Exception e) {
-                        log.error("漏洞二进制扫描结果查询失败", e);
+                        log.error("Failed to query binary vulnerability scan results", e);
                         ltsSafeScanOperation.updateTaskStatus(scanTaskId, LtsScanTaskStatusEnum.THREE.getCode());
                         ltsSafeScanOperation.updateTaskIntegerFieldById(scanTaskId, "failCount", taskModel.getFailCount() + 1);
                         ltsSafeScanOperation.updateTaskFieldById(scanTaskId, "binaryVulnerabilityScan", LtsScanStatusType.EXECUTE_FAILED);

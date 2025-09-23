@@ -167,7 +167,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                     reviewId, null, JobStatus.EXECUTE_FAILED);
             publishreviewDelegateImpl.saveReviewHistory(reviewId, content,
                     userId, JobStatus.EXECUTE_FAILED);
-            log.error("获取待发布cve列表失败: ", e);
+            log.error("Failed to get the list of CVEs to be released: ", e);
             return new MultiResponse().code(e.getCode()).message(e.getErrorMessage()).result(JobStatus.EXECUTE_FAILED);
         }
     }
@@ -308,7 +308,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             } catch (Exception e) {
                 // 更新jenkins job执行状态
                 openEulerJenkinsOperation.updateCollectBugfixResult(reviewId, JobStatus.EXECUTE_FAILED);
-                log.error("收集bugfix列表失败: ", e);
+                log.error("Failed to collect bugfix list: ", e);
             }
         });
         return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
@@ -433,7 +433,6 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             publishreviewDelegateImpl.saveReviewHistory(reviewId, content, userId, JobStatus.EXECUTE_SUCCESS);
         } catch (Exception e) {
             publishreviewDelegateImpl.saveReviewHistory(reviewId, "收集公示链接下bugfix，添加issue失败", userId, JobStatus.EXECUTE_FAILED);
-            log.error("触发查询bugfix失败: ", e);
         }
     }
 
@@ -554,7 +553,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 publishreviewDelegateImpl.saveReviewHistory(reviewId,  "同步到公示链接",
                         userId, JobStatus.EXECUTE_SUCCESS);
             } catch (BusinessException e) {
-                log.error("更新Issue失败: ", e);
+                log.error("Failed to update Issue: ", e);
                 // 更新jenkins job执行状态
                 openEulerJenkinsOperation.updatePublicityIssueAddressResult(reviewId, JobStatus.EXECUTE_FAILED);
                 // 保存操作记录
@@ -611,7 +610,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 }
             }
         } catch (Exception e) {
-            log.error("同步到公示链接中更新Issue失败: ", e);
+            log.error("Failed to update Issue while syncing to public link: ", e);
         }
     }
 
@@ -892,7 +891,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         try {
             countDownLatch.await();
         } catch (InterruptedException e) {
-            log.error("线程池异常：{}", e.getMessage());
+            log.error("Thread pool exception: {}", e.getMessage());
         }
         AtomicInteger contentNum = new AtomicInteger(1);
         StringBuilder emailTitle = new StringBuilder();
@@ -1073,7 +1072,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             }
             return null;
         } catch (Exception e) {
-            log.error("获取update版本待修复问题清单异常", e);
+            log.error("Failed to get update version pending issue list", e);
             return null;
         }
     }
@@ -1159,7 +1158,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             redisOperateUtils.set(key, jsonString, 5 * 60, TimeUnit.SECONDS);
             return resultList;
         } catch (Exception e) {
-            log.error("查询版本待修复问题清单失败: ", e);
+            log.error("Failed to query the list of issues to be fixed in the version: ", e);
             return null;
         }
     }
@@ -1608,7 +1607,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 // sbom添加制品
                 addProduct(reviewInfo);
             } catch (Exception e) {
-                log.error("sbom添加制品失败", e);
+                log.error("Failed to add SBOM product", e);
                 openEulerJenkinsOperation.updateExecuteSbomResult(reviewId, JobStatus.EXECUTE_FAILED);
             }
         });
@@ -1657,7 +1656,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 String taskMapString = new Gson().toJson(taskMap);
                 openEulerJenkinsOperation.updateReviewInfoModelById(reviewInfo.getId(), "sbomAddProductTask", taskMapString);
                 if (response.body() != null) {
-                    log.info("sbom添加制品返回结果: {}", response.body().string());
+                    log.info("SBOM product addition result: {}", response.body().string());
                 }
             }
         }
@@ -1711,13 +1710,13 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         Map<String, String> headerMap = Collections.singletonMap("accessToken", SecurityManagerUtil.decrypt(verificationServiceProductionToken));
         try (Response response = HttpRequestUtil.sendPost(urlGenerate, paramGenerateJson, headerMap)) {
             if (response.code() != 200 || response.body() == null) {
-                log.error("生成和发布SBOM调用response.code(){}，response.body(){}", response.code(),response.body());
+                log.error("Generate and release SBOM call response.code() {}, response.body() {}", response.code(), response.body());
                 throw new BusinessException("请求异常", 400);
             }
             String responseString = response.body().string();
             Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {
             });
-            log.info("触发generateSbom生成responseMap结果: {}", responseMap);
+            log.info("Triggered generateSbom generation responseMap result: {}", responseMap);
             if ("fail".equals(responseMap.get("sbomTaskStatus"))) {
                 throw new BusinessException("触发生成和发布SBOM异常", 400);
             } else if ("executing".equals(responseMap.get("sbomTaskStatus"))) {
@@ -1782,7 +1781,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
 
                     String responseString = response.body().string();
                     Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {});
-                    log.info("触发查询sbom结果: {}", responseMap);
+                    log.info("Trigger SBOM query result: {}", responseMap);
 
                     if (!Boolean.parseBoolean(responseMap.get("success").toString())) {
                         updateExecutionResult(reviewId, JobStatus.EXECUTE_FAILED, null);
@@ -1805,7 +1804,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 return buildResponse(JobStatus.EXECUTING, null);
             }
         } catch (Exception e) {
-            log.error("查询sbom结果失败", e);
+            log.error("Failed to query SBOM result", e);
             updateExecutionResult(reviewId, JobStatus.EXECUTE_FAILED, null);
             return buildResponse(JobStatus.EXECUTE_FAILED, null);
         }
@@ -1912,61 +1911,24 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         Update update = new Update();
         update.set("publishResult", "发布中");
         publishReviewOperation.updateReviewInfo(queryCheck, update);
-        // 保存job uuid和评审单关系
-        JenkinsJobReviewRelation relation = new JenkinsJobReviewRelation();
-        String uuid = UUID.randomUUID().toString();
-        relation.setJobUuid(uuid);
-        relation.setJobName(jobName);
-        relation.setReviewId(reviewId);
-        relation.setAction(action);
-        openEulerJenkinsOperation.saveJobReviewRelation(relation);
         CompletableFuture.runAsync(() -> {
             try {
-                // 匹配仓库名与源码包名称不一致的名称,返回源码包名
-                Set<String> sourceCodeSet = openeulerjenkinsDelegateImpl.getSourceCodeSet(softwareList);
-
-                // 区分出everything还是epol的软件包
-                Map<String, String> softWareTypeMap = openeulerjenkinsDelegateImpl.getSoftWareTypeMap(reviewId, reviewInfo.getVersionNum(), sourceCodeSet);
-
-                // 获取操作类型
-                String actionStandard;
-                String actionEpol;
-                if ("prod".equals(environment)) {
-                    actionStandard = "release";
-                    actionEpol = "release";
-                } else {
-                    actionStandard = "update";
-                    actionEpol = "update";
-                }
-
+                // 查询repo信息
                 List<TestingRepoModel> repoInfoEpol = openEulerJenkinsOperation.queryTestingRepoInfoByReviewIdAndType(reviewId, "epol");
-
-                boolean isEpolSetStringEmpty = StringUtils.isBlank(softWareTypeMap.get("epolSetString"));
-                boolean isRepoInfoEpolEmpty = CollectionUtils.isEmpty(repoInfoEpol);
-
-                if (isEpolSetStringEmpty) {
-                    // 如果 "epolSetString" 不存在或为空，并且 repoInfoEpol 不为空，设置默认值 "无"
-                    if (!isRepoInfoEpolEmpty) {
-                        softWareTypeMap.put("epolSetString", "无");
-                    }
-                } else {
-                    // 如果 "epolSetString" 存在并且非空，且 repoInfoEpol 为空，则移除 "epolSetString"
-                    if (isRepoInfoEpolEmpty) {
-                        softWareTypeMap.remove("epolSetString");
-                    }
-                }
+                String actionStandard = ("prod".equals(environment)) ? "release" : "update";
+                String actionEpol = (CollectionUtils.isEmpty(repoInfoEpol)) ? null : actionStandard;
 
                 // 触发工程Jenkins
-                Map<String, String> map = openeulerjenkinsDelegateImpl.triggerJenkins(action, actionStandard, actionEpol, reviewInfo.getVersionNum(), softWareTypeMap);
-                // 保存记录
-                publishreviewDelegateImpl.saveReviewHistoryForJenkins(reviewId, map.get("content"), userId, uuid);
+                Map<String, String> map = triggerJenkins(action, actionStandard, actionEpol, reviewInfo.getVersionNum());
                 // 处理结果
                 updateReleaseResult(map, reviewInfo);
 
                 // 更新jenkins job执行状态
                 openEulerJenkinsOperation.updateJenkinsJobExecStatus(jobName,
                         reviewId, action, JobStatus.EXECUTE_SUCCESS);
-                publishReviewOperation.updateReviewHistoryStatus(reviewId, uuid, JobStatus.EXECUTE_SUCCESS);
+                // 保存记录
+                publishreviewDelegateImpl.saveReviewHistory(jenkinsParamQuery.getReviewId(), map.get("content"),
+                        userId, JobStatus.EXECUTE_FAILED);
                 this.autoUpdateSourceCode(reviewId, userId);
             } catch (BusinessException e) {
                 // 更新jenkins job执行状态
@@ -1979,6 +1941,42 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         });
         return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
     }
+
+    // 触发工程Jenkins
+    public Map<String, String> triggerJenkins(String action, String actionStandard, String actionEpol, String versionNum) throws BusinessException {
+        Map<String, String> resultMap = new HashMap<>();
+        StringBuilder content = new StringBuilder();
+
+        // 处理版本号
+        String[] parts = versionNum.split("_");
+        String versionNumSub = parts[0]; // openEuler-22.03-LTS-SP4
+        String versionNumUpdate = parts[1]; // update20240701
+        // 提取日期部分 "20240701"
+        String datePart = versionNumUpdate.substring("update".length());
+        // 将日期字符串解析为 LocalDate 对象
+        LocalDate date = LocalDate.parse(datePart, DateTimeFormatter.BASIC_ISO_DATE);
+        // 日期加两天
+        LocalDate newDate = date.plusDays(2);
+        // 格式化新日期为所需格式 "update_20240703"
+        String formattedDate = "update_" + newDate.format(DateTimeFormatter.BASIC_ISO_DATE);
+
+        // 触发工程Jenkins
+        if (StringUtils.isNotBlank(actionStandard)) {
+            content.append("测试repo操作类型:").append(actionStandard);
+            String jenkinsUrl = openeulerjenkinsDelegateImpl.buildJenkinsUrl(actionStandard, versionNumSub , formattedDate , "everything", null);
+            openeulerjenkinsDelegateImpl.executeJenkinsJob(jenkinsUrl);
+            openeulerjenkinsDelegateImpl.handleJenkinsJobResult(resultMap, "standard", versionNumSub, formattedDate, action);
+        }
+        if (StringUtils.isNotBlank(actionEpol)) {
+            content.append("；测试repo操作类型:").append(actionEpol);
+            String jenkinsUrl = openeulerjenkinsDelegateImpl.buildJenkinsUrl(actionEpol, versionNumSub , formattedDate , "epol", null);
+            openeulerjenkinsDelegateImpl.executeJenkinsJob(jenkinsUrl);
+            openeulerjenkinsDelegateImpl.handleJenkinsJobResult(resultMap, "epol", versionNumSub, formattedDate, action);
+        }
+        resultMap.put("content", content.toString());
+        return resultMap;
+    }
+
 
     public void updateReleaseResult(Map<String, String> map, ReviewInfoModel reviewInfo) {
         String reviewId = reviewInfo.getId();
@@ -2001,7 +1999,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         try {
             this.updateSourceCode(reviewId, userId);
         } catch (Exception e) {
-            log.error("自动更新源码包失败", e);
+            log.error("Failed to automatically update source packages", e);
         }
     }
 
@@ -2182,7 +2180,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         requestBodyMap.put("cve_num", cveNumMap);
         requestBodyMap.put("date", date);
         String requestBodyString = JSON.toJSONString(requestBodyMap);
-        log.info("触发cve生成安全公告请求参数: {}", requestBodyString);
+        log.info("Trigger CVE to generate security announcement request parameters: {}", requestBodyString);
         JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("trigger-query-cve-security-bulletin");
         try (Response response = HttpRequestUtil.postResponse(jenkinsJobConfig.getJenkinsUrl(), requestBodyString)) {
             if (response.code() != 200) {
@@ -2191,7 +2189,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             String responseString = response.body().string();
             Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {
             });
-            log.info("触发cve生成安全公告返回结果: {}", responseMap);
+            log.info("Trigger CVE to generate security announcement response result: {}", responseMap);
             String code = responseMap.get("code").toString();
             String message = responseMap.get("message").toString();
             if (!code.equals("200") || !message.equals("success")) {
@@ -2269,7 +2267,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {
         });
         String data = JSON.toJSONString(responseMap.get("data"));
-        log.info("触发defect-manger中Bugfix生成安全公告返回结果: {}", data);
+        log.info("Trigger defect-manger Bugfix to generate security announcement response result: {}", data);
         if (StringUtils.isBlank(data)) {
             throw new BusinessException("请求异常", 400);
         }
@@ -2342,7 +2340,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             String responseString = response.body().string();
             Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {
             });
-            log.info("触发确认cve公告返回结果: {}", responseMap);
+            log.info("Trigger CVE announcement confirmation response result: {}", responseMap);
         }
     }
 
@@ -2412,7 +2410,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 throw new BusinessException("请求异常", 400);
             }
         } catch (BusinessException e) {
-            log.error("关闭公示链接Issue失败: ", e);
+            log.error("Failed to close public issue: ", e);
         }
     }
 
@@ -2445,7 +2443,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             String responseString = response.body().string();
             Map<String, Object> responseMap = JSON.parseObject(responseString, new TypeReference<Map<String, Object>>() {
             });
-            log.info("触发cve发布安全公告返回结果: {}", responseMap);
+            log.info("Trigger CVE to publish security announcement response result: {}", responseMap);
             String success = responseMap.get("success").toString();
             if (!success.equals("true")) {
                 throw new BusinessException("请求异常", 400);
@@ -2485,7 +2483,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                     updateFileArchiveDetails(reviewIdString, JobStatus.EXECUTE_SUCCESS, userId);
                 }
             } catch (Exception e) {
-                log.error("触发执行cvrf转化csaf异常:", e);
+                log.error("Exception occurred while triggering CVRF to CSAF conversion: ", e);
                 for (String reviewIdString : reviewIdList) {
                     updateFileArchiveDetails(reviewIdString, JobStatus.EXECUTE_FAILED, userId);
                 }
@@ -2543,7 +2541,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 }
                 reviewIdList.forEach(reviewIdString -> updateExecuteFileArchiveDetails(reviewIdString, JobStatus.EXECUTE_SUCCESS, userId));
             } catch (Exception e) {
-                log.error("触发执行文件归档异常:", e);
+                log.error("Exception occurred while triggering file archiving: ", e);
                 reviewIdList.forEach(reviewIdString -> updateExecuteFileArchiveDetails(reviewIdString, JobStatus.EXECUTE_FAILED, userId));
             }
 
@@ -2552,7 +2550,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 try {
                     this.publishArchive(reviewIdString, userId);
                 } catch (Exception e) {
-                    log.error("执行发布归档异常:{}", e.getMessage());
+                    log.error("Exception occurred while executing publish archive: {}", e.getMessage());
                 }
             }
         });
@@ -2563,12 +2561,12 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         try {
             this.triggerExecuteFileArchiveCvrf();
         } catch (Exception e) {
-            log.error("执行文件归档-cvrf异常:{}", e.getMessage());
+            log.error("Exception occurred while executing file archiving - CVRF: {}", e.getMessage());
         }
         try {
             this.triggerExecuteFileArchiveOsv();
         } catch (Exception e) {
-            log.error("执行文件归档-osv异常:{}", e.getMessage());
+            log.error("Exception occurred while executing file archiving - OSV: {}", e.getMessage());
         }
     }
 
@@ -2737,7 +2735,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                     if (url.contains(jenkinsJobConfig.getJenkinsUrl())) {
                         url = url.replace(jenkinsJobConfig.getJenkinsUrl(), jenkinsJobConfig.getJenkinsMateUrl());
                     }
-                    List<String> publishFiles = FileFromRepoUtil.getFilesByUrl(url, "openeuler");
+                    List<String> publishFiles = FileFromRepoUtil.getFilesByUrl(url);
                     publishFileList.addAll(publishFiles);
                 }
             }
@@ -2851,7 +2849,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         try {
             countDownLatch.await();
         } catch (InterruptedException e) {
-            log.error("线程池异常：{}", e.getMessage());
+            log.error("Thread pool exception: {}", e.getMessage());
         }
         AtomicInteger contentNum = new AtomicInteger(1);
         StringBuilder emailContent = new StringBuilder();
@@ -2969,7 +2967,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             }
             return overdueCveTable.toString();
         } catch (Exception e) {
-            log.error("获取超期cve清单表格异常", e);
+            log.error("Failed to retrieve overdue CVE list table", e);
             return null;
         }
     }

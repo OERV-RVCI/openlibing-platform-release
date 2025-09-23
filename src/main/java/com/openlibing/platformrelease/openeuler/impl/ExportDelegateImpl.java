@@ -133,18 +133,17 @@ public class ExportDelegateImpl {
     public int setWorkbook(String reviewId, Workbook workbook, int sheetNum, Boolean hasFailMsg) {
         //rpm包列表
         ReviewInfoModel reviewInfoModel = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
-        String projectId = Optional.ofNullable(reviewInfoModel).map(ReviewInfoModel::getProjectId).orElse("openeuler");
         List<TestingRepoModel> testingRepoModelList = openEulerJenkinsOperation.queryTestingRepoInfo(reviewId);
         List<String> publishFileList = new ArrayList<>();
         if (CollectionUtils.isNotEmpty(testingRepoModelList)) {
+            JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("operate-repo-url-prefix");
             for (TestingRepoModel testingRepoModel : testingRepoModelList) {
                 if (StringUtils.isNotBlank(testingRepoModel.getRepoUrl())) {
                     String url = testingRepoModel.getRepoUrl() + "source/Packages/";
-                    JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("operate-repo-url-prefix");
                     if (url.contains(jenkinsJobConfig.getJenkinsUrl())) {
                         url = url.replace(jenkinsJobConfig.getJenkinsUrl(), jenkinsJobConfig.getJenkinsMateUrl());
                     }
-                    List<String> publishFiles = FileFromRepoUtil.getFilesByUrl(url, projectId);
+                    List<String> publishFiles = FileFromRepoUtil.getFilesByUrl(url);
                     publishFileList.addAll(publishFiles);
                 }
             }
@@ -274,7 +273,7 @@ public class ExportDelegateImpl {
                     if (url.contains(jenkinsJobConfig.getJenkinsUrl())) {
                         url = url.replace(jenkinsJobConfig.getJenkinsUrl(), jenkinsJobConfig.getJenkinsMateUrl());
                     }
-                    List<String> publishFiles = FileFromRepoUtil.getFilesByUrl(url, "openeuler");
+                    List<String> publishFiles = FileFromRepoUtil.getFilesByUrl(url);
                     publishFileList.addAll(publishFiles);
                 }
             }

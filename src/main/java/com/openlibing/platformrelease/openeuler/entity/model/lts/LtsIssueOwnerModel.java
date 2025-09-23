@@ -36,7 +36,7 @@ public class LtsIssueOwnerModel   {
   private String ownerName = null;
 
   @JsonProperty("ownerLogin")
-  @NotBlank(message = "标识不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
+  @NotBlank(message = "标识不能为空", groups = {CommonGroups.addData.class})
   private String ownerLogin = null;
 
   @JsonProperty("ownerId")

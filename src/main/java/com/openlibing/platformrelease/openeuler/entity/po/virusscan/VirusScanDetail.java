@@ -1,13 +1,14 @@
 package com.openlibing.platformrelease.openeuler.entity.po.virusscan;
 
-import lombok.Data;
-import lombok.ToString;
+import lombok.*;
 
 /**
  * @author chentao
  */
+@Builder
+@AllArgsConstructor
+@NoArgsConstructor
 @Data
-@ToString
 public class VirusScanDetail {
     /**
      * 扫描id(评审单id)

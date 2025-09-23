@@ -70,7 +70,7 @@ public class ExternalinterfaceDelegateImpl implements ExternalinterfaceDelegate 
             String code = callbackResultModel.getCode();
             String jobUuid = callbackResultModel.getId();
             Object data = callbackResultModel.getData();
-            log.info("CveCallbackResult回调结果:" + LogInjection.commonEncodeForLog(JSON.toJSONString(callbackResultModel)));
+            log.info("CveCallbackResult result:" + LogInjection.commonEncodeForLog(JSON.toJSONString(callbackResultModel)));
             JenkinsJobReviewRelation relation = openEulerJenkinsOperation.queryJobReviewRelationByUuid(jobUuid);
             String jobName = relation.getJobName();
             String reviewId = relation.getReviewId();

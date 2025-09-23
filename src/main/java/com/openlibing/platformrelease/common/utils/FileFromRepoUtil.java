@@ -23,7 +23,6 @@ import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * 获取发布文件
@@ -34,7 +33,6 @@ import java.util.Objects;
 @Slf4j
 @Component
 public class FileFromRepoUtil {
-    private static final String URL_SPLIT = "/";
 
     private static FileFromRepoUtil fileFromRepoUtil;
 
@@ -106,25 +104,50 @@ public class FileFromRepoUtil {
      * 爬取网页信息 - 根据url
      *
      * @param url       url
-     * @param projectId projectId
      * @return 文件信息
      */
-    public static List<String> getFilesByUrl(String url, String projectId) {
-        List<String> ret = new ArrayList<>();
+    public static List<String> getFilesByUrl(String url) {
+        return getFileUrls(url, false);
+    }
+
+    public static List<String> getFilesUrlByUrl(String url) {
+        return getFileUrls(url, true);
+    }
+
+    private static List<String> getFileUrls(String url, boolean appendBaseUrl) {
+        List<String> fileUrls = new ArrayList<>();
         try {
             Document document = Jsoup.connect(url).get();
-            Elements elementsByTag = Objects.requireNonNull(document.getElementById("list")).getElementsByTag("tbody");
-            Element element = elementsByTag.get(0);
-            Elements elements = element.getElementsByTag("tr");
-            int init = 1;
-            for (int i = init; i < elements.size(); i++) {
-                ret.add(elements.get(i).child(0)
-                        .getElementsByTag("a").get(0).attributes().get("href"));
+
+            // 获取包含文件链接的部分
+            Element listElement = document.getElementById("list");
+            if (listElement == null) {
+                log.error("Parsing failed, could not connect to the file repository");
+                return fileUrls;
             }
-            return ret;
+
+            Elements tableRows = listElement.select("tbody > tr");
+            if (tableRows.isEmpty()) {
+                log.error("Parsing failed, could not connect to the file repository");
+                return fileUrls;
+            }
+
+            // 遍历表格行，提取文件链接
+            for (int i = 1; i < tableRows.size(); i++) {
+                Element row = tableRows.get(i);
+                Element linkElement = row.selectFirst("a[href]");
+                if (linkElement != null) {
+                    String fileUrl = appendBaseUrl ? url + linkElement.attr("href") : linkElement.attr("href");
+                    fileUrls.add(fileUrl);
+                }
+            }
+            return fileUrls;
+        } catch (IOException e) {
+            log.error("Parsing failed, could not connect to the file repository: {}", e.getMessage());
+            return fileUrls;
         } catch (Exception e) {
-            ret.add("解析失败,连接发布件仓库失败：" + e.getMessage());
-            return ret;
+            log.error("An error occurred: {}", e.getMessage());
+            return fileUrls;
         }
     }
 

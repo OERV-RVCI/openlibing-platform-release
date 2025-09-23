@@ -462,9 +462,6 @@ public class LtsbaseinfoDelegateImpl implements LtsbaseinfoDelegate {
     @Override
     public MultiResponse addLtsReviewSigMember(LtsReviewSigMemberModel ltsReviewSigMemberModel, String userId) {
         try {
-            if (StringUtils.isBlank(ltsReviewSigMemberModel.getSigId()) || StringUtils.isBlank(ltsReviewSigMemberModel.getSigMemberId()) || StringUtils.isBlank(ltsReviewSigMemberModel.getSigMemberRole())) {
-                throw new BusinessException("sigMessage is null", 400);
-            }
             Criteria criteria = new Criteria();
             criteria.and("sigId").is(ltsReviewSigMemberModel.getSigId());
             criteria.and("sigMemberId").is(ltsReviewSigMemberModel.getSigMemberId());

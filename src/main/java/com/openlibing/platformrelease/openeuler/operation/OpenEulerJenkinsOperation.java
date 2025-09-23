@@ -805,13 +805,9 @@ public class OpenEulerJenkinsOperation {
      * @param details   执行结果
      */
     public void saveVirusScanDetails(String reviewId, List<VirusScanDetail> details) {
-        for (VirusScanDetail detail: details) {
-            detail.setReviewId(reviewId);
-        }
         Query query = new Query(Criteria.where("reviewId").is(reviewId));
         mongoTemplate.remove(query, PublishReviewCollectionName.REVIEW_VIRUS_SCAN_DETAILS);
         mongoTemplate.insert(details, PublishReviewCollectionName.REVIEW_VIRUS_SCAN_DETAILS);
-
     }
 
     /**

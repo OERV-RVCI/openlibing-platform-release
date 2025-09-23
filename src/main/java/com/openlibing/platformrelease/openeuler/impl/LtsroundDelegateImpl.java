@@ -464,7 +464,7 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
             // 设置超时时间
             allFutures.get(20, TimeUnit.SECONDS);
         } catch (Exception e) {
-            log.warn("查询问题统计数据超时，使用已完成的任务结果", e);
+            log.warn("Query problem statistics timed out, using completed task results", e);
             // 取消未完成的任务
             cancelUnfinishedFutures(allFuture, allIncompleteFuture, seriousFuture, seriousIncompleteFuture,
                     mainFuture, mainIncompleteFuture, secondaryFuture, secondaryIncompleteFuture);
@@ -532,7 +532,7 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
                 return future.get();
             }
         } catch (Exception e) {
-            log.warn("获取异步任务结果失败", e);
+            log.warn("Failed to get async task result", e);
         }
         return 0;
     }
@@ -820,7 +820,7 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
             resultMap.put("list", resultList);
             return new MultiResponse().code(200).message("success").result(resultMap);
         } catch (Exception e) {
-            log.error("查询里程碑失败", e);
+            log.error("Failed to query milestones", e);
             return new MultiResponse().code(500).message("查询里程碑失败");
         }
     }
@@ -900,7 +900,7 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
             }
             return new MultiResponse().code(200).message("success").result(emailModel);
         } catch (Exception e) {
-            log.error("获取转测邮件内容失败", e);
+            log.error("Failed to get transfer test email content", e);
             return new MultiResponse().code(400).message("获取转测邮件内容失败");
         }
     }
@@ -994,7 +994,7 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
                 }
             }
         } catch (IOException | URISyntaxException e) {
-            log.error("获取版本下载地址失败", e);
+            log.error("Failed to get version download URL", e);
         }
         return null;
     }
@@ -1011,7 +1011,7 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
 
         try (Response response = client.newCall(request).execute()) {
             if (!response.isSuccessful()) {
-                log.error("请求失败，响应码: {}", response.code());
+                log.error("Request failed, response code: {}", response.code());
                 return null;
             }
 
@@ -1023,7 +1023,7 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
             int startIndex = bodyHtml.indexOf("# Release Plan");
             int endIndex = bodyHtml.indexOf("# Feature list");
             if (startIndex == -1 || endIndex == -1 || startIndex >= endIndex) {
-                log.error("无法找到合适的内容区间");
+                log.error("Unable to find suitable content range");
                 return null;
             }
 
@@ -1031,7 +1031,7 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
             String tableString = bodyHtml.substring(startIndex + 14, endIndex).trim();
             return generateHtmlTableFromMdTable(tableString, roundName);
         } catch (Exception e) {
-            log.error("获取release plan失败", e);
+            log.error("Failed to get release plan", e);
         }
 
         return null;
