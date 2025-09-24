@@ -525,13 +525,17 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
 
         RunPipelineDTOParamsBuildParams buildParamsParams = new RunPipelineDTOParamsBuildParams();
         buildParamsParams.withBuildType("branch")
-                .withTargetBranch("main")
+                .withTargetBranch(StringUtils.isNotBlank(reviewEntity.getTargetBranch()) ? reviewEntity.getTargetBranch() : "main")
                 .withEventType("Manual");
 
         // 3.4添加流水线sources参数
         RunPipelineDTOParams paramsSources = new RunPipelineDTOParams();
         // 3.5选择代码仓
-        String repoUrl = system.stream().filter(systemVar -> "infrastructure_REPO_URL".equals(systemVar.getName())).collect(Collectors.toList()).get(0).getValue();
+        String repoUrl = system.stream()
+                .filter(systemVar -> "infrastructure_REPO_URL".equals(systemVar.getName()))
+                .findFirst()
+                .map(RunVariablesDTO::getValue)
+                .orElse(reviewEntity.getRepoUrl());
         paramsSources.withGitType("git").
                 withGitUrl(repoUrl)
                 .withBuildParams(buildParamsParams).
