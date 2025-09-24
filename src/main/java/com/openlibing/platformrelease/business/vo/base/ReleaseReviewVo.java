@@ -127,4 +127,9 @@ public class ReleaseReviewVo implements Serializable {
 
 	List<ReleaseFieldReviewDTO> fieldReviewDTOList;
 
+	/**
+	 * 发布流水线自定义参数
+	 */
+	private List<Map<String, String>> releasePipelineParams;
+
 }

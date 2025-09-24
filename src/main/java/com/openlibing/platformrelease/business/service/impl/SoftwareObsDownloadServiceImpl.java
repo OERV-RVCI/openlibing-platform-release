@@ -82,6 +82,9 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
             }
 
             String objectAddress = repoName + "/" + runNumber + "/";
+            if (StringUtils.isNotBlank(reviewEntity.getReviewTag())) {
+                objectAddress = reviewEntity.getReviewTag() + "/firmware/";
+            }
             return downloadFolder(accessKey, securityKey, endpoint, bucketName, objectAddress, localFolder);
         } catch (Exception e) {
             log.error("Failed to download software", e);
