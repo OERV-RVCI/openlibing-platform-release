@@ -144,4 +144,22 @@ public class ReleaseBaseController {
         return releaseBaseService.updateFieldItemsReview(userId, projectId, dto);
     }
 
+    /**
+     * 修改评审单tag
+     *
+     * @param userId
+     * @param projectId
+     * @param reviewId
+     * @param reviewTag
+     * @return
+     */
+    @RequiresPermissions
+    @PostMapping("/updateReviewTag")
+    public DataResult<Integer> updateReviewTag(@RequestParam(value = "userId") String userId,
+                                               @RequestParam(value = "projectId") String projectId,
+                                               @RequestParam(value = "reviewId") Integer reviewId,
+                                               @RequestParam(value = "reviewTag") String reviewTag) {
+        return releaseBaseService.updateReviewTag(userId, projectId, reviewId, reviewTag);
+    }
+
 }

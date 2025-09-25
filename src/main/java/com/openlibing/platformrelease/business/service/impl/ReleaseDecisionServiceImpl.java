@@ -146,9 +146,19 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     public DataResult<Integer> runRelease(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
         if (Integer.valueOf(1).equals(reviewEntity.getReleaseMethod())) {
             if (StringUtils.isBlank(reviewEntity.getPipelineRunId())) {
+                List<Map<String, String>> releasePipelineParams = dto.getReleasePipelineParams();
+                if (CollectionUtils.isNotEmpty(releasePipelineParams)) {
+                    // 保存流水线自定义参数
+                    String releasePipelineParamsStr = JSON.toJSONString(releasePipelineParams);
+                    releaseReviewDao.update(
+                            new LambdaUpdateWrapper<ReleaseReviewEntity>()
+                                    .eq(ReleaseReviewEntity::getId, reviewEntity.getId())
+                                    .set(ReleaseReviewEntity::getReleasePipelineParams, releasePipelineParamsStr)
+                    );
+                }
                 // 重新触发流水线
                 CompletableFuture.runAsync(
-                        () -> this.runReleasePipeline(projectId, reviewEntity)
+                        () -> this.runReleasePipeline(projectId, reviewEntity, dto)
                 );
             } else {
                 // 重新运行流水线运行实例
@@ -167,11 +177,11 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
 
     public DataResult<Integer> runReleaseCodeRepo(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
         this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 1);
-        String localFolder = LOCAL_FOLDER + projectId + File.separator;
-        String deleteFolder = localFolder + reviewEntity.getRepoName() + File.separator + reviewEntity.getRunNumber();
+        String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getRepoName() + File.separator + reviewEntity.getRunNumber();
+
         try {
             // 防止路径穿越校验
-            if (!safeScanServiceImpl.validatePathDir(deleteFolder, LOCAL_FOLDER)) {
+            if (!safeScanServiceImpl.validatePathDir(localFolder, LOCAL_FOLDER)) {
                 throw new BusinessException("dir check fail", 400);
             }
             // 下载软件包
@@ -199,7 +209,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             LOGGER.error("触发代码仓发行版", e);
             return DataResult.failureMessage("触发代码仓发行版失败：" + e.getMessage());
         } finally {
-            safeScanServiceImpl.cleanUpTempFiles(deleteFolder);
+            safeScanServiceImpl.cleanUpTempFiles(localFolder);
         }
     }
 
@@ -475,7 +485,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      * @param reviewEntity 发布评审单
      * @return DataResult
      */
-    public DataResult<Void> runReleasePipeline(String projectId, ReleaseReviewEntity reviewEntity) {
+    public DataResult<Void> runReleasePipeline(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
 
         // 1.查询项目信息
         LambdaQueryWrapper<HwProjectInfoEntity> wrapper = new LambdaQueryWrapper<>();
@@ -504,7 +514,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             return DataResult.failureMessage("构建流水线参数获取异常");
         }
         List<RunVariablesDTO> define = cicdPipelineRunVars.getDefine();
-        //3.2添加流水线自定义参数
+        //3.2添加cicd流水线自定义参数
         if (CollectionUtils.isEmpty(define)) {
             LOGGER.error("No such pipeline parameters found");
             return DataResult.failureMessage("构建流水线自定义参数获取异常");
@@ -516,7 +526,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         });
         listbodyVariables.add(new RunPipelineDTOVariables().withName("pipeline").withValue(String.valueOf(reviewEntity.getRunNumber())));
 
-        // 3.3添加流水线build_params参数
+        // 3.3添加cicd流水线build_params参数
         List<RunVariablesDTO> system = cicdPipelineRunVars.getSystem();
         if (CollectionUtils.isEmpty(system)) {
             LOGGER.error("Failed to retrieve system pipeline parameters");
@@ -525,13 +535,17 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
 
         RunPipelineDTOParamsBuildParams buildParamsParams = new RunPipelineDTOParamsBuildParams();
         buildParamsParams.withBuildType("branch")
-                .withTargetBranch("main")
+                .withTargetBranch(StringUtils.isNotBlank(reviewEntity.getTargetBranch()) ? reviewEntity.getTargetBranch() : "main")
                 .withEventType("Manual");
 
         // 3.4添加流水线sources参数
         RunPipelineDTOParams paramsSources = new RunPipelineDTOParams();
         // 3.5选择代码仓
-        String repoUrl = system.stream().filter(systemVar -> "infrastructure_REPO_URL".equals(systemVar.getName())).collect(Collectors.toList()).get(0).getValue();
+        String repoUrl = system.stream()
+                .filter(systemVar -> "infrastructure_REPO_URL".equals(systemVar.getName()))
+                .findFirst()
+                .map(RunVariablesDTO::getValue)
+                .orElse(reviewEntity.getRepoUrl());
         paramsSources.withGitType("git").
                 withGitUrl(repoUrl)
                 .withBuildParams(buildParamsParams).
@@ -540,6 +554,15 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         listbodySources.add(
                 new RunPipelineDTOSources().withType("code").withParams(paramsSources)
         );
+        // 3.6.添加流水线自定义参数
+        List<Map<String, String>> releasePipelineParams = dto.getReleasePipelineParams();
+        if (CollectionUtils.isNotEmpty(releasePipelineParams)) {
+            releasePipelineParams.forEach(param -> {
+                listbodyVariables.add(
+                        new RunPipelineDTOVariables().withName(param.get("paramName")).withValue(param.get("paramValue"))
+                );
+            });
+        }
         body.withVariables(listbodyVariables);
         body.withSources(listbodySources);
         request.withBody(body);
@@ -662,48 +685,6 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         } else {
             return (CloseableHttpClient) SSLCipherSuiteUtil.createHttpClient(PipelineConstant.INTERNATIONAL_PROTOCOL);
         }
-    }
-
-    @Override
-    public DataResult<Void> reRunRelsesePipeline(String userId, String projectId, String reviewId) {
-        // 1.查询发布评审单
-        ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(
-                new LambdaQueryWrapper<ReleaseReviewEntity>()
-                        .eq(ReleaseReviewEntity::getId, reviewId)
-                        .eq(ReleaseReviewEntity::getProjectId, projectId)
-        );
-        if (reviewEntity == null) {
-            return DataResult.failureMessage("发布评审单不存在");
-        }
-        // 2.校验操作人是否是发布决策人
-        if (!userId.equals(reviewEntity.getDecisionUserId())) {
-            return DataResult.failureMessage("您不是该发布评审单的发布决策人，无权限操作");
-        }
-        if (reviewEntity.getReviewStatus() != 2) {
-            switch (reviewEntity.getReviewStatus()) {
-                case 0:
-                    return DataResult.failureMessage("请先执行发布决策");
-                case 1:
-                    return DataResult.failureMessage("发布流水线正在执行，请勿重复触发");
-                case 3:
-                    return DataResult.failureMessage("发布流水线执行完成，请勿重复触发");
-                default:
-                    break;
-            }
-        }
-        if (StringUtils.isBlank(reviewEntity.getPipelineRunId())) {
-            // 重新触发流水线
-            CompletableFuture.runAsync(
-                    () -> this.runReleasePipeline(projectId, reviewEntity)
-            );
-        } else {
-            // 重新运行流水线运行实例
-            CompletableFuture.runAsync(
-                    () -> this.retryPipeline(projectId, reviewEntity)
-            );
-        }
-        return DataResult.success();
-
     }
 
     /**

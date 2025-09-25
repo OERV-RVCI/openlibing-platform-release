@@ -35,4 +35,6 @@ public interface ReleaseBaseService {
     DataResult<ReleaseReviewVo> queryReleaseReviewDetail(String userId, String projectId, Integer reviewId, String cicdPipelineId, String cicdPipelineRunId);
 
     DataResult<Integer> updateFieldItemsReview(String userId, String projectId, ReleaseFieldItemsReviewDTO dto);
+
+    DataResult<Integer> updateReviewTag(String userId, String projectId, Integer reviewId, String reviewTag);
 }
