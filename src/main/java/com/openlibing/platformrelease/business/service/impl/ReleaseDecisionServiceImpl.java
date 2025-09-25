@@ -146,6 +146,16 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     public DataResult<Integer> runRelease(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
         if (Integer.valueOf(1).equals(reviewEntity.getReleaseMethod())) {
             if (StringUtils.isBlank(reviewEntity.getPipelineRunId())) {
+                List<Map<String, String>> releasePipelineParams = dto.getReleasePipelineParams();
+                if (CollectionUtils.isNotEmpty(releasePipelineParams)) {
+                    // 保存流水线自定义参数
+                    String releasePipelineParamsStr = JSON.toJSONString(releasePipelineParams);
+                    releaseReviewDao.update(
+                            new LambdaUpdateWrapper<ReleaseReviewEntity>()
+                                    .eq(ReleaseReviewEntity::getId, reviewEntity.getId())
+                                    .set(ReleaseReviewEntity::getReleasePipelineParams, releasePipelineParamsStr)
+                    );
+                }
                 // 重新触发流水线
                 CompletableFuture.runAsync(
                         () -> this.runReleasePipeline(projectId, reviewEntity, dto)
@@ -552,13 +562,6 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                         new RunPipelineDTOVariables().withName(param.get("paramName")).withValue(param.get("paramValue"))
                 );
             });
-            // 保存流水线自定义参数
-            String releasePipelineParamsStr = JSON.toJSONString(releasePipelineParams);
-            releaseReviewDao.update(
-                    new LambdaUpdateWrapper<ReleaseReviewEntity>()
-                            .eq(ReleaseReviewEntity::getId, reviewEntity.getId())
-                            .set(ReleaseReviewEntity::getReleasePipelineParams, releasePipelineParamsStr)
-            );
         }
         body.withVariables(listbodyVariables);
         body.withSources(listbodySources);
