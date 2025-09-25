@@ -2,6 +2,9 @@ package com.openlibing.platformrelease.business.dto.decison;
 
 import lombok.Data;
 
+import java.util.List;
+import java.util.Map;
+
 /**
  * @Title: ReleaseDecisonDTO
  * @Package: com.openlibing.releaseplatform.business.dto.decison
@@ -38,5 +41,10 @@ public class ReleaseDecisionDTO {
      * Release描述
      */
     private String releaseDescription;
+
+    /**
+     * 发布流水线自定义参数
+     */
+    private List<Map<String, String>> releasePipelineParams;
 
 }

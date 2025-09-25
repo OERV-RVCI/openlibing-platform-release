@@ -151,4 +151,14 @@ public class ReleaseReviewEntity extends BaseEntity {
      * Release描述
      */
     private String releaseDescription;
+
+    /**
+     * 评审单tag
+     */
+    private String reviewTag;
+
+    /**
+     * 发布流水线自定义参数
+     */
+    private String releasePipelineParams;
 }
