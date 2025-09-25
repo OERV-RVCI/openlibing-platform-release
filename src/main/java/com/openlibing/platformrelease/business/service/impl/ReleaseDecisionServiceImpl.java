@@ -167,11 +167,11 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
 
     public DataResult<Integer> runReleaseCodeRepo(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
         this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 1);
-        String localFolder = LOCAL_FOLDER + projectId + File.separator;
-        String deleteFolder = localFolder + reviewEntity.getRepoName() + File.separator + reviewEntity.getRunNumber();
+        String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getRepoName() + File.separator + reviewEntity.getRunNumber();
+
         try {
             // 防止路径穿越校验
-            if (!safeScanServiceImpl.validatePathDir(deleteFolder, LOCAL_FOLDER)) {
+            if (!safeScanServiceImpl.validatePathDir(localFolder, LOCAL_FOLDER)) {
                 throw new BusinessException("dir check fail", 400);
             }
             // 下载软件包
@@ -199,7 +199,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             LOGGER.error("触发代码仓发行版", e);
             return DataResult.failureMessage("触发代码仓发行版失败：" + e.getMessage());
         } finally {
-            safeScanServiceImpl.cleanUpTempFiles(deleteFolder);
+            safeScanServiceImpl.cleanUpTempFiles(localFolder);
         }
     }
 

@@ -114,15 +114,11 @@ public class SafeScanServiceImpl implements SafeScanService {
                         .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.EXECUTING.getCode())
         );
 
-        String localFolder = LOCAL_FOLDER + projectId + File.separator;
-        String deleteFolder = localFolder + reviewEntity.getRepoName() + File.separator + reviewEntity.getRunNumber();
-        if (StringUtils.isNotBlank(reviewEntity.getReviewTag())) {
-            deleteFolder = localFolder + reviewEntity.getReviewTag() + "/firmware/";
-        }
+        String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getRepoName() + File.separator + reviewEntity.getRunNumber();
 
         try {
             // 防止路径穿越校验
-            if (!validatePathDir(deleteFolder, LOCAL_FOLDER)) {
+            if (!validatePathDir(localFolder, LOCAL_FOLDER)) {
                 throw new BusinessException("dir check fail", 400);
             }
             // 下载软件包
@@ -173,7 +169,7 @@ public class SafeScanServiceImpl implements SafeScanService {
             );
             return false;
         } finally {
-            cleanUpTempFiles(deleteFolder);
+            cleanUpTempFiles(localFolder);
         }
     }
 

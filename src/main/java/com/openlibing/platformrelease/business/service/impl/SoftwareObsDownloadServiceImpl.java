@@ -11,13 +11,14 @@ import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.service.SoftwareDownloadService;
 import com.openlibing.platformrelease.business.vo.config.HwProjectInfoVo;
 import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import jakarta.annotation.Resource;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -81,9 +82,19 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
                 return Collections.emptyList();
             }
 
-            String objectAddress = repoName + "/" + runNumber + "/";
+            // 获取obs软件包路径
+            String objectAddress = repoName + File.separator + runNumber + File.separator;
             if (StringUtils.isNotBlank(reviewEntity.getReviewTag())) {
-                objectAddress = reviewEntity.getReviewTag() + "/firmware/";
+                String reviewTag = reviewEntity.getReviewTag();
+                // 处理分隔符
+                if (reviewTag.startsWith(File.separator)) {
+                    reviewTag = reviewTag.substring(1);
+                }
+                if (!reviewTag.endsWith(File.separator)) {
+                    reviewTag += File.separator;
+                }
+
+                objectAddress = reviewTag;
             }
             return downloadFolder(accessKey, securityKey, endpoint, bucketName, objectAddress, localFolder);
         } catch (Exception e) {
@@ -114,7 +125,16 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
                     continue; // 跳过无效或文件夹对象
                 }
 
-                Path localFilePath = Paths.get(localFolder, objectKey);
+                // 提取文件名，不保留原有目录结构
+                Path objectPath = Paths.get(objectKey);
+                Path fileNamePath = objectPath.getFileName();
+                if (fileNamePath == null) {
+                    log.warn("Invalid object key format: {}", objectKey);
+                    continue;
+                }
+                String fileName = fileNamePath.toString();
+                Path localFilePath = Paths.get(localFolder, fileName);
+
                 try {
                     Files.createDirectories(localFilePath.getParent()); // 确保目录存在
                     try (InputStream input = obsClient.getObject(bucketName, objectKey).getObjectContent();
