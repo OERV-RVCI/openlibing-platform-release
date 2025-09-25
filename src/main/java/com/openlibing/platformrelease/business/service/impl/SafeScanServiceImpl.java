@@ -116,6 +116,9 @@ public class SafeScanServiceImpl implements SafeScanService {
 
         String localFolder = LOCAL_FOLDER + projectId + File.separator;
         String deleteFolder = localFolder + reviewEntity.getRepoName() + File.separator + reviewEntity.getRunNumber();
+        if (StringUtils.isNotBlank(reviewEntity.getReviewTag())) {
+            deleteFolder = localFolder + reviewEntity.getReviewTag() + "/firmware/";
+        }
 
         try {
             // 防止路径穿越校验
