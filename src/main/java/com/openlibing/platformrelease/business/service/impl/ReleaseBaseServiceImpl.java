@@ -1,5 +1,7 @@
 package com.openlibing.platformrelease.business.service.impl;
 
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.TypeReference;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -252,6 +254,20 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         
         ReleaseReviewVo reviewVo = ConvertUtils.sourceToTarget(reviewEntity, ReleaseReviewVo.class);
 
+        // 设置发布流水线参数
+        if (StringUtils.isNotBlank(reviewEntity.getReleasePipelineParams())) {
+            try {
+                List<Map<String, String>> releasePipelineParams = JSON.parseObject(
+                        reviewEntity.getReleasePipelineParams(),
+                        new TypeReference<List<Map<String, String>>>(){}
+                );
+                reviewVo.setReleasePipelineParams(releasePipelineParams);
+            } catch (Exception e) {
+                log.warn("Failed to parse releasePipelineParams, reviewId: {}", reviewEntity.getId(), e);
+                reviewVo.setReleasePipelineParams(Collections.emptyList());
+            }
+        }
+
         // 查询病毒扫描结果
         List<ReleaseReviewVirusScanEntity> virusScanEntityList = releaseReviewVirusScanDao.selectList(
                 new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
@@ -364,5 +380,25 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                         .set(ReleaseReviewEntity::getReleaseReviewStatus, releaseReviewStatus)
         );
         return DataResult.successData(fieldItemsReviewEntity.getId());
+    }
+
+    /**
+     * 修改评审单tag
+     *
+     * @param userId
+     * @param projectId
+     * @param reviewId
+     * @param reviewTag
+     * @return
+     */
+    @Override
+    public DataResult<Integer> updateReviewTag(String userId, String projectId, Integer reviewId, String reviewTag) {
+        releaseReviewDao.update(
+                new LambdaUpdateWrapper<ReleaseReviewEntity>()
+                        .eq(ReleaseReviewEntity::getId, reviewId)
+                        .eq(ReleaseReviewEntity::getProjectId, projectId)
+                        .set(ReleaseReviewEntity::getReviewTag, reviewTag)
+        );
+        return DataResult.successData(reviewId);
     }
 }

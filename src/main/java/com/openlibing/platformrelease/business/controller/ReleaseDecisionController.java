@@ -37,12 +37,4 @@ public class ReleaseDecisionController {
         return releaseDecisionService.releaseDecision(userId, projectId, dto);
     }
 
-    @RequiresPermissions
-    @PostMapping("/reRunRelsesePipeline")
-    public DataResult<Void> reRunRelsesePipeLine(@RequestParam(value = "userId")  String userId,
-                                           @RequestParam(value = "projectId")  String projectId,
-                                           @RequestParam (value = "reviewId")  String reviewId) {
-        return releaseDecisionService.reRunRelsesePipeline(userId, projectId, reviewId);
-    }
-
 }
