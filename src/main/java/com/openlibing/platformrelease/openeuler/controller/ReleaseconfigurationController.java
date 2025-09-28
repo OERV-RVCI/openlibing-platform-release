@@ -147,7 +147,7 @@ public class ReleaseconfigurationController {
      * @return ID
      */
     @RequestMapping(value = "/addSoftwareRepoManage", method = RequestMethod.POST)
-    public MultiResponse addSoftwareRepoManage(@RequestBody @Validated(CommonGroups.updateData.class) SoftwareRepoManageModel softwareRepoManageModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse addSoftwareRepoManage(@RequestBody @Validated(CommonGroups.addData.class) SoftwareRepoManageModel softwareRepoManageModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userReleaseconfigurationDelegate.addSoftwareRepoManage(softwareRepoManageModel, userId);
     }

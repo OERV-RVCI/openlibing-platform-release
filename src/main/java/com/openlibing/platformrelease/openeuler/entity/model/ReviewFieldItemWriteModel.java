@@ -20,10 +20,10 @@ public class ReviewFieldItemWriteModel   {
   private String fieldId = null;
 
   @JsonProperty("content")
+  @NotBlank(message = "评审项不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String content = null;
 
   @JsonProperty("comment")
-  @NotBlank(message = "评审项不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String comment = null;
 
   @JsonProperty("creatorId")

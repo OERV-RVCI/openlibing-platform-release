@@ -225,7 +225,6 @@ public class OpenEulerJenkinsOperation {
         Criteria criteria = new Criteria();
         criteria.and("reviewId").is(reviewId);
         criteria.and("isDelete").is(0);
-        criteria.and("operations").is("accept");
         List<CveAndBugfixModel> list = mongoTemplate.find(new Query(criteria), CveAndBugfixModel.class,
             PublishReviewCollectionName.CVE_AND_BUGFIXES);
         return list.stream().collect(Collectors.groupingBy(CveAndBugfixModel::getType));
