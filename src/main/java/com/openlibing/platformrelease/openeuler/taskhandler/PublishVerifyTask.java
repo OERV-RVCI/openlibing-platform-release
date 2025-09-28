@@ -1,13 +1,18 @@
 package com.openlibing.platformrelease.openeuler.taskhandler;
 
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.utils.ExecCmdUtil;
+import com.openlibing.platformrelease.common.utils.HttpRequestUtil;
 import com.openlibing.platformrelease.common.utils.LinuxCommandInjectCheck;
 import com.openlibing.platformrelease.common.utils.SecurityManagerUtil;
+import com.openlibing.platformrelease.openeuler.entity.po.ArchiveInfoPO;
 import com.openlibing.platformrelease.openeuler.entity.po.PublishFilePO;
 import com.openlibing.platformrelease.openeuler.entity.po.PublishResultPO;
 import com.openlibing.platformrelease.openeuler.entity.po.virusscan.VirusScanDetail;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
@@ -35,6 +40,9 @@ public class PublishVerifyTask {
     private String gpgName;
     @Value("${verify.rpmKey}")
     private String rpmKey;
+
+    @Value("${gitee.url.prefix}")
+    private String GITEE_URL_PREFIX;
 
     public static final String VIRUS_LOCAL_FOLDER = "/opt/app/openlibing/virus/scan/";
     public static final String VERIFY_LOCAL_FOLDER = "/opt/app/openlibing/verify/scan/";
@@ -302,7 +310,7 @@ public class PublishVerifyTask {
                 }
 
             } catch (Exception e) {
-                log.error("Error occurred while executing virus scanning", e);
+                log.error("Error occurred while verifying signature: {}", e.getMessage());
             } finally {
                 cleanUpTempFiles(fileFolder);
             }
@@ -312,24 +320,69 @@ public class PublishVerifyTask {
         return resultPO;
     }
 
-    public boolean rpmVerify(String filePath, String rpmKeyDecrypt, String gpgNameDecrypt) throws IOException {
-        String rpmQueryResult = ExecCmdUtil.executeCmd("rpm -q gpg-pubkey-*");
-        // 检查 rpmKey 是否已经存在
-        if (!rpmQueryResult.contains(rpmKeyDecrypt)) {
-            // 仅当没有找到时才执行下载和导入操作
-            String downloadResult = ExecCmdUtil.executeCmd("wget " + gpgUrl);
-            if (downloadResult.contains("error")) {
-                throw new IOException("下载 GPG 公钥失败: " + downloadResult);
+    public boolean rpmVerify(String filePath, String rpmKeyDecrypt, String gpgNameDecrypt) {
+        try {
+            String rpmQueryResult = ExecCmdUtil.executeCmd("rpm -q gpg-pubkey-*");
+            // 检查 rpmKey 是否已经存在
+            if (!rpmQueryResult.contains(rpmKeyDecrypt)) {
+                // 仅当没有找到时才执行下载和导入操作
+                String downloadResult = ExecCmdUtil.executeCmd("wget " + gpgUrl);
+                if (downloadResult.contains("error")) {
+                    throw new IOException("下载 GPG 公钥失败: " + downloadResult);
+                }
+                String importResult = ExecCmdUtil.executeCmd("rpm --import " + gpgNameDecrypt);
+                if (importResult.contains("error")) {
+                    throw new IOException("导入 GPG 公钥失败: " + importResult);
+                }
             }
-            String importResult = ExecCmdUtil.executeCmd("rpm --import " + gpgNameDecrypt);
-            if (importResult.contains("error")) {
-                throw new IOException("导入 GPG 公钥失败: " + importResult);
-            }
+            // 执行 rpm 验证命令
+            String rpmVerifyResult = ExecCmdUtil.executeCmd("rpm -K " + filePath);
+            // 返回是否验证成功
+            return rpmVerifyResult != null && rpmVerifyResult.contains("OK") && !rpmVerifyResult.contains("not");
+        } catch (Exception e) {
+            log.error("Error occurred while rpmVerify: {}", e.getMessage());
+            return false;
         }
-        // 执行 rpm 验证命令
-        String rpmVerifyResult = ExecCmdUtil.executeCmd("rpm -K " + filePath);
-        // 返回是否验证成功
-        return rpmVerifyResult != null && rpmVerifyResult.contains("OK") && !rpmVerifyResult.contains("not");
+    }
+
+    public boolean archiveBulletinAndReview(ArchiveInfoPO archiveInfo) {
+        // 写出发布公告
+        String bulletinName = archiveInfo.getBulletinArchivePath() + archiveInfo.getVersionNum() + "_publishBulletin.html";
+        boolean bulletinResult = uploadFile2Gitee(archiveInfo, bulletinName, archiveInfo.getBulletin());
+        // 写出发布详情
+        String reviewName = archiveInfo.getReviewArchivePath() + archiveInfo.getVersionNum() + "_reviewDetails.md";
+        boolean reviewResult = uploadFile2Gitee(archiveInfo, reviewName, archiveInfo.getReviewDetail());
+        return bulletinResult && reviewResult;
+    }
+
+    public boolean uploadFile2Gitee(ArchiveInfoPO archiveInfo, String filePath, byte[] fileContent) {
+        String owner = archiveInfo.getOwner();
+        String repoName = archiveInfo.getRepoName();
+        String accessToken = archiveInfo.getGiteeUploadAccessToken();
+        String branch = archiveInfo.getBranch();
+        String getUrl = GITEE_URL_PREFIX + "/repos/" + owner + "/" + repoName + "/contents/" + filePath +
+                "?access_token=" + accessToken + "&ref=" + branch;
+        String getResponseContent = HttpRequestUtil.doGet(getUrl);
+        String fileContentBase64 = Base64.encodeBase64String(fileContent);
+        String url = GITEE_URL_PREFIX + "/repos/" + owner + "/" + repoName + "/contents/" + filePath;
+        Map<Object, Object> paramJson = new HashMap<>();
+        paramJson.put("access_token", accessToken);
+        paramJson.put("content", fileContentBase64);
+        paramJson.put("path", filePath);
+        paramJson.put("branch", branch);
+        String uploadResponseContent;
+        // 判断文件是否已经存在，存在则更新
+        if(StringUtils.isEmpty(getResponseContent) || getResponseContent.contains("[]")) {
+            paramJson.put("message", "Add file" + filePath);
+            uploadResponseContent = HttpRequestUtil.doPost(url, JSON.toJSONString(paramJson));
+        } else {
+            JSONObject object = JSONObject.parseObject(getResponseContent);
+            // 要更新的文件的原始 SHA 值。
+            paramJson.put("sha", object.getObject("sha", String.class));
+            paramJson.put("message", "Update file" + filePath);
+            uploadResponseContent = HttpRequestUtil.doPut(url, JSON.toJSONString(paramJson));
+        }
+        return uploadResponseContent.contains("content") && uploadResponseContent.contains("commit");
     }
 
 }

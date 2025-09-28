@@ -15,7 +15,6 @@ import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.*;
 import com.openlibing.platformrelease.openeuler.entity.po.ArchiveInfoPO;
 import com.openlibing.platformrelease.openeuler.entity.po.JenkinsJobConfig;
-import com.openlibing.platformrelease.openeuler.entity.po.PublishConfig;
 import com.openlibing.platformrelease.openeuler.entity.po.ReleaseVersionInfoPO;
 import com.openlibing.platformrelease.openeuler.entity.po.virusscan.VirusScanDetail;
 import com.openlibing.platformrelease.openeuler.entity.vo.ReleaseVo;
@@ -88,9 +87,6 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
 
     @Autowired
     private PublishVerifyTask publishVerifyTask;
-
-    @Value("${platform.release.verification.service.token}")
-    private String verificationServiceToken;
 
     @Value("${platform.release.archive.info}")
     private String archiveInfo;
@@ -893,10 +889,6 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                 if (!ObjectUtils.isEmpty(testRepoModel)) {
                     openEulerJenkinsOperation.deleteTestingRepoInfoByType(reviewId, "standard");
                     openEulerJenkinsOperation.insertTestingRepoInfo(testRepoModel);
-                    // 保存待发布文件
-                    ReviewFileItemModel fileItemModel =  getPublishFile(map, "standard", reviewId);
-                    openEulerJenkinsOperation.removePublishFileByType(reviewId, "standard");
-                    openEulerJenkinsOperation.savePublishFileModel(fileItemModel);
                 }
 
                 // 线下评审直接执行发布决策
@@ -915,10 +907,6 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                 if (!ObjectUtils.isEmpty(testRepoModel)) {
                     openEulerJenkinsOperation.deleteTestingRepoInfoByType(reviewId, "epol");
                     openEulerJenkinsOperation.insertTestingRepoInfo(testRepoModel);
-                    // 保存待发布文件
-                    ReviewFileItemModel fileItemModel =  getPublishFile(map, "epol", reviewId);
-                    openEulerJenkinsOperation.removePublishFileByType(reviewId, "epol");
-                    openEulerJenkinsOperation.savePublishFileModel(fileItemModel);
                 }
             }
         }
@@ -928,12 +916,10 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
             if (OperateRepoAction.DEL_UPDATE_DIR.equals(actionStandard)) {
                 // del_update_dir：删除对应repo_type和repo_url
                 openEulerJenkinsOperation.deleteTestingRepoInfoByType(reviewId, "standard");
-                openEulerJenkinsOperation.removePublishFileByType(reviewId, "standard");
             }
             if (OperateRepoAction.DEL_UPDATE_DIR.equals(actionEpol)) {
                 // del_update_dir：删除对应repo_type和repo_url
                 openEulerJenkinsOperation.deleteTestingRepoInfoByType(reviewId, "epol");
-                openEulerJenkinsOperation.removePublishFileByType(reviewId, "epol");
             }
             if (OperateRepoAction.DEL_UPDATE_DIR.equals(actionStandard) && OperateRepoAction.DEL_UPDATE_DIR.equals(actionEpol)) {
                 // 拒绝所有cve和bugfix
@@ -1523,7 +1509,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
     }
 
     /**
-     * 发布详情及发布公告自动归档至发布仓
+     * 发布归档
      *
      * @param reviewId  评审单id
      * @return MultiResponse
@@ -1533,25 +1519,10 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
             openEulerJenkinsOperation.updatePushPublishBulletinStatus(reviewId, JobStatus.EXECUTING);
             ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
             String versionNum = reviewInfo.getVersionNum();
-            // 封装请求body
-            PublishConfig config = publishReviewOperation
-                    .queryPublishConfigByProjectId(reviewInfo.getProjectId());
-            Map<String, Object> archiveConfigInfoMap = JSONObject.parseObject(archiveInfo, Map.class);
-            String requestBody = buildPushPublishBulletinBody(reviewInfo, archiveConfigInfoMap);
-            // 调用app-publish归档
-            String token =  SecurityManagerUtil.decrypt(verificationServiceToken);
-            if (StringUtils.isEmpty(token)) {
-                throw new BusinessException("platform.release.verification.service.token is null", 400);
-            }
-            Map<String, String> headerMap = new HashMap<>(1);
-            headerMap.put("accessToken", token);
-            Response response = HttpRequestUtil.sendPost(config.getPushBulletinUrl(), requestBody, headerMap);
-            if (Objects.isNull(response) || response.code() != ResponseEnum.RESPONSE_SUCCESS_CODE.getCode()
-                    || response.body() == null) {
-                throw new BusinessException("请求异常", 400);
-            }
-            String bulletinResultStr = response.body().string();
-            if (StringUtils.isEmpty(bulletinResultStr)) {
+            Map archiveConfigInfoMap = JSONObject.parseObject(archiveInfo, Map.class);
+            ArchiveInfoPO archiveInfoPO = buildPushPublishBulletinBody(reviewInfo, archiveConfigInfoMap);
+            boolean success = publishVerifyTask.archiveBulletinAndReview(archiveInfoPO);
+            if (!success) {
                 // 记录保存
                 publishreviewDelegateImpl.saveReviewHistory(reviewId, "发布详情及发布公告归档",
                         userId, JobStatus.EXECUTE_FAILED);
@@ -1572,14 +1543,13 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
             // 记录保存
             publishreviewDelegateImpl.saveReviewHistory(reviewId, "发布详情及发布公告归档",
                     userId, JobStatus.EXECUTE_SUCCESS);
-        } catch (BusinessException | IOException e) {
+        } catch (Exception e) {
             LOGGER.error(e.getMessage());
             openEulerJenkinsOperation.updatePushPublishBulletinStatus(reviewId, JobStatus.EXECUTE_FAILED);
             // 记录保存
             publishreviewDelegateImpl.saveReviewHistory(reviewId, "发布详情及发布公告归档",
                     userId, JobStatus.EXECUTE_FAILED);
-            return new MultiResponse().code(e instanceof BusinessException ? ((BusinessException) e).getCode() : 400)
-                    .message(e.getMessage());
+            return new MultiResponse().code(500).message("归档失败");
         }
 
         return new MultiResponse().code(200).message("success");
@@ -1591,7 +1561,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
      * @param reviewInfo 评审详情
      * @return String
      */
-    private String buildPushPublishBulletinBody(ReviewInfoModel reviewInfo, Map params) {
+    private ArchiveInfoPO buildPushPublishBulletinBody(ReviewInfoModel reviewInfo, Map params) {
         // 发布公告内容
         byte[] bulletin = fileDownloadDelegate.buildOpenEulerPublishBulletin(reviewInfo);
         // 版本发布评审详情
@@ -1611,7 +1581,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                 + versionNum.split("_")[0] + "/upload/" + versionNum.split("_")[1];
         archiveInfo.setBulletinArchivePath(basePath + "/announcement/");
         archiveInfo.setReviewArchivePath(basePath + "/release/");
-        return JSONObject.toJSONString(archiveInfo);
+        return archiveInfo;
     }
 
     /**
@@ -1673,8 +1643,6 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
         String reviewId = reviewInfo.getId();
         ReviewItemModel reviewItem = new ReviewItemModel();
         reviewItem.setReviewInfo(reviewInfo);
-        // 发布评审文件信息
-        reviewItem.setFiles(publishReviewOperation.queryReviewFiles(reviewId));
         // 发布评审cve和bugfix信息
         reviewItem.setCveAndBugfixes(openEulerJenkinsOperation.queryAllCveAndBugfix(reviewId));
         // 测试repo的信息

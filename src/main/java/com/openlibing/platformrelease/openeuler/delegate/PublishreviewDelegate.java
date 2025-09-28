@@ -52,8 +52,6 @@ public interface PublishreviewDelegate {
 
     MultiResponse toWorkingPlatform(String userId,ReviewTaskToWorkingPlatformModel reviewTaskToWorkingPlatformModel);
 
-    MultiResponse getToPublishFiles(ReviewItemModel reviewItemModel);
-
     MultiResponse getReviewExperts(String projectName);
 
     MultiResponse queryRoleInformation(String userId,String projectName);

@@ -13,7 +13,6 @@ import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.*;
 import com.openlibing.platformrelease.openeuler.entity.po.GiteeRepoPermissionPO;
 import com.openlibing.platformrelease.openeuler.entity.po.PublishConfig;
-import com.openlibing.platformrelease.openeuler.entity.po.PublishPO;
 import com.openlibing.platformrelease.openeuler.entity.po.ReleaseVersionInfoPO;
 import com.openlibing.platformrelease.openeuler.entity.vo.ReviewTaskToWorkingPlatformVo;
 import com.openlibing.platformrelease.openeuler.enums.JobStatus;
@@ -24,15 +23,11 @@ import com.openlibing.platformrelease.openeuler.operation.GiteeRepoOperation;
 import com.openlibing.platformrelease.openeuler.operation.OpenEulerJenkinsOperation;
 import com.openlibing.platformrelease.openeuler.operation.PublishReviewOperation;
 import com.openlibing.platformrelease.openeuler.operation.ReleaseConfigurationOperation;
-import com.openlibing.platformrelease.openeuler.service.OpenEulerPublishService;
-import com.openlibing.platformrelease.openeuler.service.PublishService;
 import lombok.extern.log4j.Log4j2;
 import okhttp3.Response;
 import org.apache.commons.collections4.map.HashedMap;
 import org.apache.commons.lang3.StringUtils;
 import org.jsoup.safety.Safelist;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
@@ -59,7 +54,6 @@ import java.util.stream.Collectors;
 @Log4j2
 @Component
 public class PublishreviewDelegateImpl implements PublishreviewDelegate {
-    private static final Logger LOGGER = LoggerFactory.getLogger(PublishreviewDelegateImpl.class);
 
     private SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
 
@@ -878,8 +872,6 @@ public class PublishreviewDelegateImpl implements PublishreviewDelegate {
     public void deleteReviewByReviewId(List<String> reviewIds) {
         // 删除评审单
         publishReviewOperation.batchDeletionReviewByReviewId(reviewIds);
-        // 删除评审单中软件包文件信息
-        publishReviewOperation.batchDeletionPublishFiles(reviewIds);
         // 删除评审项历史信息
         publishReviewOperation.deletedReviewHistory(reviewIds);
         // 删除评审项当前评审信息
@@ -888,8 +880,6 @@ public class PublishreviewDelegateImpl implements PublishreviewDelegate {
         openEulerJenkinsOperation.deleteAllCveAndBugfix(reviewIds);
         // 删除测试repo的信息
         openEulerJenkinsOperation.deleteTestingRepoInfo(reviewIds);
-        // 删除radiaTest测试结果
-        publishReviewOperation.deleteRadiaTestInfo(reviewIds);
         // 删除jenkins job的执行状态
         openEulerJenkinsOperation.deleteJenkinsJobExecStatus(reviewIds);
     }
@@ -1522,25 +1512,6 @@ public class PublishreviewDelegateImpl implements PublishreviewDelegate {
                 .skip(startRow)
                 .limit(limit)
                 .collect(Collectors.toList());
-    }
-
-    /**
-     * 获取所有发布件
-     *
-     * @param reviewItemModel 评审详情
-     * @return MultiResponse
-     */
-    @Override
-    public MultiResponse getToPublishFiles(ReviewItemModel reviewItemModel) {
-        PublishService publishService = new OpenEulerPublishService();
-        String projectId = reviewItemModel.getReviewInfo().getProjectId();
-        PublishConfig config = publishReviewOperation.queryPublishConfigByProjectId(projectId);
-        PublishPO publish = new PublishPO();
-        if (config != null) {
-            config.setPublishPath(reviewItemModel.getReviewInfo().getPublishPath());
-            publish = publishService.getPublish(reviewItemModel.getFiles(), config);
-        }
-        return new MultiResponse().result(publish).message("success").code(200);
     }
 
     /**

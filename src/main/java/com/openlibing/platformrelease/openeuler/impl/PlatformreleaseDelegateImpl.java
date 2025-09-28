@@ -91,9 +91,6 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
     @Value("${transfer_test_email_account}")
     private String transferTestEmailAccount;
 
-    @Value("${platform.release.verification.service.token}")
-    private String verificationServiceToken;
-
     @Value("${platform.release.verification.service.token.production}")
     private String verificationServiceProductionToken;
 
@@ -2617,8 +2614,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 || JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getPushPublishBulletin())) {
             return new MultiResponse().message("success").code(200).result(jobExecStatus.getPushPublishBulletin());
         }
-        openeulerjenkinsDelegateImpl.pushPublishBulletin(reviewId, userId);
-        return new MultiResponse().message("success").code(200).result(JobStatus.EXECUTING);
+        return openeulerjenkinsDelegateImpl.pushPublishBulletin(reviewId, userId);
     }
 
     /**

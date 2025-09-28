@@ -306,18 +306,6 @@ public class PublishreviewController {
     }
 
     /**
-     * 获取所有发布件
-     *
-     * @param reviewItemModel 评审详情
-     * @return MultiResponse
-     */
-    @RequestMapping(value = "/getToPublishFiles", method = RequestMethod.POST)
-    public MultiResponse getToPublishFiles( @RequestBody ReviewItemModel reviewItemModel){
-
-        return userPublishreviewDelegate.getToPublishFiles(reviewItemModel);
-    }
-
-    /**
      * 查询评审专家
      *
      * @param projectName 社区名

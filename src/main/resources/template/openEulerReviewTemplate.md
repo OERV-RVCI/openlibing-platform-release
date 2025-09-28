@@ -31,13 +31,7 @@
 | -------------| -------------|
 {repoList}
 
-### 3.radiaTest测试
-
-| test_type | test_url |
-| -------------| -------------|
-{radiaTestList}
-
-### 4.评审
+### 3.评审
 {reviewList}
 
 #### 仲裁人（{mainReviewer}）意见:

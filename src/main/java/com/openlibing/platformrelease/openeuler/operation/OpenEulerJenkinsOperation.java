@@ -225,6 +225,7 @@ public class OpenEulerJenkinsOperation {
         Criteria criteria = new Criteria();
         criteria.and("reviewId").is(reviewId);
         criteria.and("isDelete").is(0);
+        criteria.and("operations").is("accept");
         List<CveAndBugfixModel> list = mongoTemplate.find(new Query(criteria), CveAndBugfixModel.class,
             PublishReviewCollectionName.CVE_AND_BUGFIXES);
         return list.stream().collect(Collectors.groupingBy(CveAndBugfixModel::getType));
@@ -524,24 +525,6 @@ public class OpenEulerJenkinsOperation {
     public void deleteJenkinsJobExecStatus(List<String> reviewIds) {
         Query query = new Query(Criteria.where("reviewId").in(reviewIds));
         mongoTemplate.remove(query, PublishReviewCollectionName.JENKINS_JOB_EXEC_STATUS);
-    }
-
-    /**
-     * 保存发布文件
-     * @param fileItemModel
-     */
-    public void savePublishFileModel(ReviewFileItemModel fileItemModel) {
-        mongoTemplate.insert(fileItemModel, PublishReviewCollectionName.REVIEW_FILES);
-    }
-
-    /**
-     * 删除待发布文件信息
-     * @param reviewId
-     * @param repoType
-     */
-    public void removePublishFileByType(String reviewId, String repoType) {
-        mongoTemplate.remove(Query.query(Criteria.where("reviewId").is(reviewId).and("repoType").is(repoType)),
-                PublishReviewCollectionName.REVIEW_FILES);
     }
 
     /**

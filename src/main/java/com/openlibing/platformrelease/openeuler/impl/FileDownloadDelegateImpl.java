@@ -5,8 +5,6 @@ import com.openlibing.platformrelease.common.utils.GiteeUtil;
 import com.openlibing.platformrelease.openeuler.entity.model.*;
 import com.openlibing.platformrelease.openeuler.entity.po.GiteeRepoPermissionPO;
 import com.openlibing.platformrelease.openeuler.entity.po.JenkinsJobConfig;
-import com.openlibing.platformrelease.openeuler.entity.po.ReviewMaterialPO;
-import com.openlibing.platformrelease.openeuler.enums.ProjectName;
 import com.openlibing.platformrelease.openeuler.enums.SundryConstantName;
 import com.openlibing.platformrelease.openeuler.file.FileResponse;
 import com.openlibing.platformrelease.openeuler.operation.GiteeRepoOperation;
@@ -50,9 +48,6 @@ public class FileDownloadDelegateImpl {
     @Autowired
     private GiteeRepoOperation giteeRepoOperation;
 
-    @Autowired
-    private ReleaseconfigurationDelegateImpl releaseconfigurationDelegate;
-
     /**
      * 获取模板---》填充数据---》评审详情导出
      *
@@ -68,13 +63,7 @@ public class FileDownloadDelegateImpl {
             return new FileResponse("publish file result is not success".getBytes(StandardCharsets.UTF_8),
                     versionNum + "评审详情.md");
         }
-        String projectId = reviewInfo.getProjectId();
-        byte[] bytes;
-        if (ProjectName.OPEN_EULER.equals(projectId)) {
-            bytes = buildOpenEulerReviewDetail(reviewInfo);
-        } else {
-            bytes = buildCommonReviewDetail(reviewInfo);
-        }
+        byte[] bytes = buildOpenEulerReviewDetail(reviewInfo);
         return new FileResponse(bytes, versionNum + "评审详情.md");
     }
 
@@ -229,62 +218,6 @@ public class FileDownloadDelegateImpl {
     }
 
     /**
-     * 构建openGauss/mindSpore markdown发布评审详情文档内容
-     *
-     * @param reviewInfo 评审单信息
-     * @return byte[]
-     */
-    private byte[] buildCommonReviewDetail(ReviewInfoModel reviewInfo) {
-        String reviewId = reviewInfo.getId();
-        String versionNum = reviewInfo.getVersionNum();
-        String creatorName = reviewInfo.getCreatorName();
-        String mainReviewerId = reviewInfo.getMainReviewer();
-        List<GiteeRepoPermissionPO> giteeUser = giteeRepoOperation.findGiteeById(mainReviewerId);
-        List<String> list = giteeUser.stream()
-                .map(GiteeRepoPermissionPO::getUserName).distinct().collect(Collectors.toList());
-        // 仲裁人意见
-        String reviewContent = reviewInfo.getReviewerContent();
-        // 评审材料清单
-        List<ReviewMaterialPO> reviewMaterials = publishReviewOperation.queryReviewMaterials(reviewId);
-        String materialTable = getMarkdownMaterialTable(reviewMaterials);
-        // 评审领域信息
-        List<ReviewFieldInReviewModel> reviewFields = publishreviewDelegate.queryReviewFields(reviewId);
-        String reviewTable = getMarkdownReviewTable(reviewFields);
-        String reviewTemplate;
-        try {
-            // 获取模板
-            reviewTemplate = getCommonReviewTemplate();
-        } catch (BusinessException e) {
-            return e.getErrorMessage().getBytes();
-        }
-        return reviewTemplate.replace("{versionNum}", versionNum)
-                .replace("{creatorName}", creatorName)
-                .replace("{materialList}", materialTable)
-                .replace("{reviewList}", reviewTable)
-                .replace("{reviewContent}", reviewContent)
-                .replace("{mainReviewer}", list.get(0))
-                .getBytes(StandardCharsets.UTF_8);
-    }
-
-    /**
-     * 构造评审材料信息表
-     *
-     * @param reviewMaterials 评审材料信息
-     * @return 材料信息表
-     */
-    private String getMarkdownMaterialTable(List<ReviewMaterialPO> reviewMaterials) {
-        if (CollectionUtils.isEmpty(reviewMaterials)) {
-            return "";
-        }
-        StringBuilder sb = new StringBuilder();
-        for (ReviewMaterialPO item : reviewMaterials) {
-            sb.append("| ").append(item.getMaterialName());
-            sb.append(" | ").append(item.getMaterialUrl()).append(" |\n");
-        }
-        return sb.toString();
-    }
-
-    /**
      * 构建openEuler markdown发布评审详情文档内容
      *
      * @param reviewInfo 评审单信息
@@ -423,27 +356,6 @@ public class FileDownloadDelegateImpl {
                     .equals(cveModel.getOperations()) ? "已接受" : "已拒绝").append(" |\n");
         }
         return sb.toString();
-    }
-
-    /**
-     * 获取公共发布评审模板
-     *
-     * @return String
-     * @throws BusinessException
-     */
-    private String getCommonReviewTemplate() throws BusinessException {
-        try (ByteArrayOutputStream out = new ByteArrayOutputStream();
-             InputStream is = this.getClass().getResourceAsStream("/template/commonReviewTemplate.md")) {
-
-            byte[] buffer = new byte[1024];
-            int len;
-            while ((len = is.read(buffer)) != -1) {
-                out.write(buffer, 0, len);
-            }
-            return out.toString();
-        } catch (IOException e) {
-            throw new BusinessException("模板文件缺失", 400);
-        }
     }
 
     /**

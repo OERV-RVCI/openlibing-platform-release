@@ -2,8 +2,6 @@ package com.openlibing.platformrelease.openeuler.operation;
 
 import com.mongodb.client.result.UpdateResult;
 import com.openlibing.platformrelease.openeuler.entity.model.*;
-import com.openlibing.platformrelease.openeuler.entity.po.PublishConfig;
-import com.openlibing.platformrelease.openeuler.entity.po.ReviewMaterialPO;
 import com.openlibing.platformrelease.openeuler.enums.PublishReviewCollectionName;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,11 +13,13 @@ import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
-import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
 
 import java.text.SimpleDateFormat;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 
@@ -34,10 +34,6 @@ public class PublishReviewOperation {
     @Autowired
     @Qualifier("platformReleaseMongoTemplate")
     private MongoTemplate mongoTemplate;
-
-    @Autowired
-    @Qualifier("publishTaskExecutor")
-    private ThreadPoolTaskExecutor publishTaskExecutor;
 
     private SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
 
@@ -273,16 +269,6 @@ public class PublishReviewOperation {
     }
 
     /**
-     * 批量删除待发布文件
-     *
-     * @param reviewIds reviewIds
-     */
-    public void batchDeletionPublishFiles(List<String> reviewIds) {
-        mongoTemplate.remove(Query.query(Criteria.where("reviewId").in(reviewIds)),
-            PublishReviewCollectionName.REVIEW_FILES);
-    }
-
-    /**
      * 批量删除评审单
      *
      * @param reviewIds 评审单id列表
@@ -292,16 +278,6 @@ public class PublishReviewOperation {
         Update update = new Update();
         update.set("deleted", 1);
         mongoTemplate.updateMulti(query, update, PublishReviewCollectionName.REVIEW_ITEMS);
-    }
-
-    /**
-     * 删除radiaTest测试结果
-     *
-     * @param reviewIds 评审单id列表
-     */
-    public void deleteRadiaTestInfo(List<String> reviewIds) {
-        Query query = Query.query(Criteria.where("review_id").in(reviewIds));
-        mongoTemplate.remove(query, PublishReviewCollectionName.RADIA_TEST_RESULT);
     }
 
     /**
@@ -324,17 +300,6 @@ public class PublishReviewOperation {
     public List<ReviewInfoModel> queryReviewInfoByReviewIdList(List<String> reviewIdList) {
         Query reviewQuery = Query.query(Criteria.where("_id").in(reviewIdList));
         return mongoTemplate.find(reviewQuery, ReviewInfoModel.class, PublishReviewCollectionName.REVIEW_ITEMS);
-    }
-
-    /**
-     * 查询发布评审文件信息
-     *
-     * @param reviewId 评审单id
-     * @return List<ReviewFileItemModel>
-     */
-    public List<ReviewFileItemModel> queryReviewFiles(String reviewId) {
-        Query fileQuery = Query.query(Criteria.where("reviewId").is(reviewId));
-        return mongoTemplate.find(fileQuery, ReviewFileItemModel.class, PublishReviewCollectionName.REVIEW_FILES);
     }
 
     /**
@@ -416,34 +381,6 @@ public class PublishReviewOperation {
     }
 
     /**
-     * 查询所有社区发布配置
-     *
-     * @return Map<String, PublishConfig>
-     */
-    public Map<String, PublishConfig> queryAllCommunityPublishConfig() {
-        Query configQuery = new Query();
-        List<PublishConfig> publishConfigList = mongoTemplate.find(configQuery,
-            PublishConfig.class, PublishReviewCollectionName.PUBLISH_REVIEW_CONFIG);
-        int initialCapacity = (int) (publishConfigList.size() / 0.75 + 1);
-        Map<String, PublishConfig> publishConfigMap = new HashMap<>(initialCapacity);
-        for (PublishConfig config : publishConfigList) {
-            publishConfigMap.put(config.getProjectId(), config);
-        }
-        return publishConfigMap;
-    }
-
-    /**
-     * 根据projectId查询对应社区相关配置
-     *
-     * @param projectId 社区名
-     * @return PublishConfig
-     */
-    public PublishConfig queryPublishConfigByProjectId(String projectId) {
-        Query query = new Query(Criteria.where("project_id").is(projectId));
-        return mongoTemplate.findOne(query, PublishConfig.class, PublishReviewCollectionName.PUBLISH_REVIEW_CONFIG);
-    }
-
-    /**
      * 更新评审单信息
      *
      * @param queryCheck 查询条件
@@ -451,20 +388,6 @@ public class PublishReviewOperation {
      */
     public void updateReviewInfo(Query queryCheck, Update update) {
         mongoTemplate.updateFirst(queryCheck, update, PublishReviewCollectionName.REVIEW_ITEMS);
-    }
-
-    /**
-     * 执行发布
-     *
-     * @param reviewItemModel reviewItemModel
-     * @param files           files
-     * @param queryCheck      queryCheck
-     * @param update          update
-     */
-    public void executePublish(ReviewItemModel reviewItemModel, List<ReviewFileItemModel> files, Query queryCheck,
-                               Update update) {
-        publishTaskExecutor.execute(
-            new PublishThread(reviewItemModel, queryCheck, update, files, mongoTemplate));
     }
 
     /**
@@ -521,17 +444,6 @@ public class PublishReviewOperation {
         criteria.and("fieldItemId").is(itemId);
         return mongoTemplate.findOne(Query.query(criteria),
             ReviewFieldInReviewItemModel.class, PublishReviewCollectionName.REVIEW_FIELD_ITEMS_IN_REVIEW);
-    }
-
-    /**
-     * 查询评审材料清单
-     *
-     * @param reviewId 评审单id
-     * @return List<ReviewMaterialPO>
-     */
-    public List<ReviewMaterialPO> queryReviewMaterials(String reviewId) {
-        Query query = new Query(Criteria.where("review_id").in(reviewId));
-        return mongoTemplate.find(query, ReviewMaterialPO.class, PublishReviewCollectionName.REVIEW_MATERIAL);
     }
 
     /**
