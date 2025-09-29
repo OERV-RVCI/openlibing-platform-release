@@ -1,12 +1,7 @@
 package com.openlibing.platformrelease.openeuler.impl;
 
 import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONObject;
-import com.alibaba.fastjson2.TypeReference;
 import com.openlibing.platformrelease.common.exception.BusinessException;
-import com.openlibing.platformrelease.common.utils.HmacUtil;
-import com.openlibing.platformrelease.common.utils.HttpRequestUtil;
-import com.openlibing.platformrelease.common.utils.SecurityManagerUtil;
 import com.openlibing.platformrelease.openeuler.delegate.LtsreviewitemDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.lts.*;
@@ -15,6 +10,7 @@ import com.openlibing.platformrelease.openeuler.entity.po.JenkinsJobConfig;
 import com.openlibing.platformrelease.openeuler.entity.vo.lts.LtsAtTestResultVo;
 import com.openlibing.platformrelease.openeuler.entity.vo.lts.LtsFeatureVo;
 import com.openlibing.platformrelease.openeuler.enums.YesOrNoEnum;
+import com.openlibing.platformrelease.openeuler.feign.ScaClient;
 import com.openlibing.platformrelease.openeuler.operation.*;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -28,14 +24,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
-import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -51,13 +45,6 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(LtsreviewitemDelegateImpl.class);
 
-
-    @Value("${spring.profiles.active}")
-    private String environment;
-
-    @Value("${platform.release.sca.verification.verifySignHeader}")
-    private String scaVerifySignHeader;
-
     @Autowired
     private LtsReviewItemOperation ltsReviewItemOperation;
 
@@ -72,6 +59,9 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
 
     @Autowired
     private GiteeRepoOperation giteeRepoOperation;
+
+    @Autowired
+    private ScaClient scaClient;
 
     private final SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
 
@@ -668,23 +658,18 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
      */
     private List<LtsOpenSourceComplianceModel> getLtsOpenSourceComplianceModelList(QueryOpenSourceComplianceModel queryOpenSourceComplianceModel) {
         try {
-            JenkinsJobConfig jenkinsJobConfig = "prod".equals(environment) ?
-                    openEulerJenkinsOperation.queryJobConfigByJobName("open-source-compliance-prod") : openEulerJenkinsOperation.queryJobConfigByJobName("open-source-compliance-beta");
             int perPage = 200;
-            // 获取第一页数据
-            UriComponentsBuilder firstBuilder = UriComponentsBuilder.fromHttpUrl(jenkinsJobConfig.getJenkinsUrl())
-                    .queryParam("community", "openeuler")
-                    .queryParam("pageNo", 1)
-                    .queryParam("pageSize", perPage);
-            String firstPageUrl = firstBuilder.toUriString();
-            Map<String, String> verifySignHeaderMap = getVerifySignHeaderMap();
-            Response firstResponse = HttpRequestUtil.sendGet(firstPageUrl, verifySignHeaderMap);
-            if (firstResponse.body() == null) {
-                throw new BusinessException("首页数据请求异常", 400);
-            }
-            String firstPageResponse = firstResponse.body().string();
-            Map<String, Object> firstPageMap = JSON.parseObject(firstPageResponse, new TypeReference<Map<String, Object>>() {
-            });
+            Map<String, Object> firstPageMap = scaClient.getScanByCommunity(
+                    "openeuler",     // community
+                    1,               // pageNo
+                    perPage,              // pageSize
+                    null,          // repositoryType (可选)
+                    null,      // platform (可选)
+                    null,      // repository (可选)
+                    null,        // sortColumn (可选)
+                    null            // sortOrder (可选)
+            );
+
             if (!Objects.equals(firstPageMap.get("code"), 200)) {
                 throw new BusinessException("首页数据请求异常", 400);
             }
@@ -702,7 +687,7 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
                 int totalPage = (total + perPage - 1) / perPage;
                 List<CompletableFuture<List<LtsOpenSourceComplianceModel>>> futures = new ArrayList<>();
                 for (int i = 2; i <= totalPage; i++) {
-                    CompletableFuture<List<LtsOpenSourceComplianceModel>> future = getCurrentPageData(queryOpenSourceComplianceModel, jenkinsJobConfig, i);
+                    CompletableFuture<List<LtsOpenSourceComplianceModel>> future = getCurrentPageData(i);
                     futures.add(future);
                 }
                 // 使用CompletableFuture.allOf等待所有任务完成
@@ -723,49 +708,37 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
     /**
      * 并发获取当前页数据
      *
-     * @param queryOpenSourceComplianceModel 查询参数
-     * @param jenkinsJobConfig               jenkinsJobConfig
      * @param i                              页数
      * @return 结果
      */
     private CompletableFuture<List<LtsOpenSourceComplianceModel>> getCurrentPageData(
-            QueryOpenSourceComplianceModel queryOpenSourceComplianceModel,
-            JenkinsJobConfig jenkinsJobConfig,
             int i) {
         int perPage = 200;
-        return CompletableFuture.supplyAsync(() -> getPageData(queryOpenSourceComplianceModel, jenkinsJobConfig, i, perPage));
+        return CompletableFuture.supplyAsync(() -> getPageData(i, perPage));
     }
 
     /**
      * 获取当前页数据
      *
-     * @param queryOpenSourceComplianceModel 查询参数
-     * @param jenkinsJobConfig               jenkinsJobConfig
      * @param currentPage                    页数
      * @param perPage                        每页数量
      * @return 结果
      */
     private List<LtsOpenSourceComplianceModel> getPageData(
-            QueryOpenSourceComplianceModel queryOpenSourceComplianceModel,
-            JenkinsJobConfig jenkinsJobConfig,
             int currentPage,
             int perPage) {
 
         try {
-            UriComponentsBuilder currentBuilder = UriComponentsBuilder.fromHttpUrl(jenkinsJobConfig.getJenkinsUrl())
-                    .queryParam("community", "openeuler")
-                    .queryParam("pageNo", currentPage)
-                    .queryParam("pageSize", perPage);
-
-            String currentPageUrl = currentBuilder.toUriString();
-            Map<String, String> verifySignHeaderMap = getVerifySignHeaderMap();
-            Response currentPageResponse = HttpRequestUtil.sendGet(currentPageUrl, verifySignHeaderMap);
-            if (currentPageResponse.body() == null) {
-                throw new BusinessException("后续页数据请求异常", 400);
-            }
-            String currentPageResponseBody = currentPageResponse.body().string();
-            Map<String, Object> currentPageMap = JSON.parseObject(currentPageResponseBody, new TypeReference<Map<String, Object>>() {
-            });
+            Map<String, Object> currentPageMap = scaClient.getScanByCommunity(
+                    "openeuler",     // community
+                    currentPage,               // pageNo
+                    perPage,              // pageSize
+                    null,          // repositoryType (可选)
+                    null,      // platform (可选)
+                    null,      // repository (可选)
+                    null,        // sortColumn (可选)
+                    null            // sortOrder (可选)
+            );
             if (!Objects.equals(currentPageMap.get("code"), 200)) {
                 throw new BusinessException("后续页数据请求异常", 400);
             }
@@ -780,24 +753,5 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
             LOGGER.error("查询版本开源合规扫描结果列表失败: ", e);
             return null;
         }
-    }
-
-    public Map<String, String> getVerifySignHeaderMap() {
-        Map<String, String> headerMap = new HashMap<>();
-        try {
-            Map<String, String> verifySignHeaderMap = JSONObject.parseObject(scaVerifySignHeader, Map.class);
-            String timestamp = String.valueOf(System.currentTimeMillis());
-            String appId = verifySignHeaderMap.get("appId");
-            String secretKey = verifySignHeaderMap.get("secretKey");
-            String secretKeyDecrypt = SecurityManagerUtil.decrypt(secretKey);
-            String sign = HmacUtil.getBase64HmacSHA256(secretKeyDecrypt, appId + timestamp);
-
-            headerMap.put("timestamp", timestamp);
-            headerMap.put("appId", appId);
-            headerMap.put("sign", sign);
-        } catch (Exception e) {
-            LOGGER.error("verifySign generate error");
-        }
-        return headerMap;
     }
 }

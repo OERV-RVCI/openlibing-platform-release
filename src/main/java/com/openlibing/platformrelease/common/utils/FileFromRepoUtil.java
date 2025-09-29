@@ -84,6 +84,7 @@ public class FileFromRepoUtil {
             for (int i = 1; i < tableRows.size(); i++) {
                 PublishFilePO file = new PublishFilePO();
                 file.setParentDir(parentDir);
+                file.setTargetPath(parentDir);
                 Element row = tableRows.get(i);
 
                 Element linkElement = row.selectFirst("a[href]");

@@ -1288,6 +1288,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
         }
 
 
+        jobExecStatus.setVirusScan(JobStatus.EXECUTING);
         openEulerJenkinsOperation.updateVirusScanStatus(reviewId, JobStatus.EXECUTING);
         CompletableFuture.runAsync(() -> {
             try {
