@@ -22,5 +22,5 @@ public interface LtsreviewitemDelegate {
 
     MultiResponse queryOpenSourceComplianceDetails(QueryOpenSourceComplianceModel queryOpenSourceComplianceModel, String userId);
 
-    MultiResponse queryOpenSourceComplianceStatisticalData(QueryOpenSourceComplianceModel queryOpenSourceComplianceModel,String userId);
+    MultiResponse queryOpenSourceComplianceStatisticalData(String userId);
 }

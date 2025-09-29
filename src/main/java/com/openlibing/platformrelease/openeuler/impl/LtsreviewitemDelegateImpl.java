@@ -569,7 +569,7 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
     @Override
     public MultiResponse queryOpenSourceComplianceDetails(QueryOpenSourceComplianceModel queryOpenSourceComplianceModel, String userId) {
         try {
-            List<LtsOpenSourceComplianceModel> ltsOpenSourceComplianceModelList = this.getLtsOpenSourceComplianceModelList(queryOpenSourceComplianceModel);
+            List<LtsOpenSourceComplianceModel> ltsOpenSourceComplianceModelList = this.getLtsOpenSourceComplianceModelList();
             if (ltsOpenSourceComplianceModelList == null) {
                 throw new BusinessException("数据获取异常", 400);
             }
@@ -602,9 +602,9 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
      * @return 结果
      */
     @Override
-    public MultiResponse queryOpenSourceComplianceStatisticalData(QueryOpenSourceComplianceModel queryOpenSourceComplianceModel, String userId) {
+    public MultiResponse queryOpenSourceComplianceStatisticalData(String userId) {
         try {
-            List<LtsOpenSourceComplianceModel> ltsOpenSourceComplianceModelList = this.getLtsOpenSourceComplianceModelList(queryOpenSourceComplianceModel);
+            List<LtsOpenSourceComplianceModel> ltsOpenSourceComplianceModelList = this.getLtsOpenSourceComplianceModelList();
             if (ltsOpenSourceComplianceModelList == null) {
                 throw new BusinessException("数据获取异常", 400);
             }
@@ -653,10 +653,9 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
     /**
      * 查询开源合规详情
      *
-     * @param queryOpenSourceComplianceModel 查询参数
      * @return 结果
      */
-    private List<LtsOpenSourceComplianceModel> getLtsOpenSourceComplianceModelList(QueryOpenSourceComplianceModel queryOpenSourceComplianceModel) {
+    private List<LtsOpenSourceComplianceModel> getLtsOpenSourceComplianceModelList() {
         try {
             int perPage = 200;
             Map<String, Object> firstPageMap = scaClient.getScanByCommunity(

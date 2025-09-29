@@ -104,9 +104,9 @@ public class LtsreviewitemController {
      * @return 结果
      */
     @RequestMapping(value = "/queryOpenSourceComplianceStatisticalData", method = RequestMethod.POST)
-    public MultiResponse queryOpenSourceComplianceStatisticalData( @RequestBody QueryOpenSourceComplianceModel queryOpenSourceComplianceModel, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse queryOpenSourceComplianceStatisticalData(@RequestParam(value = "userId", required = true) String userId){
 
-        return userLtsreviewitemDelegate.queryOpenSourceComplianceStatisticalData(queryOpenSourceComplianceModel, userId);
+        return userLtsreviewitemDelegate.queryOpenSourceComplianceStatisticalData(userId);
     }
 
 }
