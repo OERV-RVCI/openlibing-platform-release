@@ -26,6 +26,7 @@ public class LtsReviewItems   {
   private String creatorName = null;
 
   @JsonProperty("decisionMakerId")
+  @NotBlank(message = "决策人不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String decisionMakerId = null;
 
   @JsonProperty("decisionMakerName")
@@ -69,7 +70,6 @@ public class LtsReviewItems   {
   private String status = null;
 
   @JsonProperty("mainReviewer")
-  @NotBlank(message = "决策人不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
   private String mainReviewer = null;
 
   public LtsReviewItems id(String id) {

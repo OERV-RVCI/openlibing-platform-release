@@ -1502,11 +1502,13 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
      */
     @Override
     public MultiResponse verifySignatureResult(String reviewId, String userId, String status) {
+        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
         JenkinsJobExecStatusModel jobExecStatus =
                 openEulerJenkinsOperation.queryJenkinsJobExecStatus(reviewId);
         // 若验签未成功完成，直接返回当前状态
         if (!JobStatus.EXECUTE_SUCCESS.equals(jobExecStatus.getVerifySignatureResult())) {
-            return new MultiResponse().code(200).message("success").result(jobExecStatus.getVerifySignatureResult());
+            return new MultiResponse().code(200).message("success")
+                    .result(getResultMap(JobStatus.EXECUTING, null, status, reviewInfo.getVerifySignatureResult()));
         }
         //查询数据库结果
         Map<String, Object> info = publishReviewOperation.getPublishResultDetailByReviewId(reviewId);
@@ -1519,7 +1521,6 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                             , PublishResultPO.class);
             files = Optional.ofNullable(publishResult).map(PublishResultPO::getFiles).orElse(null);
         }
-        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
 
         return new MultiResponse().message("success").code(200)
                 .result(getResultMap(jobExecStatus.getVerifySignatureResult(), files, status, reviewInfo.getVerifySignatureResult()));

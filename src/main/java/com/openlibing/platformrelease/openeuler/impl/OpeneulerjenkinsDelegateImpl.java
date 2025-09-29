@@ -4,6 +4,8 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.alibaba.fastjson2.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
 import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.utils.FileFromRepoUtil;
@@ -63,7 +65,7 @@ import java.util.stream.Collectors;
 @Component
 public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
     private static final Logger LOGGER = LoggerFactory.getLogger(OpeneulerjenkinsDelegateImpl.class);
-    public static final String[] ARCH_LIST = {"aarch64", "x86_64", "source"};
+    public static final String[] ARCH_LIST = {"source"};
     @Autowired
     private OpenEulerJenkinsOperation openEulerJenkinsOperation;
 
@@ -1307,6 +1309,11 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                 }
                 List<VirusScanDetail> virusScanDetails = publishVerifyTask.executeVirusScanning(reviewId, fileUrlList);
                 openEulerJenkinsOperation.saveVirusScanDetails(reviewId, virusScanDetails);
+                // 统计扫描结果
+                HashMap<String, Object> virusScanData = dealVirusScanDetails(virusScanDetails);
+                Gson gson = new Gson();
+                String virusScanResultJson = gson.toJson(virusScanData);
+                openEulerJenkinsOperation.updateVirusScanResult(reviewId, virusScanResultJson);
 
                 openEulerJenkinsOperation.updateVirusScanStatus(reviewId, JobStatus.EXECUTE_SUCCESS);
                 // 保存操作记录
@@ -1320,7 +1327,23 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                 log.error("Failed to virus scan: ", e);
             }
         });
-        return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
+        return new MultiResponse().message("success").code(200).result(jobExecStatus);
+    }
+
+    public HashMap<String, Object> dealVirusScanDetails(List<VirusScanDetail> virusScanDetails) {
+        // 统计扫描结果
+        int total = virusScanDetails.size();
+        long success = virusScanDetails.stream()
+                .map(VirusScanDetail::getVirusScanResult)
+                .filter("success"::equals)
+                .count();
+        int fail = total - (int) success;
+        // 构造返回数据
+        HashMap<String, Object> virusScanData = new HashMap<>();
+        virusScanData.put("total", total);
+        virusScanData.put("pass", success);
+        virusScanData.put("fail", fail);
+        return virusScanData;
     }
 
     /**
@@ -1346,20 +1369,9 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
         }
 
         // 统计扫描结果
-        int total = details.size();
-        long success = details.stream()
-                .map(VirusScanDetail::getVirusScanResult)
-                .filter("success"::equals)
-                .count();
-        int fail = total - (int) success;
-        // 构造返回数据
-        HashMap<String, Object> virusScanData = new HashMap<>();
-        virusScanData.put("total", total);
-        virusScanData.put("pass", success);
-        virusScanData.put("fail", fail);
+        HashMap<String, Object> virusScanData = dealVirusScanDetails(details);
         Gson gson = new Gson();
         String virusScanResultJson = gson.toJson(virusScanData);
-        openEulerJenkinsOperation.updateVirusScanResult(reviewId, virusScanResultJson);
         // 构造最终返回数据
         HashMap<String, Object> dataMap = new HashMap<>();
         dataMap.put("status", jobExecStatus);
@@ -1491,21 +1503,49 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
         }
         Object resultObject = multiResponse.getResult();
         BinaryVulnerabilityResultVo binaryVulnerabilityResultVo = JSONObject.parseObject(JSON.toJSONString(resultObject), BinaryVulnerabilityResultVo.class);
+        if (Objects.isNull(binaryVulnerabilityResultVo)) {
+            openEulerJenkinsOperation.updateBinaryVulnerabilityScanStatus(reviewId, JobStatus.EXECUTE_FAILED);
+            return new MultiResponse().message("failed").code(500).result(null);
+        }
+        String childScanResult = ensureArrayFormat(binaryVulnerabilityResultVo.getChildScanResult());
         if ("R".equals(binaryVulnerabilityResultVo.getStatus())) {
-            openEulerJenkinsOperation.updateBinaryVulnerabilityScanDetails(reviewId, binaryVulnerabilityResultVo.getChildScanResult());
+            openEulerJenkinsOperation.updateBinaryVulnerabilityScanDetails(reviewId, childScanResult);
             openEulerJenkinsOperation.updateBinaryVulnerabilityScanStatus(reviewId, JobStatus.EXECUTE_SUCCESS);
-            return new MultiResponse().message("success").code(200).result(binaryVulnerabilityResultVo.getChildScanResult());
+            return new MultiResponse().message("success").code(200).result(childScanResult);
         }
         if ("F".equals(binaryVulnerabilityResultVo.getStatus()) || "S".equals(binaryVulnerabilityResultVo.getStatus())) {
             openEulerJenkinsOperation.updateBinaryVulnerabilityScanStatus(reviewId, JobStatus.EXECUTE_FAILED);
             return new MultiResponse().message("failed").code(500).result(null);
         }
         if ("W".equals(binaryVulnerabilityResultVo.getStatus()) || "B".equals(binaryVulnerabilityResultVo.getStatus())) {
-            openEulerJenkinsOperation.updateBinaryVulnerabilityScanDetails(reviewId, binaryVulnerabilityResultVo.getChildScanResult());
+            openEulerJenkinsOperation.updateBinaryVulnerabilityScanDetails(reviewId, childScanResult);
             openEulerJenkinsOperation.updateBinaryVulnerabilityScanStatus(reviewId, JobStatus.EXECUTING);
             return new MultiResponse().message("binaryVulnerabilityScan is executing").code(200).result(null);
         }
         return new MultiResponse().message("failed").code(500).result(null);
+    }
+
+    // 确保结果是数组格式
+    public String ensureArrayFormat(String childScanResult) {
+        try {
+            ObjectMapper objectMapper = new ObjectMapper();
+            JsonNode rootNode = objectMapper.readTree(childScanResult);
+
+            // 如果根节点是对象类型，则将其放入一个数组中
+            if (rootNode.isObject()) {
+                // 创建一个包含该对象的数组
+                return objectMapper.writeValueAsString(new JsonNode[]{rootNode});
+            }
+            // 如果已经是数组，则直接返回原字符串
+            else if (rootNode.isArray()) {
+                return childScanResult;
+            }
+            else {
+                throw new IllegalArgumentException("Invalid JSON format");
+            }
+        } catch (Exception e) {
+            return "[]";
+        }
     }
 
     /**

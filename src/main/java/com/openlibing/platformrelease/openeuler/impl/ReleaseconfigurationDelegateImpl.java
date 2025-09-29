@@ -303,6 +303,7 @@ public class ReleaseconfigurationDelegateImpl implements ReleaseconfigurationDel
         }
         Query query = new Query();
         query.addCriteria(criteria);
+        query.with(Sort.by(Sort.Direction.DESC, "_id"));
         long totalNumber = releaseConfigurationOperation.querySoftwareRepoManageCount(query);
         // 分页信息
         queryModel.setPageSize(Math.min(queryModel.getPageSize(), 100));
