@@ -37,7 +37,6 @@ import org.jsoup.select.Elements;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.configurationprocessor.json.JSONArray;
 import org.springframework.context.ApplicationContext;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -220,11 +219,11 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                     throw new BusinessException("请求异常", 400);
                 }
                 String firstPageResponse = firstResponse.body().string();
-                JSONArray firstJSONArray = new JSONArray(firstPageResponse);
-                int total = firstJSONArray.length();
+                com.alibaba.fastjson2.JSONArray firstJSONArray = JSON.parseArray(firstPageResponse);
+                int total = firstJSONArray.size();
                 if (0 != total) {
-                    for (int i = 0; i < firstJSONArray.length(); i++) {
-                        org.springframework.boot.configurationprocessor.json.JSONObject firstJSONObject = firstJSONArray.getJSONObject(i);
+                    for (int i = 0; i < firstJSONArray.size(); i++) {
+                        JSONObject firstJSONObject = firstJSONArray.getJSONObject(i);
                         String firstBodyValue = firstJSONObject.getString("body");
                         resultList.add(firstBodyValue);
                     }
@@ -241,9 +240,9 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                                 throw new BusinessException("请求异常", 400);
                             }
                             String nextPageResponse = nextResponse.body().string();
-                            JSONArray nextJSONArray = new JSONArray(nextPageResponse);
-                            for (int j = 0; j < nextJSONArray.length(); j++) {
-                                org.springframework.boot.configurationprocessor.json.JSONObject nextJSONObject = nextJSONArray.getJSONObject(j);
+                            com.alibaba.fastjson2.JSONArray nextJSONArray = JSON.parseArray(nextPageResponse);
+                            for (int j = 0; j < nextJSONArray.size(); j++) {
+                                JSONObject nextJSONObject = nextJSONArray.getJSONObject(j);
                                 String nextBodyValue = nextJSONObject.getString("body");
                                 resultList.add(nextBodyValue);
                             }
