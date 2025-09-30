@@ -1921,17 +1921,16 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
 
         // 触发工程Jenkins
         if (StringUtils.isNotBlank(actionStandard)) {
-            content.append("测试repo操作类型:").append(actionStandard);
             String jenkinsUrl = openeulerjenkinsDelegateImpl.buildJenkinsUrl(actionStandard, versionNumSub , formattedDate , "everything", null);
             openeulerjenkinsDelegateImpl.executeJenkinsJob(jenkinsUrl);
             openeulerjenkinsDelegateImpl.handleJenkinsJobResult(resultMap, "standard", versionNumSub, formattedDate, action);
         }
         if (StringUtils.isNotBlank(actionEpol)) {
-            content.append("；测试repo操作类型:").append(actionEpol);
             String jenkinsUrl = openeulerjenkinsDelegateImpl.buildJenkinsUrl(actionEpol, versionNumSub , formattedDate , "epol", null);
             openeulerjenkinsDelegateImpl.executeJenkinsJob(jenkinsUrl);
             openeulerjenkinsDelegateImpl.handleJenkinsJobResult(resultMap, "epol", versionNumSub, formattedDate, action);
         }
+        content.append("测试repo操作类型:").append(action);
         resultMap.put("content", content.toString());
         return resultMap;
     }

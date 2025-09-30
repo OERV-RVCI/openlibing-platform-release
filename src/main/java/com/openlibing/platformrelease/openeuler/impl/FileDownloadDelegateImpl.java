@@ -230,7 +230,7 @@ public class FileDownloadDelegateImpl {
         String mainReviewerId = reviewInfo.getMainReviewer();
         List<GiteeRepoPermissionPO> giteeUser = giteeRepoOperation.findGiteeById(mainReviewerId);
         List<String> list = giteeUser.stream()
-                .map(GiteeRepoPermissionPO::getUserName).distinct().collect(Collectors.toList());
+                .map(GiteeRepoPermissionPO::getUserName).distinct().toList();
         // 仲裁人意见
         String reviewContent = reviewInfo.getReviewerContent();
         // cve和bugfix信息
@@ -250,15 +250,15 @@ public class FileDownloadDelegateImpl {
         } catch (BusinessException e) {
             return e.getErrorMessage().getBytes();
         }
-        return reviewTemplate.replace("{versionNum}", versionNum)
-                .replace("{branch}", versionNum.split("_")[0])
-                .replace("{creatorName}", creatorName)
+        return reviewTemplate.replace("{versionNum}", versionNum == null ? "" : versionNum)
+                .replace("{branch}", (versionNum != null && versionNum.contains("_")) ? versionNum.split("_")[0] : "")
+                .replace("{creatorName}", creatorName == null ? "" : creatorName)
                 .replace("{cveList}", cveTable)
                 .replace("{bugfixList}", bugfixTable)
                 .replace("{repoList}", repoTable)
                 .replace("{reviewList}", reviewTable)
-                .replace("{reviewContent}", reviewContent)
-                .replace("{mainReviewer}", list.get(0))
+                .replace("{reviewContent}", reviewContent == null ? "" : reviewContent)
+                .replace("{mainReviewer}", (list.isEmpty() || list.getFirst() == null) ? "" : list.getFirst())
                 .getBytes(StandardCharsets.UTF_8);
     }
 
