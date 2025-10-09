@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <link rel="icon" type="image/x-icon" href="/static/img/favicon.ico">
+    <title>{versionNum}版本发布公告</title>
+    <style>
+    .container{
+      font-family: '微软雅黑';
+      font-size: 14px;
+    }
+    .part{
+      margin-bottom: 30px;
+    }
+    .headTitle{
+      font-weight: bold;
+      color: #000;
+      font-size: 16px;
+      margin-bottom: 10px;
+    }
+    .title{
+      font-weight: bold;
+      color: #000;
+      margin-bottom: 10px;
+    }
+    .num{
+      color: #4971FF;
+      margin: 0 5px;
+    }
+    a{
+      color: #4971FF;
+      display: block;
+      margin-bottom: 10px;
+    }
+    table tr th{
+      background-color: bisque;
+      min-width: 200px;
+      font-weight: bold;
+      text-align: left;
+      padding: 5px 10px;
+    }
+    table tr td{
+      text-align: left;
+      padding: 5px 10px;
+      background-color: #f2f4fc;
+    }
+    </style>
+</head>
+
+<body>
+<div class="container">
+    <div class="part">
+        <div class="headTitle">{versionNum}</div>
+        <div class="txt">
+            经各SIG及社区开发者贡献，本周{branch}修复版本已知问题<span class="num">{bugfixSize}</span>个，已知漏洞<span
+                class="num">{cveSize}</span>个。 缺陷/漏洞统计详见清单，缺陷/漏洞问题详见各软件包源码仓库。
+        </div>
+    </div>
+    <div class="part">
+        <div class="title">{branch} Update版本CVE修复及Bugfix list公示链接：</div>
+        <div>
+            <a href="{majunUrlPrefix}develop/platformRelease" target="_blank">{majunUrlPrefix}develop/platformRelease</a>
+        </div>
+    </div>
+    <div class="part">
+        <div class="title">CVE修复：</div>
+        <table>
+            <tr>
+                <th>CVE</th>
+                <th>仓库</th>
+                <th>Score</th>
+            </tr>
+            {cveList}
+        </table>
+    </div>
+    <div class="part">
+        <div class="title">Bugfix修复：</div>
+        <table>
+            <tr>
+                <th>issue</th>
+                <th>仓库</th>
+            </tr>
+            {bugfixList}
+        </table>
+    </div>
+    <div class="part">
+        <div class="title">{branch} Update 版本编译构建信息查询链接：</div>
+        <div>
+            {buildInfoList}
+        </div>
+    </div>
+    <div class="part">
+        <div class="title">{branch} Update 版本 发布源链接：</div>
+        <div>
+            {repoList}
+        </div>
+    </div>
+    <div class="part">
+        <div class="title">openEuler CVE及安全公告公示链接：</div>
+        <div>
+            <a href="{openeulerUrlPrefix}zh/security/cve/" target="_blank">{openeulerUrlPrefix}zh/security/cve/</a>
+            <a href="{openeulerUrlPrefix}zh/security/safety-bulletin/" target="_blank">{openeulerUrlPrefix}zh/security/safety-bulletin/</a>
+            <a href="{repoUrlPrefix}security/data/cvrf/" target="_blank">{repoUrlPrefix}security/data/cvrf/</a>
+        </div>
+    </div>
+</div>
+</body>
+
+</html>
