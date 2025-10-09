@@ -42,7 +42,7 @@ public class PlatformReleaseMongoConfig {
     @Value("${security.part1}")
     private String part1;
 
-    @Value("${platform.release.mongodb.uri}")
+    @Value("${mongodb.uri}")
     private String mongouri;
 
     @Autowired()
