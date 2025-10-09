@@ -14,5 +14,7 @@ public class CommonGroups {
     public interface addData {}
     // 修改数据
     public interface updateData {}
+    // 查询数据
+    public interface queryData {}
 
 }

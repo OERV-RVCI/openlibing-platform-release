@@ -1,0 +1,38 @@
+package com.openlibing.platformrelease.common.utils;
+
+import com.openlibing.platformrelease.common.exception.CryptoException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.security.InvalidKeyException;
+import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
+
+
+public class HmacUtil {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(HmacUtil.class);
+
+    public static String getBase64HmacSHA256(String key, String message) throws CryptoException {
+        byte[] hash = getBytesHmacSHA256(key, message);
+        return Base64.getEncoder().encodeToString(hash);
+    }
+
+    public static byte[] getBytesHmacSHA256(String key, String message) throws CryptoException {
+        if (key == null || message == null) {
+            throw new CryptoException("key or message is null when using HmacSHA256 algorithm");
+        }
+        try {
+            Mac hmac = Mac.getInstance("HmacSHA256");
+            SecretKeySpec secretKey = new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+            hmac.init(secretKey);
+            return hmac.doFinal(message.getBytes(StandardCharsets.UTF_8));
+        } catch (NoSuchAlgorithmException | InvalidKeyException | IllegalArgumentException e) {
+            LOGGER.error("HmacSHA256 algorithm error，message: {}", e.getMessage());
+            throw new CryptoException("HmacSHA256 algorithm error");
+        }
+    }
+}

@@ -151,6 +151,10 @@ RUN  adduser $USER_NAME && \
     mkdir -p /opt/app/openlibing/str && \
     mkdir -p /opt/app/openlibing/rasp/runtime && \
     mkdir -p /opt/app/openlibing/scan && \
+    mkdir -p /opt/app/openlibing/vss/scan/ && \
+    mkdir -p /opt/app/openlibing/lts_vss/rpm_temp/ && \
+    mkdir -p /opt/app/openlibing/virus/scan/ && \
+    mkdir -p /opt/app/openlibing/verify/scan/ && \
     # 设置容器用户
     chown -R $USER_NAME:$GROUP_NAME /opt && \
     mkdir -p /var/logs/openlibing-platform-release && \

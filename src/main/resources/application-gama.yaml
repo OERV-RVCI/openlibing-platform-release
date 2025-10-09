@@ -1,0 +1,5 @@
+apollo:
+  meta: http://apollo-config.openlibing-gama.svc.cluster.local:8081
+  bootstrap:
+    namespaces: application,platform-release
+    enabled: true

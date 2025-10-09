@@ -1,0 +1,32 @@
+package com.openlibing.platformrelease.openeuler.controller;
+
+import com.openlibing.platformrelease.openeuler.delegate.ExternalinterfaceDelegate;
+import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
+import com.openlibing.platformrelease.openeuler.entity.model.CallbackResultModel;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/publish/externalInterface")
+public class ExternalinterfaceController {
+
+    @Autowired
+    private ExternalinterfaceDelegate userExternalinterfaceDelegate;
+
+    @RequestMapping(value = "/queryReleaseVersion", method = RequestMethod.POST)
+    public MultiResponse queryReleaseVersion(){
+
+        return userExternalinterfaceDelegate.queryReleaseVersion();
+    }
+
+
+    @RequestMapping(value = "/saveCveCallbackResult", method = RequestMethod.POST)
+    public MultiResponse saveCveCallbackResult( @RequestBody CallbackResultModel callbackResultModel){
+
+        return userExternalinterfaceDelegate.saveCveCallbackResult(callbackResultModel);
+    }
+
+}

@@ -29,5 +29,14 @@ management:
       enabled: true
 
 mybatis:
-  mapper-locations: classpath:mapper/*.xml
-  type-aliases-package: com.openlibing.business.dto,com.openlibing.business.vo
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: com.openlibing.platformrelease.business.dto,com.openlibing.platformrelease.business.vo,com.openlibing.platformrelease.openeuler.entity
+
+# Feign客户端超时配置
+feign:
+  client:
+    config:
+      default:
+        connect-timeout: 5000
+        read-timeout: 30000
+
