@@ -1607,22 +1607,22 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
         byte[] bulletin = fileDownloadDelegate.buildOpenEulerPublishBulletin(reviewInfo);
         // 版本发布评审详情
         byte[] reviewDetail = fileDownloadDelegate.buildOpenEulerReviewDetail(reviewInfo);
-        ArchiveInfoPO archiveInfo = new ArchiveInfoPO();
-        archiveInfo.setArchiveId(reviewInfo.getId());
+        ArchiveInfoPO archiveInfoPO = new ArchiveInfoPO();
+        archiveInfoPO.setArchiveId(reviewInfo.getId());
         String versionNum = reviewInfo.getVersionNum();
-        archiveInfo.setVersionNum(versionNum);
-        archiveInfo.setReviewDetail(reviewDetail);
-        archiveInfo.setBulletin(bulletin);
-        archiveInfo.setBranch(params.get("branch").toString().trim());
-        archiveInfo.setOwner(params.get("owner").toString().trim());
+        archiveInfoPO.setVersionNum(versionNum);
+        archiveInfoPO.setReviewDetail(reviewDetail);
+        archiveInfoPO.setBulletin(bulletin);
+        archiveInfoPO.setBranch(params.get("branch").toString().trim());
+        archiveInfoPO.setOwner(params.get("owner").toString().trim());
         String GiteeUploadAccessToken = SecurityManagerUtil.decrypt(params.get("giteeUploadAccessToken").toString().trim());
-        archiveInfo.setGiteeUploadAccessToken(GiteeUploadAccessToken);
-        archiveInfo.setRepoName(params.get("repoName").toString().trim());
+        archiveInfoPO.setGiteeUploadAccessToken(GiteeUploadAccessToken);
+        archiveInfoPO.setRepoName(params.get("repoName").toString().trim());
         String basePath = params.get("filePath")
                 + versionNum.split("_")[0] + "/upload/" + versionNum.split("_")[1];
-        archiveInfo.setBulletinArchivePath(basePath + "/announcement/");
-        archiveInfo.setReviewArchivePath(basePath + "/release/");
-        return archiveInfo;
+        archiveInfoPO.setBulletinArchivePath(basePath + "/announcement/");
+        archiveInfoPO.setReviewArchivePath(basePath + "/release/");
+        return archiveInfoPO;
     }
 
     /**
