@@ -11,7 +11,7 @@ import org.springframework.context.annotation.ComponentScan;
 @SpringBootApplication
 @EnableApolloConfig
 @EnableFeignClients
-@MapperScan({"com.openlibing.platformrelease.business.mapper"})
+@MapperScan({"com.openlibing.platformrelease.business.mapper", "com.openlibing.platformrelease.openeuler.mapper"})
 @ComponentScan(basePackages = {"com.openlibing"})
 public class OpenLiBingPlatformReleaseApplication {
     public OpenLiBingPlatformReleaseApplication() {
