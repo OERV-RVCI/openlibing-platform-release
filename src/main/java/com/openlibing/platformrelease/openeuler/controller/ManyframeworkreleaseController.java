@@ -113,9 +113,9 @@ public class ManyframeworkreleaseController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/queryCveAndBugfix", method = RequestMethod.POST)
-    public MultiResponse queryCveAndBugfix( @RequestBody @Validated ManyFrameworkCveAndBugfixModel manyFrameworkCveAndBugfixModel){
+    public MultiResponse queryCveAndBugfix( @RequestBody @Validated ManyFrameworkCveAndBugfixModel manyFrameworkCveAndBugfixModel, @RequestParam(value = "userId", required = true) String userId){
 
-        return userManyframeworkreleaseDelegate.queryCveAndBugfix(manyFrameworkCveAndBugfixModel);
+        return userManyframeworkreleaseDelegate.queryCveAndBugfix(manyFrameworkCveAndBugfixModel, userId);
     }
 
     /**
