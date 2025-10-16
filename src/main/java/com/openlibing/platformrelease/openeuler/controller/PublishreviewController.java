@@ -22,7 +22,7 @@ public class PublishreviewController {
      * @return 评审领域
      */
     @RequestMapping(value = "/getPublishReviewField/{projectId}", method = RequestMethod.GET)
-    public MultiResponse getPublishReviewField( @PathVariable("projectId") String projectId){
+    public MultiResponse getPublishReviewField( @PathVariable("projectId") String projectId, @RequestParam(value = "userId", required = false) String userId){
 
         return userPublishreviewDelegate.getPublishReviewField(projectId);
     }
@@ -34,7 +34,7 @@ public class PublishreviewController {
      * @return ID
      */
     @RequestMapping(value = "/addPublishReviewField", method = RequestMethod.POST)
-    public MultiResponse addPublishReviewField( @RequestBody @Validated(CommonGroups.addData.class) ReviewFieldWriteModel fieldModel){
+    public MultiResponse addPublishReviewField( @RequestBody @Validated(CommonGroups.addData.class) ReviewFieldWriteModel fieldModel, @RequestParam(value = "userId", required = false) String userId){
 
         return userPublishreviewDelegate.addPublishReviewField(fieldModel);
     }
@@ -45,7 +45,7 @@ public class PublishreviewController {
      * @return ID
      */
     @RequestMapping(value = "/modifyPublishReviewField", method = RequestMethod.POST)
-    public MultiResponse modifyPublishReviewField( @RequestBody @Validated(CommonGroups.updateData.class) ReviewFieldWriteModel fieldModel){
+    public MultiResponse modifyPublishReviewField( @RequestBody @Validated(CommonGroups.updateData.class) ReviewFieldWriteModel fieldModel, @RequestParam(value = "userId", required = false) String userId){
 
         return userPublishreviewDelegate.modifyPublishReviewField(fieldModel);
     }
@@ -57,7 +57,7 @@ public class PublishreviewController {
      * @return ID
      */
     @RequestMapping(value = "/deletePublishReviewField/{fieldId}", method = RequestMethod.GET)
-    public MultiResponse deletePublishReviewField( @PathVariable("fieldId") String fieldId){
+    public MultiResponse deletePublishReviewField( @PathVariable("fieldId") String fieldId, @RequestParam(value = "userId", required = false) String userId){
 
         return userPublishreviewDelegate.deletePublishReviewField(fieldId);
     }
@@ -69,7 +69,7 @@ public class PublishreviewController {
      * @return 评审项
      */
     @RequestMapping(value = "/getPublishReviewFieldItems", method = RequestMethod.POST)
-    public MultiResponse getPublishReviewFieldItems( @RequestBody @Validated(CommonGroups.queryData.class) ReviewFieldItemWriteModel queryInfo){
+    public MultiResponse getPublishReviewFieldItems( @RequestBody @Validated(CommonGroups.queryData.class) ReviewFieldItemWriteModel queryInfo, @RequestParam(value = "userId", required = false) String userId){
 
         return userPublishreviewDelegate.getPublishReviewFieldItems(queryInfo);
     }
@@ -81,7 +81,7 @@ public class PublishreviewController {
      * @return ID
      */
     @RequestMapping(value = "/addPublishReviewFieldItem", method = RequestMethod.POST)
-    public MultiResponse addPublishReviewFieldItem( @RequestBody @Validated(CommonGroups.addData.class) ReviewFieldItemWriteModel itemModel){
+    public MultiResponse addPublishReviewFieldItem( @RequestBody @Validated(CommonGroups.addData.class) ReviewFieldItemWriteModel itemModel, @RequestParam(value = "userId", required = false) String userId){
 
         return userPublishreviewDelegate.addPublishReviewFieldItem(itemModel);
     }
@@ -93,7 +93,7 @@ public class PublishreviewController {
      * @return ID
      */
     @RequestMapping(value = "/modifyPublishReviewFieldItem", method = RequestMethod.POST)
-    public MultiResponse modifyPublishReviewFieldItem( @RequestBody @Validated(CommonGroups.updateData.class) ReviewFieldItemWriteModel itemModel){
+    public MultiResponse modifyPublishReviewFieldItem( @RequestBody @Validated(CommonGroups.updateData.class) ReviewFieldItemWriteModel itemModel, @RequestParam(value = "userId", required = false) String userId){
 
         return userPublishreviewDelegate.modifyPublishReviewFieldItem(itemModel);
     }
@@ -105,7 +105,7 @@ public class PublishreviewController {
      * @return ID
      */
     @RequestMapping(value = "/deleteFieldItem", method = RequestMethod.POST)
-    public MultiResponse deleteFieldItem( @RequestParam(value = "fieldItemId", required = true) String fieldItemId){
+    public MultiResponse deleteFieldItem( @RequestParam(value = "fieldItemId", required = true) String fieldItemId, @RequestParam(value = "userId", required = false) String userId){
 
         return userPublishreviewDelegate.deleteFieldItem(fieldItemId);
     }
@@ -184,7 +184,7 @@ public class PublishreviewController {
      * @return 发布领域、评审项
      */
     @RequestMapping(value = "/getFieldItemByVersionTypeAndProjectId", method = RequestMethod.POST)
-    public MultiResponse getFieldItemByVersionTypeAndProjectId( @RequestParam(value = "versionType", required = true) String versionType, @RequestParam(value = "projectId", required = true) String projectId){
+    public MultiResponse getFieldItemByVersionTypeAndProjectId( @RequestParam(value = "versionType", required = true) String versionType, @RequestParam(value = "projectId", required = true) String projectId, @RequestParam(value = "userId", required = false) String userId){
 
         return userPublishreviewDelegate.getFieldItemByVersionTypeAndProjectId(versionType, projectId);
     }
@@ -197,7 +197,7 @@ public class PublishreviewController {
      * @return 评审领域、评审项
      */
     @RequestMapping(value = "/updateReviewFieldInReview", method = RequestMethod.POST)
-    public MultiResponse updateReviewFieldInReview( @RequestBody ReviewItemModel reviewItem){
+    public MultiResponse updateReviewFieldInReview( @RequestBody ReviewItemModel reviewItem, @RequestParam(value = "userId", required = false) String userId){
 
         return userPublishreviewDelegate.updateReviewFieldInReview(reviewItem);
     }
@@ -210,7 +210,7 @@ public class PublishreviewController {
      * @return 版本号
      */
     @RequestMapping(value = "/getPublishFiles/{projectId}", method = RequestMethod.POST)
-    public MultiResponse getPublishFiles(@RequestBody FileFromRepoModel fileFromRepoModel, @PathVariable("projectId") String projectId){
+    public MultiResponse getPublishFiles(@RequestBody FileFromRepoModel fileFromRepoModel, @PathVariable("projectId") String projectId, @RequestParam(value = "userId", required = false) String userId){
 
         return userPublishreviewDelegate.getPublishFiles(fileFromRepoModel, projectId);
     }
@@ -222,7 +222,7 @@ public class PublishreviewController {
      * @return 历史
      */
     @RequestMapping(value = "/queryReviewHistory", method = RequestMethod.GET)
-    public MultiResponse queryReviewHistory( @RequestParam(value = "reviewId", required = true) String reviewId){
+    public MultiResponse queryReviewHistory( @RequestParam(value = "reviewId", required = true) String reviewId, @RequestParam(value = "userId", required = false) String userId){
 
         return userPublishreviewDelegate.queryReviewHistory(reviewId);
     }
@@ -247,7 +247,7 @@ public class PublishreviewController {
      * @return CVE和Bugfix列表
      */
     @RequestMapping(value = "/queryCveAndBugfix", method = RequestMethod.POST)
-    public MultiResponse queryCveAndBugfix( @RequestBody CveAndBugfixModel cveAndBugfixModel){
+    public MultiResponse queryCveAndBugfix( @RequestBody CveAndBugfixModel cveAndBugfixModel, @RequestParam(value = "userId", required = false) String userId){
 
         return userPublishreviewDelegate.queryCveAndBugfix(cveAndBugfixModel);
     }
@@ -312,7 +312,7 @@ public class PublishreviewController {
      * @return 评审专家
      */
     @RequestMapping(value = "/getReviewExperts", method = RequestMethod.POST)
-    public MultiResponse getReviewExperts( @RequestParam(value = "projectName", required = true) String projectName){
+    public MultiResponse getReviewExperts( @RequestParam(value = "projectName", required = true) String projectName, @RequestParam(value = "userId", required = false) String userId){
 
         return userPublishreviewDelegate.getReviewExperts(projectName);
     }

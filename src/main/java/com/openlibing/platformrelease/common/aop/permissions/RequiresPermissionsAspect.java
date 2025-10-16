@@ -78,6 +78,11 @@ public class RequiresPermissionsAspect {
             }
         }
 
+        Boolean isAdmin = releaseReviewDao.isAdmin(userId);
+        if (isAdmin) {
+            return joinPoint.proceed();
+        }
+
         Boolean hasPermissions = releaseReviewDao.queryHasPermissions(userId, projectId, requiresPermissions.role());
 
         if (!hasPermissions) {
