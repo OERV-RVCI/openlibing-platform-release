@@ -87,7 +87,7 @@ public class ReleaseconfigurationController {
      * @return 软件包名称管理
      */
     @RequestMapping(value = "/querySoftwareRelationModel", method = RequestMethod.POST)
-    public MultiResponse querySoftwareRelationModel( @RequestBody @Validated SoftwareRelationQueryModel queryModel){
+    public MultiResponse querySoftwareRelationModel( @RequestBody @Validated SoftwareRelationQueryModel queryModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userReleaseconfigurationDelegate.querySoftwareRelationModel(queryModel);
     }
@@ -135,7 +135,7 @@ public class ReleaseconfigurationController {
      * @return 软件包repo源
      */
     @RequestMapping(value = "/querySoftwareRepoManage", method = RequestMethod.POST)
-    public MultiResponse querySoftwareRepoManage( @RequestBody @Validated(CommonGroups.queryData.class) SoftwareRepoManageModel queryModel){
+    public MultiResponse querySoftwareRepoManage( @RequestBody @Validated(CommonGroups.queryData.class) SoftwareRepoManageModel queryModel, @RequestParam(value = "userId", required = true) String userId){
 
         return userReleaseconfigurationDelegate.querySoftwareRepoManage(queryModel);
     }

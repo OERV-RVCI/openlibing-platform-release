@@ -437,7 +437,7 @@ public class ManyframeworkreleaseDelegateImpl implements ManyframeworkreleaseDel
      * @return MultiResponse
      */
     @Override
-    public MultiResponse queryCveAndBugfix(ManyFrameworkCveAndBugfixModel manyFrameworkCveAndBugfixModel) {
+    public MultiResponse queryCveAndBugfix(ManyFrameworkCveAndBugfixModel manyFrameworkCveAndBugfixModel, String userId) {
         String manyFrameworkReviewId = manyFrameworkCveAndBugfixModel.getManyFrameworkReviewId();
 
         Criteria criteria = new Criteria();

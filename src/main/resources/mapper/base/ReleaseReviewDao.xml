@@ -120,6 +120,15 @@
         )
     </select>
 
+
+    <select id="isAdmin" resultType="java.lang.Boolean" parameterType="java.lang.String">
+        select EXISTS(
+        select 1
+        from user_role_info
+        where user_id = #{userId} and role = 'admin'
+        )
+    </select>
+
     <select id="queryUserRole" resultType="java.lang.String">
         select
             role
