@@ -22,7 +22,7 @@ public class OpeneulerjenkinsController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/scheduledQueryCveList", method = RequestMethod.POST)
-    public MultiResponse scheduledQueryCveList( @RequestParam(value = "reviewId", required = true) String reviewId){
+    public MultiResponse scheduledQueryCveList( @RequestParam(value = "reviewId", required = true) String reviewId, @RequestParam(value = "userId", required = true) String userId){
 
         return userOpeneulerjenkinsDelegate.scheduledQueryCveList(reviewId);
     }
@@ -34,7 +34,7 @@ public class OpeneulerjenkinsController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/querySoftwareList", method = RequestMethod.GET)
-    public MultiResponse querySoftwareList( @RequestParam(value = "reviewId", required = true) String reviewId){
+    public MultiResponse querySoftwareList( @RequestParam(value = "reviewId", required = true) String reviewId, @RequestParam(value = "userId", required = true) String userId){
 
         return userOpeneulerjenkinsDelegate.querySoftwareList(reviewId);
     }
@@ -101,7 +101,7 @@ public class OpeneulerjenkinsController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/scheduledQueryCheckVersionsResult", method = RequestMethod.POST)
-    public MultiResponse scheduledQueryCheckVersionsResult( @RequestParam(value = "reviewId", required = true) String reviewId){
+    public MultiResponse scheduledQueryCheckVersionsResult( @RequestParam(value = "reviewId", required = true) String reviewId, @RequestParam(value = "userId", required = true) String userId){
 
         return userOpeneulerjenkinsDelegate.scheduledQueryCheckVersionsResult(reviewId);
     }
@@ -141,7 +141,7 @@ public class OpeneulerjenkinsController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/scheduledTestRepoResult", method = RequestMethod.POST)
-    public MultiResponse scheduledTestRepoResult( @RequestParam(value = "reviewId", required = true) String reviewId){
+    public MultiResponse scheduledTestRepoResult( @RequestParam(value = "reviewId", required = true) String reviewId, @RequestParam(value = "userId", required = true) String userId){
 
         return userOpeneulerjenkinsDelegate.scheduledTestRepoResult(reviewId);
     }
@@ -180,7 +180,7 @@ public class OpeneulerjenkinsController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/queryVirusScanDetails", method = RequestMethod.POST)
-    public MultiResponse queryVirusScanDetails( @RequestParam(value = "reviewId", required = true) String reviewId, @RequestParam(value = "type", required = true) String type){
+    public MultiResponse queryVirusScanDetails( @RequestParam(value = "reviewId", required = true) String reviewId, @RequestParam(value = "type", required = true) String type, @RequestParam(value = "userId", required = true) String userId){
 
         return userOpeneulerjenkinsDelegate.queryVirusScanDetails(reviewId, type);
     }

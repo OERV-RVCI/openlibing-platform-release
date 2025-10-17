@@ -19,7 +19,7 @@ public interface ManyframeworkreleaseDelegate {
 
     MultiResponse queryCveAndBugfixHeader(ManyFrameworkCveAndBugfixHeaderModel queryModel, String userId);
 
-    MultiResponse queryCveAndBugfix(ManyFrameworkCveAndBugfixModel manyFrameworkCveAndBugfixModel);
+    MultiResponse queryCveAndBugfix(ManyFrameworkCveAndBugfixModel manyFrameworkCveAndBugfixModel, String userId);
 
     MultiResponse operateTestingRepo(ManyFrameworkJenkinsQuery manyFrameworkJenkinsQuery, String userId);
 

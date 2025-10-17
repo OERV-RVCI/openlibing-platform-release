@@ -88,7 +88,7 @@ public class LtsconfigController {
      * @return 响应实体对象
      */
     @RequestMapping(value = "/manualSyncIssueOwnerList", method = RequestMethod.POST)
-    public MultiResponse manualSyncIssueOwnerList(){
+    public MultiResponse manualSyncIssueOwnerList(@RequestParam(value = "userId", required = true) String userId){
 
         return userLtsconfigDelegate.manualSyncIssueOwnerList();
     }

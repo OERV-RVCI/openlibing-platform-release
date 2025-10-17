@@ -50,6 +50,8 @@ public interface ReleaseReviewDao extends BaseMapper<ReleaseReviewEntity> {
                                 @Param("projectId") String projectId,
                                 @Param("role") String role);
 
+    Boolean isAdmin(@Param("userId") String userId);
+
     List<String> queryUserRole(@Param("userId") String userId,
                                @Param("repoId") Integer repoId,
                                @Param("projectId") String projectId);
