@@ -43,6 +43,17 @@ public class LtsConfigOperation {
     }
 
     /**
+     * 根据id查询LTS版本领域评审项
+     *
+     * @param sigMemberId sigId
+     * @return sig成员信息
+     */
+    public LtsIssueOwnerModel queryLtsIssueOwnerById(String id) {
+        Query query = Query.query(Criteria.where("_id").is(id));
+        return mongoTemplate.findOne(query, LtsIssueOwnerModel.class, LtsReviewCollectionName.LTS_ISSUE_OWNER);
+    }
+
+    /**
      * 保存lts issue责任人信息
      * @param ltsIssueOwnerModel issue责任人信息
      * @return issue责任人信息

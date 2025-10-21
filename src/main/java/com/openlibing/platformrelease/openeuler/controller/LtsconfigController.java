@@ -1,5 +1,6 @@
 package com.openlibing.platformrelease.openeuler.controller;
 
+import com.openlibing.common.aspect.logapi.LogApi;
 import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import com.openlibing.platformrelease.openeuler.delegate.LtsconfigDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
@@ -9,6 +10,8 @@ import com.openlibing.platformrelease.openeuler.entity.model.lts.QueryLtsIssueOw
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+
+import static com.openlibing.platformrelease.common.constants.OpenEulerLogOperationAndModule.*;
 
 @RestController
 @RequestMapping("/publish/ltsConfig")
@@ -37,6 +40,8 @@ public class LtsconfigController {
      * @param userId             操作用户id
      * @return 响应实体对象
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_LTS_CONFIG, operation =
+            ADD_LTS_ISSUE_OWNER)
     @RequestMapping(value = "/addLtsIssueOwner", method = RequestMethod.POST)
     public MultiResponse addLtsIssueOwner(@RequestBody @Validated(CommonGroups.addData.class) LtsIssueOwnerModel ltsIssueOwnerModel, @RequestParam(value = "userId", required = true) String userId){
 
@@ -50,6 +55,8 @@ public class LtsconfigController {
      * @param userId             操作用户id
      * @return MultiResponse
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_LTS_CONFIG, operation =
+            UPDATE_LTS_ISSUE_OWNER)
     @RequestMapping(value = "/modifyLtsIssueOwner", method = RequestMethod.POST)
     public MultiResponse modifyLtsIssueOwner( @RequestBody @Validated(CommonGroups.updateData.class) LtsIssueOwnerModel ltsIssueOwnerModel, @RequestParam(value = "userId", required = true) String userId){
 
@@ -63,6 +70,8 @@ public class LtsconfigController {
      * @param userId 操作用户id
      * @return MultiResponse
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_LTS_CONFIG, operation =
+            DELETE_LTS_ISSUE_OWNER)
     @RequestMapping(value = "/deleteIssueOwnerInfoById", method = RequestMethod.POST)
     public MultiResponse deleteIssueOwnerInfoById( @RequestParam(value = "id", required = true) String id, @RequestParam(value = "userId", required = true) String userId){
 

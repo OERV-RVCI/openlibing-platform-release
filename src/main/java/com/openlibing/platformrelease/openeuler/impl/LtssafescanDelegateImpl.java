@@ -430,10 +430,10 @@ public class LtssafescanDelegateImpl implements LtssafescanDelegate {
      */
     @Override
     public MultiResponse queryRoundScanDetails(String roundId, String userId) {
-        return getRoundScanDetails(roundId, userId, true);
+        return getRoundScanDetails(roundId, true);
     }
 
-    public MultiResponse getRoundScanDetails(String roundId, String userId, Boolean queryBinaryVulnerabilitySummary) {
+    public MultiResponse getRoundScanDetails(String roundId, Boolean queryBinaryVulnerabilitySummary) {
         // 查询扫描
         LtsReviewRoundScanModel scanRoundModel = ltsSafeScanOperation.queryLtsReviewRoundScanDetails(roundId);
         if (ObjectUtils.isEmpty(scanRoundModel)) {

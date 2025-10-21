@@ -114,7 +114,7 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
             }
             // 保存操作记录
             this.saveAtTestResultHistory(ltsAtTestResultModelList, ltsAtTestResultModels.getRoundId(), userId);
-            return new MultiResponse().code(200).message("success");
+            return new MultiResponse().code(200).message("success").result(ltsAtTestResultModels.getRoundId());
         } catch (BusinessException e) {
             return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
         }
@@ -205,50 +205,62 @@ public class LtsreviewitemDelegateImpl implements LtsreviewitemDelegate {
      */
     @Override
     public MultiResponse queryAtTestResultList(String roundId, String userId) {
+        List<LtsAtTestResultVo> ltsAtTestResultVoList = getAtTestResultList(roundId);
+        return new MultiResponse().code(200).message("success").result(ltsAtTestResultVoList);
+    }
+
+    public List<LtsAtTestResultVo> getAtTestResultList(String roundId) {
+        List<LtsAtTestResultVo> ltsAtTestResultVoList = new ArrayList<>();
         try {
-            Criteria roundCriteria = new Criteria();
-            roundCriteria.and("id").is(roundId);
+            // 获取轮次信息
+            Criteria roundCriteria = new Criteria().and("id").is(roundId);
             List<LtsReviewRoundModel> ltsReviewRoundModels = ltsReviewItemOperation.queryReviewRoundList(Query.query(roundCriteria));
             if (ltsReviewRoundModels.size() != 1) {
                 throw new BusinessException("获取轮次信息异常", 400);
             }
             String reviewId = ltsReviewRoundModels.get(0).getReviewId();
-            Criteria reviewCriteria = new Criteria();
-            reviewCriteria.and("id").is(reviewId);
+
+            // 获取评审项信息
+            Criteria reviewCriteria = new Criteria().and("id").is(reviewId);
             List<LtsReviewItems> ltsReviewItems = ltsReviewItemOperation.queryReviewItemList(Query.query(reviewCriteria));
             if (ltsReviewItems.size() != 1) {
                 throw new BusinessException("获取评审项信息异常", 400);
             }
-            String reviewName = ltsReviewItems.get(0).getReviewName();
-            String versionNumber = reviewName.substring(10);
+            String versionNumber = ltsReviewItems.get(0).getReviewName().substring(10);
 
-            Query query = new Query();
-            query.with(Sort.by(Sort.Direction.ASC, "sortFlag"));
+            // 获取AT测试配置列表
+            Query query = new Query().with(Sort.by(Sort.Direction.ASC, "sortFlag"));
             List<LtsAtTestConfigModel> ltsAtTestConfigModels = ltsReviewItemOperation.queryAtTestConfigList(query);
-            Criteria criteria = new Criteria();
-            criteria.and("roundId").is(roundId);
+
+            // 获取AT测试结果并映射
+            Criteria criteria = new Criteria().and("roundId").is(roundId);
             List<LtsAtTestResultModel> ltsAtTestResultModels = ltsReviewItemOperation.queryAtTestResultList(Query.query(criteria));
-            Map<String, LtsAtTestResultModel> ltsAtTestResultMap = ltsAtTestResultModels.stream().collect(Collectors.toMap(LtsAtTestResultModel::getTestSuiteId, Function.identity()));
+            Map<String, LtsAtTestResultModel> ltsAtTestResultMap = ltsAtTestResultModels.stream()
+                    .collect(Collectors.toMap(LtsAtTestResultModel::getTestSuiteId, Function.identity()));
+
+            // 合并测试结果和配置
             for (LtsAtTestConfigModel ltsAtTestConfigModel : ltsAtTestConfigModels) {
                 LtsAtTestResultModel ltsAtTestResult = ltsAtTestResultMap.get(ltsAtTestConfigModel.getId());
                 if (ltsAtTestResult != null) {
                     ltsAtTestConfigModel.setArrch64Status(ltsAtTestResult.getArrch64Status());
                     ltsAtTestConfigModel.setX8664Status(ltsAtTestResult.getX8664Status());
                 }
-            }
-            List<LtsAtTestResultVo> ltsAtTestResultVoList = new ArrayList<>();
-            for (LtsAtTestConfigModel ltsAtTestConfigModel : ltsAtTestConfigModels) {
+
+                // 替换RELEASE-NUMBER为versionNumber
                 if (ltsAtTestConfigModel.getTestSuiteName().contains("RELEASE-NUMBER")) {
-                    String replaceTestSuiteName = ltsAtTestConfigModel.getTestSuiteName().replace("RELEASE-NUMBER", versionNumber);
-                    ltsAtTestConfigModel.setTestSuiteName(replaceTestSuiteName);
+                    ltsAtTestConfigModel.setTestSuiteName(ltsAtTestConfigModel.getTestSuiteName()
+                            .replace("RELEASE-NUMBER", versionNumber));
                 }
+
+                // 转换为LtsAtTestResultVo并添加到列表
                 LtsAtTestResultVo ltsAtTestResultVo = new LtsAtTestResultVo();
                 BeanUtils.copyProperties(ltsAtTestConfigModel, ltsAtTestResultVo);
                 ltsAtTestResultVoList.add(ltsAtTestResultVo);
             }
-            return new MultiResponse().code(200).message("success").result(ltsAtTestResultVoList);
-        } catch (BusinessException e) {
-            return new MultiResponse().message(e.getErrorMessage()).code(e.getCode());
+
+            return ltsAtTestResultVoList;
+        } catch (Exception e) {
+            return ltsAtTestResultVoList;
         }
     }
 

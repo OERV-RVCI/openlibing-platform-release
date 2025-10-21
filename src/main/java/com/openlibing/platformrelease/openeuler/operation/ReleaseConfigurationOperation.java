@@ -38,11 +38,6 @@ public class ReleaseConfigurationOperation {
                 PublishReviewCollectionName.RELEASE_VERSION_INFO);
     }
 
-    public List<Map> queryReleaseVersionInfoMap(Query query) {
-        return mongoTemplate.find(query, Map.class,
-                PublishReviewCollectionName.RELEASE_VERSION_INFO);
-    }
-
     public Map queryReleaseVersionInfoById(String id) {
         Criteria criteria = new Criteria();
         criteria.and("_id").is(id);
@@ -196,6 +191,17 @@ public class ReleaseConfigurationOperation {
      */
     public List<SoftwareRepoManageModel> querySoftwareRepoManage(Query query) {
         return mongoTemplate.find(query, SoftwareRepoManageModel.class,
+                PublishReviewCollectionName.SOFTWARE_REPO_MANAGE);
+    }
+
+    /**
+     * 查询软件包仓库管理
+     */
+    public SoftwareRepoManageModel querySoftwareRepoManageById(String id) {
+        Criteria criteria = new Criteria();
+        criteria.and("_id").is(id);
+        Query query = Query.query(criteria);
+        return mongoTemplate.findOne(query, SoftwareRepoManageModel.class,
                 PublishReviewCollectionName.SOFTWARE_REPO_MANAGE);
     }
 
