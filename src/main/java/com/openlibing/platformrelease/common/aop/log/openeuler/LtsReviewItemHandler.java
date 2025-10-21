@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import static com.openlibing.platformrelease.common.constants.OpenEulerLogOperationAndModule.OPERATION_MODULE_LTS_ROUND;
+import static com.openlibing.platformrelease.common.constants.OpenEulerLogOperationAndModule.OPERATION_MODULE_LTS_REVIEW_ITEM;
 
 /**
  * Description: 日志切面处理类-lts发布评审模块
@@ -47,7 +47,7 @@ public class LtsReviewItemHandler extends AbstractLogHandler {
         // 从applicationContext中获取LogApiAspect bean
         LoggerAspect logApiAspect = applicationContext.getBean(LoggerAspect.class);
         // 将GroupHandler添加到logHandlerMap中
-        logApiAspect.registerLogHandler(OPERATION_MODULE_LTS_ROUND, this);
+        logApiAspect.registerLogHandler(OPERATION_MODULE_LTS_REVIEW_ITEM, this);
     }
 
     /**
@@ -94,7 +94,7 @@ public class LtsReviewItemHandler extends AbstractLogHandler {
             logsDetailVO.setIsDetail("true");
             String remark = "提交AT测试结果";
             logsDetailVO.setRemark(remark);
-            logsDetailVO.setOldData("");
+            logsDetailVO.setOldData(oldDataJsonString);
             if (!ObjectUtils.isEmpty(resultMap.get("result"))) {
                 List<LtsAtTestResultVo> newEntity = ltsreviewitemDelegateImpl.getAtTestResultList(resultMap.get("result").toString());
                 logsDetailVO.setNewData(JSON.toJSONString(newEntity));

@@ -111,8 +111,8 @@ public class ManyFrameworkHandler extends AbstractLogHandler {
             logsDetailVO.setOldData("");
             if (!ObjectUtils.isEmpty(resultMap.get("result"))) {
                 String ids = resultMap.get("result").toString();
-                List<String> idList = Arrays.stream(ids.split(","))
-                        .toList();
+                List<String> idList = JSON.parseArray(ids, String.class);
+
                 List<ManyFrameworkReviewsModel> oldEntityList = new ArrayList<>();
                 for (String id : idList) {
                     ManyFrameworkReviewsModel oldEntity = manyFrameworkReleaseOperation.queryManyFrameworkReviewsById(id);

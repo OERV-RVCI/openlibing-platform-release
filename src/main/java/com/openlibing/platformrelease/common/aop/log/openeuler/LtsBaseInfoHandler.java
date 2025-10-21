@@ -104,7 +104,7 @@ public class LtsBaseInfoHandler extends AbstractLogHandler {
         }
         // lts发布设置-修改sig组成员
         else if (OpenEulerLogOperationAndModule.UPDATE_LTS_REVIEW_SIG_MEMBER.equals(operation)) {
-            if (paramsMap.get("ltsReviewSigMemberModel") instanceof LtsReviewSigMemberModel dto) {
+            if (paramsMap.get("ltsReviewSigModel") instanceof LtsReviewSigMemberModel dto) {
                 LtsReviewSigMemberModel oldEntity = ltsBaseInfoOperation.queryLtsReviewSigMemberById(dto.getId());
                 return JSON.toJSONString(oldEntity);
             }
