@@ -233,7 +233,7 @@ public class PublishReviewHandler extends AbstractLogHandler {
                     ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(id);
                     ReviewItemModel reviewItem = new ReviewItemModel();
                     reviewItem.setReviewInfo(reviewInfo);
-                    reviewItem.setReviewFields(publishreviewDelegateImpl.queryReviewFields(resultMap.get("result").toString()));
+                    reviewItem.setReviewFields(publishreviewDelegateImpl.queryReviewFields(id));
                     oldEntityList.add(reviewItem);
                 }
                 logsDetailVO.setNewData(JSON.toJSONString(oldEntityList));

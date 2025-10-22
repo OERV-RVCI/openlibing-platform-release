@@ -1912,20 +1912,20 @@ public class VssDelegateImpl {
                 return new MultiResponse().code(ProjectConstants.CommonNumber.ERROR_CODE).message("报告正在生成中，请稍后下载");
             }
             if (ProjectConstants.CommonNumber.NUMBER_ZERO.equals(isRescan) && Objects.isNull(childTask.get("old_excel_binary"))) {
-                return new MultiResponse().code(ProjectConstants.CommonNumber.ERROR_CODE).message("报告生成失败，请联系Majun人员确认");
+                return new MultiResponse().code(ProjectConstants.CommonNumber.ERROR_CODE).message("报告生成失败，请联系系统管理员确认");
             }
             if (ProjectConstants.CommonNumber.ONE.equals(isRescan) && Objects.isNull(childTask.get("new_excel_binary"))) {
-                return new MultiResponse().code(ProjectConstants.CommonNumber.ERROR_CODE).message("报告生成失败，请联系Majun人员确认");
+                return new MultiResponse().code(ProjectConstants.CommonNumber.ERROR_CODE).message("报告生成失败，请联系系统管理员确认");
             }
         } else {
             if (Objects.isNull(childTask.get("excelStatus")) || !"R".equals(childTask.get("excelStatus"))) {
                 return new MultiResponse().code(ProjectConstants.CommonNumber.ERROR_CODE).message("报告正在生成中，请稍后下载");
             }
             if (ProjectConstants.CommonNumber.NUMBER_ZERO.equals(isRescan) && Objects.isNull(childTask.get("oldExcelBinary"))) {
-                return new MultiResponse().code(ProjectConstants.CommonNumber.ERROR_CODE).message("报告生成失败，请联系Majun人员确认");
+                return new MultiResponse().code(ProjectConstants.CommonNumber.ERROR_CODE).message("报告生成失败，请联系系统管理员确认");
             }
             if (ProjectConstants.CommonNumber.ONE.equals(isRescan) && Objects.isNull(childTask.get("newExcelBinary"))) {
-                return new MultiResponse().code(ProjectConstants.CommonNumber.ERROR_CODE).message("报告生成失败，请联系Majun人员确认");
+                return new MultiResponse().code(ProjectConstants.CommonNumber.ERROR_CODE).message("报告生成失败，请联系系统管理员确认");
             }
         }
         return new MultiResponse().code(ProjectConstants.CommonNumber.SUCCESS_CODE).message("success");
