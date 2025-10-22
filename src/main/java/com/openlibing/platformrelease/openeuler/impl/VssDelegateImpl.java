@@ -1194,47 +1194,51 @@ public class VssDelegateImpl {
         // 生成文件编号
         String taskDirectory = dateFormat.format(new Date());
         String uuid = UUID.randomUUID().toString();
-        List<String> badUrl = downloadRpm(rpmUrl, taskDirectory + "/" + uuid);
-        if (!CollectionUtils.isEmpty(badUrl)) {
-            logger.error("下载失败的url:{}", badUrl); // 存在下载失败的rpm包
-        }
-        if (!CollectionUtils.isEmpty(badUrl)) {
-            List<String> downloadRpm = downloadRpm(badUrl, taskDirectory + "/" + uuid); // 重试一次下载
-            logger.info("下载重试再次失败链接：{}", downloadRpm);
-        }
-        // 打包文件
-        String folderPath = VSS_FILE_PATH + taskDirectory + "/" + uuid; // 文件夹路径
-        String zipFilePath = VSS_FILE_PATH + taskDirectory; // 压缩包保存路径
-        // 压缩文件
-        zipFolder(folderPath, zipFilePath, releaseVo.getVersion());
-        // 将压缩包进行上传
-        File zipFile = new File(zipFilePath);
-        // 创建扫描任务
-        String iamToken = getIamToken();
-        if (StringUtils.isBlank(iamToken)) {
-            logger.error("-------获取token失败---------");
-            String errorMessage = "上传任务失败，IAM认证获取失败";
-            cveVssScanOperation.updateReleaseCreateStatus(ProjectConstants.CveScanState.FAIL, cveScanVo.getId(), errorMessage);
-        }
-        int fileCount = getTaskCount(zipFile); // 获取任务个数
-        // 刷新任务个数
-        cveVssScanOperation.updateReleaseTaskCount(fileCount, cveScanVo.getId());
-        if (fileCount == 0) return; // 为0直接返回
-        // 上传并扫描多个任务
-        for (File file : zipFile.listFiles()) { // 前面已校验空
-            if (!file.isFile()) { // 如果为文件夹直接跳过
-                continue;
+        String zipFilePath = VSS_FILE_PATH + taskDirectory; // 提前定义，供finally块使用
+        File zipFile = new File(zipFilePath); // 提前定义，供finally块使用
+
+        try {
+            List<String> badUrl = downloadRpm(rpmUrl, taskDirectory + "/" + uuid);
+            if (!CollectionUtils.isEmpty(badUrl)) {
+                logger.error("下载失败的url:{}", badUrl); // 存在下载失败的rpm包
             }
-            try {
-                uploadAndCreateScanningTasks(cveScanVo, file, iamToken, zipFilePath);
-            } catch (IOException e) {
-                logger.error(file.getName() + "子任务任务扫描创建失败");
+            if (!CollectionUtils.isEmpty(badUrl)) {
+                List<String> downloadRpm = downloadRpm(badUrl, taskDirectory + "/" + uuid); // 重试一次下载
+                logger.info("下载重试再次失败链接：{}", downloadRpm);
             }
+            // 打包文件
+            String folderPath = VSS_FILE_PATH + taskDirectory + "/" + uuid; // 文件夹路径
+            // 压缩文件
+            zipFolder(folderPath, zipFilePath, releaseVo.getVersion());
+            // 将压缩包进行上传
+            // 创建扫描任务
+            String iamToken = getIamToken();
+            if (StringUtils.isBlank(iamToken)) {
+                logger.error("-------获取token失败---------");
+                String errorMessage = "上传任务失败，IAM认证获取失败";
+                cveVssScanOperation.updateReleaseCreateStatus(ProjectConstants.CveScanState.FAIL, cveScanVo.getId(), errorMessage);
+            }
+            int fileCount = getTaskCount(zipFile); // 获取任务个数
+            // 刷新任务个数
+            cveVssScanOperation.updateReleaseTaskCount(fileCount, cveScanVo.getId());
+            if (fileCount == 0) return; // 为0直接返回
+            // 上传并扫描多个任务
+            for (File file : zipFile.listFiles()) { // 前面已校验空
+                if (!file.isFile()) { // 如果为文件夹直接跳过
+                    continue;
+                }
+                try {
+                    uploadAndCreateScanningTasks(cveScanVo, file, iamToken, zipFilePath);
+                } catch (IOException e) {
+                    logger.error(file.getName() + "子任务任务扫描创建失败");
+                }
+            }
+            // 更改父任务的状态，变为扫描中
+            cveVssScanOperation.updateReleaseCreateStatus(ProjectConstants.CveScanState.SCAN, cveScanVo.getId(), "任务创建成功");
+        } finally {
+            // 删除文件及文件夹
+            deleteFolder(new File(zipFilePath));
         }
-        // 更改父任务的状态，变为扫描中
-        cveVssScanOperation.updateReleaseCreateStatus(ProjectConstants.CveScanState.SCAN, cveScanVo.getId(), "任务创建成功");
-        // 删除文件及文件夹
-        deleteFolder(new File(zipFilePath));
     }
 
     /**
