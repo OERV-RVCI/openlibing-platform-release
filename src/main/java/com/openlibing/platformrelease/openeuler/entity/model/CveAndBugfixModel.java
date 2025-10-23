@@ -1,5 +1,6 @@
 package com.openlibing.platformrelease.openeuler.entity.model;
 
+import com.alibaba.fastjson2.annotation.JSONField;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.math.BigDecimal;
@@ -10,6 +11,7 @@ public class CveAndBugfixModel   {
   private String id = null;
 
   @JsonProperty("cve")
+  @JSONField(name = "CVE")
   private String cve = null;
 
   @JsonProperty("issueId")
