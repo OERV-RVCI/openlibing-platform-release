@@ -1,5 +1,6 @@
 package com.openlibing.platformrelease.openeuler.controller;
 
+import com.openlibing.common.aspect.logapi.LogApi;
 import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import com.openlibing.platformrelease.openeuler.delegate.ReleaseconfigurationDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
@@ -7,6 +8,8 @@ import com.openlibing.platformrelease.openeuler.entity.model.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+
+import static com.openlibing.platformrelease.common.constants.OpenEulerLogOperationAndModule.*;
 
 /**
  * 发布配置
@@ -36,6 +39,8 @@ public class ReleaseconfigurationController {
      * @param userId 用户ID 
      * @return MultiResponse
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_RELEASE_CONFIG, operation =
+            ADD_RELEASE_VERSION)
     @RequestMapping(value = "/addReleaseVersion", method = RequestMethod.POST)
     public MultiResponse addReleaseVersion(@RequestBody @Validated(CommonGroups.addData.class) ReleaseVersionInfoModel releaseVersionInfo, @RequestParam(value = "userId", required = true) String userId){
 
@@ -48,6 +53,8 @@ public class ReleaseconfigurationController {
      * @param userId 用户ID
      * @return MultiResponse
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_RELEASE_CONFIG, operation =
+            UPDATE_RELEASE_VERSION)
     @RequestMapping(value = "/modifyReleaseVersion", method = RequestMethod.POST)
     public MultiResponse modifyReleaseVersion( @RequestBody @Validated(CommonGroups.updateData.class) ReleaseVersionInfoModel releaseVersionInfo, @RequestParam(value = "userId", required = true) String userId){
 
@@ -61,6 +68,8 @@ public class ReleaseconfigurationController {
      * @param userId 用户ID
      * @return MultiResponse
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_RELEASE_CONFIG, operation =
+            DELETE_RELEASE_VERSION)
     @RequestMapping(value = "/deleteReleaseVersion", method = RequestMethod.POST)
     public MultiResponse deleteReleaseVersion( @RequestParam(value = "ids", required = true) String ids, @RequestParam(value = "projectId", required = true) String projectId, @RequestParam(value = "userId", required = true) String userId){
 
@@ -74,6 +83,8 @@ public class ReleaseconfigurationController {
      * @param userId 用户ID
      * @return ID
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_RELEASE_CONFIG, operation =
+            DELETE_RELEASE_VERSION_BATCH)
     @RequestMapping(value = "/batchDeleteReleaseVersion", method = RequestMethod.POST)
     public MultiResponse batchDeleteReleaseVersion( @RequestParam(value = "ids", required = true) String ids, @RequestParam(value = "projectId", required = true) String projectId, @RequestParam(value = "userId", required = true) String userId){
 
@@ -98,6 +109,8 @@ public class ReleaseconfigurationController {
      * @param userId 用户ID
      * @return ID
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_RELEASE_CONFIG, operation =
+            ADD_SOFTWARE_RELATION)
     @RequestMapping(value = "/addSoftwareRelation", method = RequestMethod.POST)
     public MultiResponse addSoftwareRelation(@RequestBody @Validated(CommonGroups.addData.class) SoftwareRelationModel softwareRelationModel, @RequestParam(value = "userId", required = true) String userId){
 
@@ -110,6 +123,8 @@ public class ReleaseconfigurationController {
      * @param userId 用户ID
      * @return ID
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_RELEASE_CONFIG, operation =
+            UPDATE_SOFTWARE_RELATION)
     @RequestMapping(value = "/updateSoftwareRelationModel", method = RequestMethod.POST)
     public MultiResponse updateSoftwareRelationModel( @RequestBody @Validated(CommonGroups.updateData.class) SoftwareRelationModel softwareRelationModel, @RequestParam(value = "userId", required = true) String userId){
 
@@ -122,6 +137,8 @@ public class ReleaseconfigurationController {
      * @param userId 用户ID
      * @return ID
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_RELEASE_CONFIG, operation =
+            DELETE_SOFTWARE_RELATION)
     @RequestMapping(value = "/batchDeleteSoftwareRelationModel", method = RequestMethod.POST)
     public MultiResponse batchDeleteSoftwareRelationModel( @RequestParam(value = "ids", required = true) String ids, @RequestParam(value = "userId", required = true) String userId){
 
@@ -146,6 +163,8 @@ public class ReleaseconfigurationController {
      * @param userId 用户ID
      * @return ID
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_RELEASE_CONFIG, operation =
+            ADD_SOFTWARE_REPO_MANAGE)
     @RequestMapping(value = "/addSoftwareRepoManage", method = RequestMethod.POST)
     public MultiResponse addSoftwareRepoManage(@RequestBody @Validated(CommonGroups.addData.class) SoftwareRepoManageModel softwareRepoManageModel, @RequestParam(value = "userId", required = true) String userId){
 
@@ -158,6 +177,8 @@ public class ReleaseconfigurationController {
      * @param userId 用户ID
      * @return ID
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_RELEASE_CONFIG, operation =
+            UPDATE_SOFTWARE_REPO_MANAGE)
     @RequestMapping(value = "/updateSoftwareRepoManage", method = RequestMethod.POST)
     public MultiResponse updateSoftwareRepoManage( @RequestBody @Validated(CommonGroups.updateData.class) SoftwareRepoManageModel softwareRepoManageModel, @RequestParam(value = "userId", required = true) String userId){
 
@@ -170,6 +191,8 @@ public class ReleaseconfigurationController {
      * @param userId 用户ID
      * @return ID
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_RELEASE_CONFIG, operation =
+            DELETE_SOFTWARE_REPO_MANAGE)
     @RequestMapping(value = "/batchDeleteSoftwareRepoManage", method = RequestMethod.POST)
     public MultiResponse batchDeleteSoftwareRepoManage( @RequestParam(value = "ids", required = true) String ids, @RequestParam(value = "userId", required = true) String userId){
 

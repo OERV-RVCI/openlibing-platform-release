@@ -14,14 +14,7 @@ public class SundryConstantName {
      */
     public static final String FIELD_PUBLISH_RESULT_DETAIL = "publishResultDetail";
 
-    /**
-     * 下划线标签
-     */
-    public static final String UNDERLINE_TAG = "_";
-
     public static final String MIDDLE_LINE_TAG = "-";
-
-    public static final String RPM_TAG = "rpm";
 
     public static final String CVE_OPERATIONS_ACCEPT = "accept";
 
@@ -57,31 +50,9 @@ public class SundryConstantName {
     public static final String GITEE_KEY = "gitee";
 
     /**
-     * gitee企业版公网地址
-     */
-    public static final String GITEE_ENTERPRISE_KEY = "giteeEnterprise";
-
-    /**
      * openeuler发布地址
      */
     public static final String OPENEULER_REPO_KEY = "openeulerRepo";
-
-    /**
-     * majun发布地址
-     */
-    public static final String MAJUN_RELEASE_KEY = "majunRelease";
-
-    /**
-     * 社区版本经理
-     */
-    public static final String COMMUNITY_VERSION_MANAGER ="version_manager";
-
-    /**
-     *
-     */
-    public static final String URL_SPLIT = "/";
-
-    public static final String VIRUS_SCAN_TEMP = "/app-publish/scan/temp";
 
     /**
      * PR链接格式正则表达式

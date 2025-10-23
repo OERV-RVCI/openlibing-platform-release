@@ -1,5 +1,6 @@
 package com.openlibing.platformrelease.openeuler.controller;
 
+import com.openlibing.common.aspect.logapi.LogApi;
 import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import com.openlibing.platformrelease.openeuler.delegate.ManyframeworkreleaseDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
@@ -7,6 +8,8 @@ import com.openlibing.platformrelease.openeuler.entity.model.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+
+import static com.openlibing.platformrelease.common.constants.OpenEulerLogOperationAndModule.*;
 
 @RestController
 @RequestMapping("/publish/manyframeworkrelease")
@@ -22,6 +25,8 @@ public class ManyframeworkreleaseController {
      * @param userId 用户ID
      * @return MultiResponse
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_MANY_FRAMEWORK, operation =
+            ADD_MANY_FRAMEWORK)
     @RequestMapping(value = "/addManyFrameworkReviews", method = RequestMethod.POST)
     public MultiResponse addManyFrameworkReviews(@RequestBody @Validated(CommonGroups.addData.class) ManyFrameworkReviewsVoModel manyFrameworkReviewsVoModel, @RequestParam(value = "userId", required = true) String userId){
 
@@ -35,6 +40,8 @@ public class ManyframeworkreleaseController {
      * @param userId 用户ID
      * @return MultiResponse
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_MANY_FRAMEWORK, operation =
+            UPDATE_MANY_FRAMEWORK)
     @RequestMapping(value = "/updateManyFrameworkReviews", method = RequestMethod.POST)
     public MultiResponse updateManyFrameworkReviews( @RequestBody @Validated(CommonGroups.updateData.class) ManyFrameworkReviewsVoModel manyFrameworkReviewsVoModel, @RequestParam(value = "userId", required = true) String userId){
 
@@ -48,6 +55,8 @@ public class ManyframeworkreleaseController {
      * @param userId 用户ID
      * @return MultiResponse
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_MANY_FRAMEWORK, operation =
+            DELETE_MANY_FRAMEWORK)
     @RequestMapping(value = "/deleteManyFrameworkReviews", method = RequestMethod.POST)
     public MultiResponse deleteManyFrameworkReviews( @RequestParam(value = "ids", required = true) String ids, @RequestParam(value = "userId", required = true) String userId){
 
