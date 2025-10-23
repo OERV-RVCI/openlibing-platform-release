@@ -297,6 +297,17 @@ public class LtsBaseInfoOperation {
     }
 
     /**
+     * 根据id查询LTS版本领域评审项
+     *
+     * @param sigMemberId sigId
+     * @return sig成员信息
+     */
+    public LtsReviewFieldItemModel queryLtsReviewFieldItemById(String id) {
+        Query query = Query.query(Criteria.where("_id").is(id));
+        return mongoTemplate.findOne(query, LtsReviewFieldItemModel.class, LtsReviewCollectionName.LTS_REVIEW_FIELD_ITEM);
+    }
+
+    /**
      * 更新LTS版本领域评审项
      *
      * @param queryCheck 查询条件

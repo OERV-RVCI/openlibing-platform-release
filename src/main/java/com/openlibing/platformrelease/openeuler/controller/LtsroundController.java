@@ -1,5 +1,6 @@
 package com.openlibing.platformrelease.openeuler.controller;
 
+import com.openlibing.common.aspect.logapi.LogApi;
 import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import com.openlibing.platformrelease.openeuler.delegate.LtsroundDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
@@ -11,6 +12,8 @@ import com.openlibing.platformrelease.openeuler.entity.model.lts.QueryProblemSol
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+
+import static com.openlibing.platformrelease.common.constants.OpenEulerLogOperationAndModule.*;
 
 @RestController
 @RequestMapping("/publish/ltsRound")
@@ -51,6 +54,8 @@ public class LtsroundController {
      * @param userId 用户ID
      * @return MultiResponse
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_LTS_ROUND, operation =
+            ADD_LTS_ROUND)
     @RequestMapping(value = "/addRound", method = RequestMethod.POST)
     public MultiResponse addRound(@RequestBody @Validated(CommonGroups.addData.class) LtsReviewRoundModel ltsReviewRoundModel, @RequestParam(value = "userId", required = true) String userId){
 
@@ -64,6 +69,8 @@ public class LtsroundController {
      * @param userId 用户ID
      * @return MultiResponse
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_LTS_ROUND, operation =
+            UPDATE_LTS_ROUND)
     @RequestMapping(value = "/updateRound", method = RequestMethod.POST)
     public MultiResponse updateRound( @RequestBody @Validated(CommonGroups.updateData.class) LtsReviewRoundModel ltsReviewRoundModel, @RequestParam(value = "userId", required = true) String userId){
 
@@ -77,6 +84,8 @@ public class LtsroundController {
      * @param userId 用户ID
      * @return MultiResponse
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_LTS_ROUND, operation =
+            DELETE_LTS_ROUND)
     @RequestMapping(value = "/deleteRound", method = RequestMethod.POST)
     public MultiResponse deleteRound( @RequestParam(value = "roundId", required = true) String roundId, @RequestParam(value = "userId", required = true) String userId){
 

@@ -1,5 +1,6 @@
 package com.openlibing.platformrelease.openeuler.controller;
 
+import com.openlibing.common.aspect.logapi.LogApi;
 import com.openlibing.platformrelease.openeuler.delegate.LtsreviewitemDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.lts.LtsAtTestResultModels;
@@ -11,6 +12,8 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+
+import static com.openlibing.platformrelease.common.constants.OpenEulerLogOperationAndModule.*;
 
 @RestController
 @RequestMapping("/publish/ltsReviewItem")
@@ -26,6 +29,8 @@ public class LtsreviewitemController {
      * @param userId                用户id
      * @return 提交结果成功信息
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_LTS_REVIEW_ITEM, operation =
+            UPDATE_LTS_AT_TEST_RESULT)
     @RequestMapping(value = "/submitAtTestResultList", method = RequestMethod.POST)
     public MultiResponse submitAtTestResultList(@RequestBody @Validated LtsAtTestResultModels ltsAtTestResultModels, @RequestParam(value = "userId", required = true) String userId){
 

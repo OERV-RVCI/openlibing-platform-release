@@ -11,11 +11,6 @@ public class CommonCollectionName {
     public static final String GITEE_REPOS = "gitee_repos";
 
     /**
-     * openMajun projectName
-     */
-    public static final String OPEN_MAJUN = "openMajun";
-
-    /**
      * 平台发布日志表
      */
     public static final String PLATFORM_RELEASE_LOG = "platform_release_log";

@@ -97,7 +97,6 @@ public class FileDownloadDelegateImpl {
         }
         JenkinsJobConfig jenkinsJobConfigCve = openEulerJenkinsOperation.queryJobConfigByJobName("release-email-url-prefix");
         JenkinsJobConfig jenkinsJobConfigRepo = openEulerJenkinsOperation.queryJobConfigByJobName("openeuler-transfer-test-email");
-        JenkinsJobConfig jenkinsJobConfigMajun = openEulerJenkinsOperation.queryJobConfigByJobName("majun-url-prefix");
         return bulletinTemplate.replace("{versionNum}", versionNum)
                 .replace("{branch}", branch)
                 .replace("{cveSize}", cveMap.get("size"))
@@ -108,7 +107,6 @@ public class FileDownloadDelegateImpl {
                 .replace("{repoList}", repoInfo)
                 .replace("{openeulerUrlPrefix}", jenkinsJobConfigCve.getJenkinsUrl())
                 .replace("{repoUrlPrefix}", jenkinsJobConfigRepo.getJenkinsUrl())
-                .replace("{majunUrlPrefix}", jenkinsJobConfigMajun.getJenkinsUrl())
                 .getBytes(StandardCharsets.UTF_8);
     }
 
