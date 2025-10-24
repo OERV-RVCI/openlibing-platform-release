@@ -72,6 +72,9 @@ public class PublishreviewDelegateImpl implements PublishreviewDelegate {
     @Autowired
     private ReleaseConfigurationOperation releaseConfigurationOperation;
 
+    @Autowired
+    private PlatformreleaseDelegateImpl platformreleaseDelegateImpl;
+
     /**
      * 评审领域-查询
      *
@@ -856,6 +859,7 @@ public class PublishreviewDelegateImpl implements PublishreviewDelegate {
                 if (!userId.equals(reviewInfo.getCreatorId())) {
                     throw new BusinessException("Delete failed, no permission ！", 400);
                 }
+                platformreleaseDelegateImpl.closeIssue(reviewInfo);
             }
             deleteReviewByReviewId(reviewIds);
             return new MultiResponse().message("success").code(200);

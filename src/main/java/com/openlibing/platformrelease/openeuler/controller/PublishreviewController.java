@@ -1,5 +1,6 @@
 package com.openlibing.platformrelease.openeuler.controller;
 
+import com.openlibing.common.aspect.logapi.LogApi;
 import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import com.openlibing.platformrelease.openeuler.delegate.PublishreviewDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
@@ -7,6 +8,8 @@ import com.openlibing.platformrelease.openeuler.entity.model.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+
+import static com.openlibing.platformrelease.common.constants.OpenEulerLogOperationAndModule.*;
 
 @RestController
 @RequestMapping("/publish/review")
@@ -33,6 +36,8 @@ public class PublishreviewController {
      * @param fieldModel 评审领域
      * @return ID
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_PUBLISH_REVIEW, operation =
+            ADD_REVIEW_FIELD)
     @RequestMapping(value = "/addPublishReviewField", method = RequestMethod.POST)
     public MultiResponse addPublishReviewField( @RequestBody @Validated(CommonGroups.addData.class) ReviewFieldWriteModel fieldModel, @RequestParam(value = "userId", required = false) String userId){
 
@@ -44,6 +49,8 @@ public class PublishreviewController {
      * @param fieldModel 评审领域
      * @return ID
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_PUBLISH_REVIEW, operation =
+            UPDATE_REVIEW_FIELD)
     @RequestMapping(value = "/modifyPublishReviewField", method = RequestMethod.POST)
     public MultiResponse modifyPublishReviewField( @RequestBody @Validated(CommonGroups.updateData.class) ReviewFieldWriteModel fieldModel, @RequestParam(value = "userId", required = false) String userId){
 
@@ -56,6 +63,8 @@ public class PublishreviewController {
      * @param fieldId 领域id
      * @return ID
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_PUBLISH_REVIEW, operation =
+            DELETE_REVIEW_FIELD)
     @RequestMapping(value = "/deletePublishReviewField/{fieldId}", method = RequestMethod.GET)
     public MultiResponse deletePublishReviewField( @PathVariable("fieldId") String fieldId, @RequestParam(value = "userId", required = false) String userId){
 
@@ -80,6 +89,8 @@ public class PublishreviewController {
      * @param itemModel 评审项
      * @return ID
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_PUBLISH_REVIEW, operation =
+            ADD_REVIEW_FIELD_ITEM)
     @RequestMapping(value = "/addPublishReviewFieldItem", method = RequestMethod.POST)
     public MultiResponse addPublishReviewFieldItem( @RequestBody @Validated(CommonGroups.addData.class) ReviewFieldItemWriteModel itemModel, @RequestParam(value = "userId", required = false) String userId){
 
@@ -92,6 +103,8 @@ public class PublishreviewController {
      * @param itemModel 评审项
      * @return ID
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_PUBLISH_REVIEW, operation =
+            UPDATE_REVIEW_FIELD_ITEM)
     @RequestMapping(value = "/modifyPublishReviewFieldItem", method = RequestMethod.POST)
     public MultiResponse modifyPublishReviewFieldItem( @RequestBody @Validated(CommonGroups.updateData.class) ReviewFieldItemWriteModel itemModel, @RequestParam(value = "userId", required = false) String userId){
 
@@ -104,6 +117,8 @@ public class PublishreviewController {
      * @param fieldItemId 评审项id
      * @return ID
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_PUBLISH_REVIEW, operation =
+            DELETE_REVIEW_FIELD_ITEM)
     @RequestMapping(value = "/deleteFieldItem", method = RequestMethod.POST)
     public MultiResponse deleteFieldItem( @RequestParam(value = "fieldItemId", required = true) String fieldItemId, @RequestParam(value = "userId", required = false) String userId){
 
@@ -143,6 +158,8 @@ public class PublishreviewController {
      * @param userId 用户ID
      * @return 评审单
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_PUBLISH_REVIEW, operation =
+            ADD_REVIEW)
     @RequestMapping(value = "/addReview", method = RequestMethod.POST)
     public MultiResponse addReview(@RequestBody @Validated(CommonGroups.addData.class) ReviewItemModel reviewItemModel, @RequestParam(value = "userId", required = true) String userId){
 
@@ -156,6 +173,8 @@ public class PublishreviewController {
      * @param userId 用户ID
      * @return 评审单
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_PUBLISH_REVIEW, operation =
+            UPDATE_REVIEW)
     @RequestMapping(value = "/modifyReview", method = RequestMethod.POST)
     public MultiResponse modifyReview( @RequestBody @Validated(CommonGroups.addData.class) ReviewItemModel reviewItemModel, @RequestParam(value = "userId", required = false) String userId){
 
@@ -170,6 +189,8 @@ public class PublishreviewController {
      * @param userId 用户ID
      * @return 评审单
      */
+    @LogApi(tableName = LOG_PLATFORM_RELEASE_OPEN_EULER, operationModule = OPERATION_MODULE_PUBLISH_REVIEW, operation =
+            DELETE_REVIEW)
     @RequestMapping(value = "/deleteReviewByReviewId", method = RequestMethod.POST)
     public MultiResponse deleteReviewByReviewId( @RequestParam(value = "reviewId", required = true) String reviewId, @RequestParam(value = "projectId", required = true) String projectId, @RequestParam(value = "userId", required = true) String userId){
 
