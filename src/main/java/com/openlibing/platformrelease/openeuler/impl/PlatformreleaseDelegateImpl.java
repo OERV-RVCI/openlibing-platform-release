@@ -2332,6 +2332,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             }
             return new MultiResponse().message("success").code(200).result(JobStatus.EXECUTE_SUCCESS);
         } catch (Exception e) {
+            log.error("Trigger CVE to publish security announcement failed", e);
             for (ReviewInfoModel reviewInfoModel : reviewInfoList) {
                 updateReleaseCveSafeNoticeResult(reviewInfoModel.getId(), JobStatus.EXECUTE_FAILED, userId);
             }
