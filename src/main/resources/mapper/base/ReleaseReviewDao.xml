@@ -143,5 +143,6 @@
             id,project_id,gitee_login,gitee_token,gitcode_login,gitcode_token
         from project_common_account_info
         where project_id = #{projectId}
+        limit 1
     </select>
 </mapper>
