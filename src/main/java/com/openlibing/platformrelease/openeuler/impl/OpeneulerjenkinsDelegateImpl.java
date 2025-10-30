@@ -877,7 +877,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                 updateRepoResult(map, jenkinsParamQuery.getAction(), actionStandard, actionEpol, reviewId, softwareList, reviewInfo);
                 // 保存记录
                 publishreviewDelegateImpl.saveReviewHistory(jenkinsParamQuery.getReviewId(), map.get("content"),
-                        userId, JobStatus.EXECUTE_FAILED);
+                        userId, JobStatus.EXECUTE_SUCCESS);
             } catch (BusinessException e) {
                 // 更新jenkins job执行状态
                 openEulerJenkinsOperation.updateJenkinsJobExecStatus(jobName,
