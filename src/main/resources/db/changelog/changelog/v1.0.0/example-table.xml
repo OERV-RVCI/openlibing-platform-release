@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!-- 创建订单表：order_info -->
+    <changeSet id="2.0-1" author="dev">
+        <!-- 前置条件：表不存在才执行 -->
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="order_info_example"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="order_info_example" remarks="订单表">
+            <column name="id" type="BIGINT" autoIncrement="true" remarks="主键ID">
+                <constraints primaryKey="true" primaryKeyName="pk_order_info"/>
+            </column>
+            <column name="order_no" type="VARCHAR(50)" remarks="订单编号">
+                <constraints nullable="false" unique="true"/> <!-- 非空且唯一 -->
+            </column>
+            <column name="user_id" type="BIGINT" remarks="用户ID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(10,2)" remarks="订单金额">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="TINYINT" defaultValueComputed="0" remarks="状态：0-待支付，1-已支付，2-取消">
+                <constraints nullable="false"/>
+            </column>
+            <column name="create_time" type="DATETIME" remarks="创建时间">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <!-- 回滚：删除表 -->
+        <rollback>
+            <dropTable tableName="order_info_example" cascadeConstraints="true"/>
+        </rollback>
+    </changeSet>
+
+    <!-- 给订单表新增字段：支付时间 -->
+    <changeSet id="2.0-2" author="dev">
+        <!-- 前置条件：表存在且字段不存在 -->
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="order_info_example"/>
+            <not>
+                <columnExists tableName="order_info_example" columnName="pay_time"/>
+            </not>
+        </preConditions>
+
+        <addColumn tableName="order_info_example">
+            <column name="pay_time" type="DATETIME" remarks="支付时间（可为空）">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+
+        <!-- 回滚：删除新增的字段 -->
+        <rollback>
+            <dropColumn tableName="order_info_example" columnName="pay_time"/>
+        </rollback>
+    </changeSet>
+
+    <!-- 修改订单表金额字段：扩大精度 -->
+    <changeSet id="2.0-3" author="dev">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="order_info_example"/>
+            <columnExists tableName="order_info_example" columnName="amount"/>
+        </preConditions>
+
+        <!-- 修改字段类型（从DECIMAL(10,2)改为DECIMAL(12,2)） -->
+        <modifyDataType tableName="order_info_example" columnName="amount" newDataType="DECIMAL(12,2)"/>
+
+        <!-- 回滚：恢复原类型 -->
+        <rollback>
+            <modifyDataType tableName="order_info_example" columnName="amount" newDataType="DECIMAL(10,2)"/>
+        </rollback>
+    </changeSet>
+
+    <!-- 删除订单表冗余字段：备注（假设字段名为remark） -->
+    <changeSet id="2.0-5" author="dev">
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="order_info_example"/>
+            <columnExists tableName="order_info_example" columnName="remark"/>
+        </preConditions>
+
+        <dropColumn tableName="order_info_example" columnName="remark"/>
+
+        <!-- 回滚：重新添加该字段（需与原定义一致） -->
+        <rollback>
+            <addColumn tableName="order_info_example">
+                <column name="remark" type="VARCHAR(255)" remarks="订单备注">
+                    <constraints nullable="true"/>
+                </column>
+            </addColumn>
+
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
