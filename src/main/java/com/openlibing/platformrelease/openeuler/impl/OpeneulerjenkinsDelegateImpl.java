@@ -8,10 +8,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
 import com.openlibing.platformrelease.common.exception.BusinessException;
-import com.openlibing.platformrelease.common.utils.FileFromRepoUtil;
-import com.openlibing.platformrelease.common.utils.GiteeUtil;
-import com.openlibing.platformrelease.common.utils.HttpRequestUtil;
-import com.openlibing.platformrelease.common.utils.SecurityManagerUtil;
+import com.openlibing.platformrelease.common.utils.*;
 import com.openlibing.platformrelease.openeuler.delegate.OpeneulerjenkinsDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.*;
@@ -154,10 +151,10 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                 if (Objects.nonNull(cveAndBugfixModel)) {
                     continue;
                 }
-                String url = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
+                String url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
                         + "api/v5/enterprises/open_euler/issues/{number}";
                 url = url.replace("{number}", issueIdString);
-                String accessToken = GiteeUtil.getAccessToken();
+                String accessToken = GitPlatformUtil.getGitPlatformToken(null, reviewInfo.getProjectId(), SundryConstantName.OPEN_EULER_GIT_PLATFORM);
                 url += "?access_token=" + accessToken;
                 Response response = HttpRequestUtil.getResponse(url);
                 switch (response.code()) {
@@ -210,6 +207,8 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
      */
     public CveAndBugfixModel getCveOrBugfixInfo(String issueId, String issuePr,
                                                  String reviewId, Map<String, Object> map, String sourceType, String versionNum, Set<String> kernelIssueId) {
+
+        ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
         // 解析issue信息
         String issueType = map.get("issue_type").toString();
         String htmlUrl = map.get("html_url").toString();
@@ -258,7 +257,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                     failMsg = "不受影响";
                 } else {
                     // 错误信息3-未合入PR
-                    failMsg = queryIsJoinPr(versionNumSub, issueId, model.getSoftware());
+                    failMsg = queryIsJoinPr(versionNumSub, issueId, model.getSoftware(), reviewInfo.getProjectId());
                 }
                 model.setFailMsg(failMsg);
 
@@ -410,15 +409,24 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
         return failMsg;
     }
 
-    public String queryIsJoinPr(String versionNumSub, String issueId, String repo) {
+    public String queryIsJoinPr(String versionNumSub, String issueId, String repo, String projectName) {
         String failMsg = null;
         try {
-            String url = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
-                    + "api/v5/repos/src-openeuler/issues/{number}/pull_requests?repo={repo}";
+            String url;
+            if (SundryConstantName.GITEE_KEY.equals(SundryConstantName.OPEN_EULER_GIT_PLATFORM)) {
+                url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
+                        + "api/v5/repos/src-openeuler/issues/{number}/pull_requests?repo={repo}";
+            } else if (SundryConstantName.GITCODE_KEY.equals(SundryConstantName.OPEN_EULER_GIT_PLATFORM)) {
+                url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
+                        + "api/v5/repos/src-openeuler/{repo}/issues/{number}/pull_requests";
+            } else {
+                throw new BusinessException("Unsupported git platform", 400);
+            }
+
             url = url.replace("{number}", issueId);
             url = url.replace("{repo}", repo);
-            String accessToken = GiteeUtil.getAccessToken();
-            url += "&access_token=" + accessToken;
+            String accessToken = GitPlatformUtil.getGitPlatformToken(null, projectName, SundryConstantName.OPEN_EULER_GIT_PLATFORM);
+            url += "?access_token=" + accessToken;
             Response response = HttpRequestUtil.getResponse(url);
             if (response.body() == null) {
                 throw new BusinessException("请求异常", 400);
@@ -869,7 +877,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                 updateRepoResult(map, jenkinsParamQuery.getAction(), actionStandard, actionEpol, reviewId, softwareList, reviewInfo);
                 // 保存记录
                 publishreviewDelegateImpl.saveReviewHistory(jenkinsParamQuery.getReviewId(), map.get("content"),
-                        userId, JobStatus.EXECUTE_FAILED);
+                        userId, JobStatus.EXECUTE_SUCCESS);
             } catch (BusinessException e) {
                 // 更新jenkins job执行状态
                 openEulerJenkinsOperation.updateJenkinsJobExecStatus(jobName,
@@ -1569,7 +1577,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                         userId, JobStatus.EXECUTE_FAILED);
                 throw new BusinessException("归档失败", 400);
             }
-            String archiveAddress = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
+            String archiveAddress = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
                     + archiveConfigInfoMap.get("owner").toString().trim() + "/"
                     + archiveConfigInfoMap.get("repoName").toString().trim() + "/tree/"
                     + archiveConfigInfoMap.get("branch").toString().trim() + "/"

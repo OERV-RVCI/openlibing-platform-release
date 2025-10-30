@@ -34,6 +34,7 @@ public class GlobalExceptionHandler {
         if (stackTraceElements != null && stackTraceElements.length > 0) { // 打印具体的错误代码行
             StackTraceElement element = stackTraceElements[0];
             LOGGER.error("-- error class:{} .  -- error fileName:{} . -- error code lineNumber:{} .", element.getClassName(), element.getFileName(), element.getLineNumber());
+            LOGGER.error("Global exception occurred. Request URL: {}", request.getRequestURL(), e);
         }
         Map<String, Object> exceptionInfo = ErrorCode.exceptionInfo().get(e.getClass()); // 获取异常类型对应的错误码、错误提示
         if (MapUtils.isEmpty(exceptionInfo)) { // 通用异常封装
