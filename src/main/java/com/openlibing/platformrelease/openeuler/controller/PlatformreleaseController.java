@@ -52,7 +52,7 @@ public class PlatformreleaseController {
     @RequestMapping(value = "/generateIssueByPr", method = RequestMethod.POST)
     public MultiResponse generateIssueByPr( @RequestParam(value = "prUrl", required = true) String prUrl, @RequestParam(value = "userId", required = false) String userId){
 
-        return userPlatformreleaseDelegate.generateIssueByPr(prUrl);
+        return userPlatformreleaseDelegate.generateIssueByPr(prUrl, userId);
     }
 
     /**

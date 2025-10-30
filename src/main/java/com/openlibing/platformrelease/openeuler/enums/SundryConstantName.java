@@ -45,9 +45,19 @@ public class SundryConstantName {
     public static final String BUILD_OPENEULER_KEY = "buildOpeneuler";
 
     /**
+     * openeuler项目代码托管平台
+     */
+    public static final String OPEN_EULER_GIT_PLATFORM = "gitee";
+
+    /**
      * gitee公网地址
      */
     public static final String GITEE_KEY = "gitee";
+
+    /**
+     * gitcode公网地址
+     */
+    public static final String GITCODE_KEY = "gitcode";
 
     /**
      * openeuler发布地址
