@@ -206,12 +206,12 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId(reviewInfo.getProjectId());
                 String publicityIssueOwner = publishConfig.getPublicityIssueOwner();
                 String publicityIssueRepo = publishConfig.getPublicityIssueRepo();
-                String accessToken = GiteeUtil.getAccessToken();
+                String accessToken = GitPlatformUtil.getGitPlatformToken(null, reviewInfo.getProjectId(), SundryConstantName.OPEN_EULER_GIT_PLATFORM);
 
                 int perPage = 100;
                 List<String> resultList = new ArrayList<>();
                 // 获取第一页数据
-                String firstPageUrl = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
+                String firstPageUrl = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
                         + "api/v5/repos/" + publicityIssueOwner + "/" + publicityIssueRepo + "/issues/" + number + "/comments"
                         + "?access_token=" + accessToken + "&page=1&per_page=" + perPage;
                 Response firstResponse = HttpRequestUtil.getResponse(firstPageUrl);
@@ -232,7 +232,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                     if (total > perPage) {
                         int totalPages = (total + perPage - 1) / perPage;
                         for (int i = 2; i <= totalPages; i++) {
-                            String url = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
+                            String url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
                                     + "api/v5/repos/" + publicityIssueOwner + "/" + publicityIssueRepo + "/issues/" + number + "/comments"
                                     + "?access_token=" + accessToken + "&page=" + i + "&per_page=" + perPage;
                             Response nextResponse = HttpRequestUtil.getResponse(url);
@@ -269,7 +269,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                         Matcher matcherThree = patternThree.matcher(result);
                         JenkinsJobConfig jenkinsJobConfigGitee = openEulerJenkinsOperation.queryJobConfigByJobName("gitee-url-prefix");
                         while (matcherThree.find()) {
-                            MultiResponse multiResponse = this.generateIssueByPr(jenkinsJobConfigGitee.getJenkinsUrl() + matcherThree.group());
+                            MultiResponse multiResponse = this.generateIssueByPr(jenkinsJobConfigGitee.getJenkinsUrl() + matcherThree.group(), userId);
                             if (org.apache.commons.lang3.ObjectUtils.isNotEmpty(multiResponse.getResult())) {
                                 String prIssueIds = multiResponse.getResult().toString();
                                 issueId.add(prIssueIds);
@@ -299,7 +299,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                         }
                     }
                     if (issueId.length() > 0) {
-                        this.addCveOrBugfix(userId, reviewId, issueId.toString(), reviewInfo.getVersionNum(), kernelIssueId);
+                        this.addCveOrBugfix(userId, reviewId, issueId.toString(), reviewInfo.getVersionNum(), kernelIssueId, accessToken);
                     }
                 }
                 // 更新jenkins job执行状态
@@ -314,7 +314,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
     }
 
     //保存cve和bugfix
-    public void addCveOrBugfix(String userId, String reviewId, String issueId, String versionNum, Set<String> kernelIssueId) {
+    public void addCveOrBugfix(String userId, String reviewId, String issueId, String versionNum, Set<String> kernelIssueId, String accessToken) {
         try {
             Set<String> issueIdSet = Arrays.stream(issueId.split(","))
                     .collect(Collectors.toSet());
@@ -322,10 +322,9 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             Set<String> addIssueSet = new HashSet<>();
             for (String issueIdString : issueIdSet) {
                 CveAndBugfixModel cveAndBugfixModel = openEulerJenkinsOperation.queryCveOrBugfix(issueIdString, reviewId);
-                String url = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
+                String url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
                         + "api/v5/enterprises/open_euler/issues/{number}";
                 url = url.replace("{number}", issueIdString);
-                String accessToken = GiteeUtil.getAccessToken();
                 url += "?access_token=" + accessToken;
                 Response response = HttpRequestUtil.getResponse(url);
                 switch (response.code()) {
@@ -442,7 +441,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
      * @return issueID
      */
     @Override
-    public MultiResponse generateIssueByPr(String prUrl) {
+    public MultiResponse generateIssueByPr(String prUrl, String userId) {
         Pattern pattern = SundryConstantName.PR_FORMAT;
         Matcher matcher = pattern.matcher(prUrl);
         try {
@@ -450,12 +449,12 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 String owner = matcher.group(1);
                 String repo = matcher.group(2);
                 String number = matcher.group(3);
-                String accessToken = GiteeUtil.getAccessToken();
+                String accessToken = GitPlatformUtil.getGitPlatformToken(null, "openeuler", SundryConstantName.OPEN_EULER_GIT_PLATFORM);
                 StringJoiner result = new StringJoiner(",");
                 int page = 1;
                 while (true) {
-                    String urlTemplate = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
-                            + "/api/v5/repos/%s/%s/pulls/%s/issues?access_token=%s" + "&page=" + page++ + "&per_page=100";
+                    String urlTemplate = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
+                            + "api/v5/repos/%s/%s/pulls/%s/issues?access_token=%s" + "&page=" + page++ + "&per_page=100";
                     String url = String.format(urlTemplate, owner, repo, number, accessToken);
                     Response response = HttpRequestUtil.getResponse(url);
                     if (response.body() == null) {
@@ -512,7 +511,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         CompletableFuture.runAsync(() -> {
             try {
                 // 更新cve&bugfix列表数据
-                updateCveAndBugfixData(reviewId, reviewInfo.getVersionNum());
+                updateCveAndBugfixData(reviewId, reviewInfo.getVersionNum(), reviewInfo.getProjectId());
                 // 同步到公示链接
                 int startIndex = publicityIssueAddress.lastIndexOf("/") + 1;
                 String issueNumber = publicityIssueAddress.substring(startIndex);
@@ -520,8 +519,8 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId(reviewInfo.getProjectId());
                 String publicityIssueOwner = publishConfig.getPublicityIssueOwner();
                 String publicityIssueRepo = publishConfig.getPublicityIssueRepo();
-                String accessToken = GiteeUtil.getAccessToken();
-                String url = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
+                String accessToken = GitPlatformUtil.getGitPlatformToken(null, reviewInfo.getProjectId(), SundryConstantName.OPEN_EULER_GIT_PLATFORM);
+                String url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
                         + "api/v5/repos/" + publicityIssueOwner + "/issues/"
                         + issueNumber;
                 // 请求参数
@@ -563,16 +562,16 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
     }
 
-    public void updateCveAndBugfixData(String reviewId, String versionNum) {
+    public void updateCveAndBugfixData(String reviewId, String versionNum, String projectName) {
         try {
             List<CveAndBugfixModel> cveAndBugfixModelList = openEulerJenkinsOperation.queryCveAndBugfixByReviewId(reviewId);
             if (!CollectionUtils.isEmpty(cveAndBugfixModelList)) {
                 for (CveAndBugfixModel cveAndBugfixModel : cveAndBugfixModelList) {
                     String issueId = cveAndBugfixModel.getIssueId();
-                    String url = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
+                    String url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
                             + "api/v5/enterprises/open_euler/issues/{number}";
                     url = url.replace("{number}", issueId);
-                    String accessToken = GiteeUtil.getAccessToken();
+                    String accessToken = GitPlatformUtil.getGitPlatformToken(null, projectName, SundryConstantName.OPEN_EULER_GIT_PLATFORM);
                     url += "?access_token=" + accessToken;
                     Response response = HttpRequestUtil.getResponse(url);
                     switch (response.code()) {
@@ -1887,7 +1886,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                         reviewId, action, JobStatus.EXECUTE_SUCCESS);
                 // 保存记录
                 publishreviewDelegateImpl.saveReviewHistory(jenkinsParamQuery.getReviewId(), map.get("content"),
-                        userId, JobStatus.EXECUTE_FAILED);
+                        userId, JobStatus.EXECUTE_SUCCESS);
                 this.autoUpdateSourceCode(reviewId, userId);
             } catch (BusinessException e) {
                 // 更新jenkins job执行状态
@@ -2332,6 +2331,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             }
             return new MultiResponse().message("success").code(200).result(JobStatus.EXECUTE_SUCCESS);
         } catch (Exception e) {
+            log.error("Trigger CVE to publish security announcement failed", e);
             for (ReviewInfoModel reviewInfoModel : reviewInfoList) {
                 updateReleaseCveSafeNoticeResult(reviewInfoModel.getId(), JobStatus.EXECUTE_FAILED, userId);
             }
@@ -2353,8 +2353,8 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId(reviewInfo.getProjectId());
             String publicityIssueOwner = publishConfig.getPublicityIssueOwner();
             String publicityIssueRepo = publishConfig.getPublicityIssueRepo();
-            String accessToken = GiteeUtil.getAccessToken();
-            String url = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
+            String accessToken = GitPlatformUtil.getGitPlatformToken(null, reviewInfo.getProjectId(), SundryConstantName.OPEN_EULER_GIT_PLATFORM);
+            String url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
                     + "api/v5/repos/" + publicityIssueOwner + "/issues/"
                     + issueNumber;
             // 请求参数
@@ -2388,7 +2388,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
     /**
      * 触发cve发布安全公告
      */
-    public void triggerReleaseCveSecurityBulletin() throws BusinessException, IOException {
+    public void triggerReleaseCveSecurityBulletin() throws Exception {
         Map<String, String> requestBodyMap = new HashMap<>();
         PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId("openeuler");
         requestBodyMap.put("username", publishConfig.getReleaseCveSecurityBulletinKey());

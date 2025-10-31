@@ -5,7 +5,7 @@ import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.google.gson.Gson;
 import com.openlibing.platformrelease.common.exception.BusinessException;
-import com.openlibing.platformrelease.common.utils.GiteeUtil;
+import com.openlibing.platformrelease.common.utils.GitPlatformUtil;
 import com.openlibing.platformrelease.common.utils.LogInjection;
 import com.openlibing.platformrelease.openeuler.delegate.ExternalinterfaceDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
@@ -108,7 +108,7 @@ public class ExternalinterfaceDelegateImpl implements ExternalinterfaceDelegate 
         JSONArray objects = JSON.parseArray(json);
 
         List<CveAndBugfixModel> list = new ArrayList<>();
-        String issueUrlFormat = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY) + "src-openeuler/{repo}/issues/{number}";
+        String issueUrlFormat = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM) + "src-openeuler/{repo}/issues/{number}";
         for (Object object : objects) {
             CveAndBugfixModel dataEntity = JSONObject.parseObject(object.toString(), CveAndBugfixModel.class);
             dataEntity.setReviewId(reviewId);

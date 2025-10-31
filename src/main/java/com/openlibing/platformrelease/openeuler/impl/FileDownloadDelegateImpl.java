@@ -1,7 +1,7 @@
 package com.openlibing.platformrelease.openeuler.impl;
 
 import com.openlibing.platformrelease.common.exception.BusinessException;
-import com.openlibing.platformrelease.common.utils.GiteeUtil;
+import com.openlibing.platformrelease.common.utils.GitPlatformUtil;
 import com.openlibing.platformrelease.openeuler.entity.model.*;
 import com.openlibing.platformrelease.openeuler.entity.po.GiteeRepoPermissionPO;
 import com.openlibing.platformrelease.openeuler.entity.po.JenkinsJobConfig;
@@ -125,7 +125,7 @@ public class FileDownloadDelegateImpl {
             String repoUrl = repoInfo.getRepoUrl();
             int start = repoUrl.indexOf("openEuler");
             int end = repoUrl.indexOf("update");
-            String publishUrl = GiteeUtil.getPublicNetworkAddress(SundryConstantName.OPENEULER_REPO_KEY)
+            String publishUrl = GitPlatformUtil.getPublicNetworkAddress(SundryConstantName.OPENEULER_REPO_KEY)
                     + repoUrl.substring(start, end)
                     + "update/";
             sb.append("<a href=").append(publishUrl).append(" target=\"_blank\">").append(publishUrl).append("</a>\n");
@@ -145,7 +145,7 @@ public class FileDownloadDelegateImpl {
             return "";
         }
         String versionInfo = branch.replace("-", ":");
-        final String url = GiteeUtil.getPublicNetworkAddress(SundryConstantName.BUILD_OPENEULER_KEY)
+        final String url = GitPlatformUtil.getPublicNetworkAddress(SundryConstantName.BUILD_OPENEULER_KEY)
                 + "project/show/{versionInfo}";
         String standardInfo = url.replace("{versionInfo}", versionInfo);
         String epolInfo = url.replace("{versionInfo}", versionInfo + ":Epol");

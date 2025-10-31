@@ -12,7 +12,7 @@ public interface PlatformreleaseDelegate {
 
     MultiResponse collectBugfix(String reviewId,String userId);
 
-    MultiResponse generateIssueByPr(String prUrl);
+    MultiResponse generateIssueByPr(String prUrl, String userId);
 
     MultiResponse publicityIssueAddress(String reviewId,String userId);
 

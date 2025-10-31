@@ -15,6 +15,12 @@ spring:
     multipart:
       max-file-size: 16MB #单文件上传最大为16MB
       max-request-size: 16MB #总上传数据最大为16MB
+  liquibase:
+    enabled: true  # 启用Liquibase
+    change-log: classpath:db/changelog/db.changelog.xml  # 主变更日志路径
+    # 可选：自定义变更日志表名（记录已执行脚本）
+    database-change-log-table: LIQUIBASE_DATABASE_CHANGELOG
+    database-change-log-lock-table: LIQUIBASE_DATABASE_CHANGELOG_LOCK
 
 app:
   id: openlibing

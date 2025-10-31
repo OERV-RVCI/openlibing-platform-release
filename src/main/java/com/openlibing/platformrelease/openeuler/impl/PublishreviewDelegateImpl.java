@@ -4,10 +4,7 @@ import com.alibaba.fastjson2.JSON;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.openlibing.platformrelease.common.exception.BusinessException;
-import com.openlibing.platformrelease.common.utils.DefenseXssUtil;
-import com.openlibing.platformrelease.common.utils.GiteeUtil;
-import com.openlibing.platformrelease.common.utils.HttpRequestUtil;
-import com.openlibing.platformrelease.common.utils.RegexUtils;
+import com.openlibing.platformrelease.common.utils.*;
 import com.openlibing.platformrelease.openeuler.delegate.PublishreviewDelegate;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.*;
@@ -541,13 +538,13 @@ public class PublishreviewDelegateImpl implements PublishreviewDelegate {
     }
 
     //创建公示issue链接
-    public void creatIssue(String reviewId, String projectId, String versionNum) {
+    public void creatIssue(String reviewId, String projectName, String versionNum) {
         try {
-            PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId(projectId);
+            PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId(projectName);
             String publicityIssueOwner = publishConfig.getPublicityIssueOwner();
             String publicityIssueRepo = publishConfig.getPublicityIssueRepo();
-            String accessToken = GiteeUtil.getAccessToken();
-            String url = GiteeUtil.getPublicNetworkAddress(SundryConstantName.GITEE_KEY)
+            String accessToken = GitPlatformUtil.getGitPlatformToken(null, projectName, SundryConstantName.OPEN_EULER_GIT_PLATFORM);
+            String url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
                     + "api/v5/repos/" + publicityIssueOwner + "/issues";
             Map<String, Object> requestBodyMap = new HashMap<>();
             requestBodyMap.put("access_token", accessToken);

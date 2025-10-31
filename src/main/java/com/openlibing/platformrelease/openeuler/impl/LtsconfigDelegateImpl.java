@@ -4,7 +4,7 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.alibaba.fastjson2.TypeReference;
 import com.openlibing.platformrelease.common.exception.BusinessException;
-import com.openlibing.platformrelease.common.utils.GiteeUtil;
+import com.openlibing.platformrelease.common.utils.GitPlatformUtil;
 import com.openlibing.platformrelease.common.utils.HttpRequestUtil;
 import com.openlibing.platformrelease.common.utils.RegexUtils;
 import com.openlibing.platformrelease.openeuler.delegate.LtsconfigDelegate;
@@ -14,7 +14,7 @@ import com.openlibing.platformrelease.openeuler.entity.model.lts.LtsIssueOwnerMo
 import com.openlibing.platformrelease.openeuler.entity.model.lts.LtsReviewItemHistoryModel;
 import com.openlibing.platformrelease.openeuler.entity.model.lts.QueryLtsIssueOwnerModel;
 import com.openlibing.platformrelease.openeuler.entity.po.GiteeRepoPermissionPO;
-import com.openlibing.platformrelease.openeuler.entity.po.JenkinsJobConfig;
+import com.openlibing.platformrelease.openeuler.enums.SundryConstantName;
 import com.openlibing.platformrelease.openeuler.enums.YesOrNoEnum;
 import com.openlibing.platformrelease.openeuler.operation.GiteeRepoOperation;
 import com.openlibing.platformrelease.openeuler.operation.LtsConfigOperation;
@@ -125,9 +125,19 @@ public class LtsconfigDelegateImpl implements LtsconfigDelegate {
      * @return 响应实体对象
      */
     private boolean checkEnterpriseMembership(LtsIssueOwnerModel ltsIssueOwnerModel) throws BusinessException, IOException {
-        JenkinsJobConfig enterpriseJenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("get-enterprise-member-info");
-        String url = enterpriseJenkinsJobConfig.getJenkinsUrl() + ltsIssueOwnerModel.getOwnerLogin();
-        String accessToken = GiteeUtil.getAccessToken();
+        String url;
+        if (SundryConstantName.GITEE_KEY.equals(SundryConstantName.OPEN_EULER_GIT_PLATFORM)) {
+            url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
+                    + "api/v5/enterprises/open_euler/members/"
+                    + ltsIssueOwnerModel.getOwnerLogin();
+        } else if (SundryConstantName.GITCODE_KEY.equals(SundryConstantName.OPEN_EULER_GIT_PLATFORM)) {
+            url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
+                    + "api/v8/enterprises/open_euler/members/"
+                    + ltsIssueOwnerModel.getOwnerLogin();
+        } else {
+            throw new BusinessException("Unsupported git platform", 400);
+        }
+        String accessToken = GitPlatformUtil.getGitPlatformToken(null, "openeuler", SundryConstantName.OPEN_EULER_GIT_PLATFORM);
         UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(url)
                 .queryParam("access_token", accessToken);
         String finalUrl = builder.toUriString();
@@ -157,9 +167,10 @@ public class LtsconfigDelegateImpl implements LtsconfigDelegate {
      * @param ltsIssueOwnerModel issue责任人信息
      */
     private void checkGiteeUser(LtsIssueOwnerModel ltsIssueOwnerModel) throws BusinessException, IOException {
-        JenkinsJobConfig giteeJenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("get-gitee-user-info");
-        String giteeUrl = giteeJenkinsJobConfig.getJenkinsUrl().replace("{username}", ltsIssueOwnerModel.getOwnerLogin());
-        String accessToken = GiteeUtil.getAccessToken();
+        String giteeUrl = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
+                + "api/v5/users/"
+                + ltsIssueOwnerModel.getOwnerLogin();
+        String accessToken = GitPlatformUtil.getGitPlatformToken(null, "openeuler", SundryConstantName.OPEN_EULER_GIT_PLATFORM);
         UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(giteeUrl)
                 .queryParam("access_token", accessToken);
         String finalUrl = builder.toUriString();
@@ -292,9 +303,17 @@ public class LtsconfigDelegateImpl implements LtsconfigDelegate {
      */
     public MultiResponse bothScheduledSyncIssueOwnerList() {
         List<LtsIssueOwnerModel> newList = new ArrayList<>();
-        JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("get-enterprise-member-info");
-        String url = jenkinsJobConfig.getJenkinsUrl();
-        String accessToken = GiteeUtil.getAccessToken();
+        String url;
+        if (SundryConstantName.GITEE_KEY.equals(SundryConstantName.OPEN_EULER_GIT_PLATFORM)) {
+            url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
+                    + "api/v5/enterprises/open_euler/members";
+        } else if (SundryConstantName.GITCODE_KEY.equals(SundryConstantName.OPEN_EULER_GIT_PLATFORM)) {
+            url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
+                    + "api/v8/enterprises/open_euler/members";
+        } else {
+            return new MultiResponse().code(500).message("Unsupported git platform");
+        }
+        String accessToken = GitPlatformUtil.getGitPlatformToken(null, "openeuler", SundryConstantName.OPEN_EULER_GIT_PLATFORM);
 
         int page = 1;
         boolean hasMore = true; // 用于控制循环是否继续
