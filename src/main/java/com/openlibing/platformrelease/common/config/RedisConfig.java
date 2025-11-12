@@ -14,22 +14,22 @@ import redis.clients.jedis.JedisPoolConfig;
 
 @Configuration
 public class RedisConfig {
-    @Value("${spring.redis.host}")
+    @Value("${spring.data.redis.host}")
     private String host;
 
-    @Value("${spring.redis.port}")
+    @Value("${spring.data.redis.port}")
     private String port;
 
-    @Value("${spring.redis.password}")
+    @Value("${spring.data.redis.password}")
     private String password;
 
-    @Value("${spring.redis.lettuce.pool.max-active}")
+    @Value("${spring.data.redis.lettuce.pool.max-active}")
     private String maxActive;
 
-    @Value("${spring.redis.lettuce.pool.max-idle}")
+    @Value("${spring.data.redis.lettuce.pool.max-idle}")
     private String maxIdle;
 
-    @Value("${spring.redis.lettuce.pool.min-idle}")
+    @Value("${spring.data.redis.lettuce.pool.min-idle}")
     private String minIdle;
 
     @Value("${security.part1}")
