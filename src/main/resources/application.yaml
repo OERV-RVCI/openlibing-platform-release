@@ -33,6 +33,9 @@ management:
   endpoint:
     shutdown:
       enabled: true
+  health:
+    mongo:
+      enabled: false
 
 mybatis:
   mapper-locations: classpath*:mapper/**/*.xml
