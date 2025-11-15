@@ -34,18 +34,22 @@ public class ReleaseTemplateConfigDTO implements Serializable {
 	@NotBlank(message = "模板名称不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private String templateName;
 
+	// 发布路径（1：华为云流水线，2：代码仓发行版）
+	@NotNull(message = "发布方式不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
+	private Integer releaseMethod;
+
+	// 发布流水线ID - 对应发布路径为华为云流水线
+	private String pipelineId;
+
+	// 发布评审单创建方式（1：人工创建，2：构建流水线自动创建）
+	@NotNull(message = "发布评审单创建方式不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
+	private Integer releaseReviewCreateMethod;
+
 	// 发布决策人ID
 	private String decisionUserId;
 
 	// 发布决策人名称
 	private String decisionUserName;
-
-	// 发布方式（1：华为云流水线，2：代码仓发行版）
-	@NotNull(message = "发布方式不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
-	private Integer releaseMethod;
-
-	// 发布流水线ID
-	private String pipelineId;
 
 	// 是否执行病毒扫描（0：否，1：是）
 	@NotNull(message = "是否执行病毒扫描不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
@@ -69,19 +73,19 @@ public class ReleaseTemplateConfigDTO implements Serializable {
 	// 是否执行多人评审（0：否，1：是）
 	private Integer haveReview;
 
-	// 多人评审内容
+	// 评审方式（1：人工评审，2：自动评审）
+	private Integer releaseReviewMethod;
+
+	// 人工评审内容
 	private List<ReleaseFieldVo> fieldVoList;
 
 	// 模板关联的仓库ID
-	@NotEmpty(message = "模板关联的仓库ID不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private Set<Integer> repoIdSet;
 
 	// 模板关联的仓库用户角色
-	@NotEmpty(message = "模板关联的仓库用户角色不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private List<RoleInfoEntity> roleInfoEntities;
 
 	// 是否启用自动评审（0：否，1：是）
-	@NotNull(message = "是否启用自动评审不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private Integer autoReview;
 
 }

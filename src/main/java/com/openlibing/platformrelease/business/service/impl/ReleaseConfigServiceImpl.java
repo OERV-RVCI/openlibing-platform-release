@@ -126,20 +126,22 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
             // 新增模板信息
             releaseTemplateDao.insert(templateEntity);
 
-            // 封装模板仓库关联信息
-            List<ReleaseTemplateRepoEntity> templateRepoEntityList = new ArrayList<>();
-            for (Integer repoId : dto.getRepoIdSet()) {
-                ReleaseTemplateRepoEntity templateRepoEntity = new ReleaseTemplateRepoEntity();
-                templateRepoEntity.setProjectId(projectId);
-                templateRepoEntity.setTemplateId(templateEntity.getId());
-                templateRepoEntity.setRepoId(repoId);
-                templateRepoEntityList.add(templateRepoEntity);
+            if (Integer.valueOf(2).equals(dto.getReleaseReviewCreateMethod()) && CollectionUtils.isNotEmpty(dto.getRepoIdSet())) {
+                // 封装模板仓库关联信息
+                List<ReleaseTemplateRepoEntity> templateRepoEntityList = new ArrayList<>();
+                for (Integer repoId : dto.getRepoIdSet()) {
+                    ReleaseTemplateRepoEntity templateRepoEntity = new ReleaseTemplateRepoEntity();
+                    templateRepoEntity.setProjectId(projectId);
+                    templateRepoEntity.setTemplateId(templateEntity.getId());
+                    templateRepoEntity.setRepoId(repoId);
+                    templateRepoEntityList.add(templateRepoEntity);
+                }
+                // 新增模板仓库关联
+                this.saveBatch(templateRepoEntityList);
             }
-            // 新增模板仓库关联
-            this.saveBatch(templateRepoEntityList);
 
-            // 新增发布领域和发布评审项关联
-            if (YesOrNoEnum.YES.getCode().equals(dto.getHaveReview())) {
+            // 新增发布领域和发布评审项关联-人工评审时才会用评审项
+            if (Integer.valueOf(2).equals(dto.getReleaseReviewMethod()) && CollectionUtils.isNotEmpty(dto.getFieldVoList())) {
                 this.saveFieldItemsLink(templateEntity.getId(), dto.getFieldVoList(), userId, projectId);
             }
 
@@ -149,7 +151,14 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
             return DataResult.failureMessage("新增发布模板失败");
         }
     }
-
+    /**
+     * 保存发布领域和发布评审项关联
+     *
+     * @param templateId
+     * @param fieldVoList
+     * @param userId
+     * @param projectId
+     */
     public void saveFieldItemsLink(Integer templateId, List<ReleaseFieldVo> fieldVoList, String userId, String projectId) {
         // 过滤启用的发布评审项
         List<ReleaseFieldItemsVo> newFieldItemsList = fieldVoList.stream()
@@ -202,35 +211,41 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
             if (validationDataResult != null) {
                 return validationDataResult;
             }
-            // 封装模板仓库关联信息
-            List<ReleaseTemplateRepoEntity> templateRepoEntityList = new ArrayList<>();
-            for (Integer repoId : dto.getRepoIdSet()) {
-                ReleaseTemplateRepoEntity templateRepoEntity = new ReleaseTemplateRepoEntity();
-                templateRepoEntity.setProjectId(projectId);
-                templateRepoEntity.setTemplateId(dto.getId());
-                templateRepoEntity.setRepoId(repoId);
-                templateRepoEntityList.add(templateRepoEntity);
+
+            // 1.删除模板仓库关联-不管哪种评审单创建方式，均可以把旧的仓库关联删除
+            releaseTemplateRepoDao.delete(new LambdaQueryWrapper<ReleaseTemplateRepoEntity>()
+                    .eq(ReleaseTemplateRepoEntity::getTemplateId, dto.getId()));
+            // 2.如果发布评审单创建方式为自动创建，则需要重新建立与仓库的关联关系
+            if (Integer.valueOf(2).equals(dto.getReleaseReviewCreateMethod()) && CollectionUtils.isNotEmpty(dto.getRepoIdSet())) {
+                // 封装模板仓库关联信息
+                List<ReleaseTemplateRepoEntity> templateRepoEntityList = new ArrayList<>();
+                for (Integer repoId : dto.getRepoIdSet()) {
+                    ReleaseTemplateRepoEntity templateRepoEntity = new ReleaseTemplateRepoEntity();
+                    templateRepoEntity.setProjectId(projectId);
+                    templateRepoEntity.setTemplateId(dto.getId());
+                    templateRepoEntity.setRepoId(repoId);
+                    templateRepoEntityList.add(templateRepoEntity);
+                }
+                this.saveBatch(templateRepoEntityList);
             }
 
-            // 转换并加密敏感数据
+
+            // 3.转换并加密敏感数据
             ReleaseTemplateEntity templateEntity = convertAndEncryptTemplate(dto);
             templateEntity.setUpdaterId(userId);
             templateEntity.setUpdaterName(releaseReviewDao.queryUserName(userId));
             // 更新模板信息
             releaseTemplateDao.updateById(templateEntity);
-            // 删除模板仓库关联, 重新添加
-            releaseTemplateRepoDao.delete(new LambdaQueryWrapper<ReleaseTemplateRepoEntity>()
-                    .eq(ReleaseTemplateRepoEntity::getTemplateId, dto.getId()));
-            this.saveBatch(templateRepoEntityList);
 
-            // 删除旧数据, 重新添加发布领域和发布评审项关联
+
+            // 4.删除旧数据, 重新添加发布领域和发布评审项关联-不管是人工评审还是自动评审时都可以删除
             releaseFieldItemLinkDao.delete(new LambdaQueryWrapper<ReleaseFieldItemsLinkEntity>()
                     .eq(ReleaseFieldItemsLinkEntity::getProjectId, projectId)
                     .eq(ReleaseFieldItemsLinkEntity::getTemplateId, templateEntity.getId()));
-            if (YesOrNoEnum.YES.getCode().equals(dto.getHaveReview())) {
+            // 5.保存发布领域和发布评审项关联-人工评审时才会用评审项
+            if (Integer.valueOf(2).equals(dto.getReleaseReviewMethod()) && CollectionUtils.isNotEmpty(dto.getFieldVoList())) {
                 this.saveFieldItemsLink(templateEntity.getId(), dto.getFieldVoList(), userId, projectId);
             }
-
             return DataResult.successData(dto.getId());
         } catch (Exception e) {
             log.error("Failed to config template", e);
@@ -238,7 +253,13 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
         }
     }
 
-    // 验证数据
+    /**
+     * 验证数据
+     *
+     * @param projectId
+     * @param dto
+     * @return
+     */
     public DataResult<Integer> validateQuery(String projectId, ReleaseTemplateConfigDTO dto) {
         // 修改时验证模板是否存在
         if (dto.getId() != null) {
@@ -259,9 +280,9 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
             }
         }
         // 验证多人评审和自动评审不能同时开启
-        if (YesOrNoEnum.YES.getCode().equals(dto.getHaveReview()) && YesOrNoEnum.YES.getCode().equals(dto.getAutoReview())) {
-            return DataResult.failureMessage("多人评审和自动评审不能同时开启");
-        }
+//        if (YesOrNoEnum.YES.getCode().equals(dto.getHaveReview()) && YesOrNoEnum.YES.getCode().equals(dto.getAutoReview())) {
+//            return DataResult.failureMessage("多人评审和自动评审不能同时开启");
+//        }
         // 验证多人评审
         if (YesOrNoEnum.YES.getCode().equals(dto.getHaveReview())) {
             List<ReleaseFieldVo> fieldVoList = dto.getFieldVoList();

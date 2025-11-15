@@ -73,7 +73,18 @@ public class ReleaseTemplateEntity extends BaseEntity {
      */
     private String obsBucketName;
     /**
-     * 是否启用自动评审（0：否，1：是）
+     * 是否启用自动评审（0：否-人工评审，1：是-自动评审）
      */
     private Integer autoReview;
+
+    /**
+     * 评审单创建方式（1：人工创建，2：自动创建）
+     */
+    private Integer releaseReviewCreateMethod;
+
+    /**
+     * 评审方式（1：人工评审，2：自动评审）
+     */
+    private Integer releaseReviewMethod;
+
 }
