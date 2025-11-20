@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.platformrelease.business.dto.base.ReleaseReviewDTO;
+import com.openlibing.platformrelease.business.dto.config.ReleaseFieldItemsDTO;
 import com.openlibing.platformrelease.business.entity.base.ReleaseFieldItemsReviewEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseFieldReviewEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
@@ -23,6 +24,7 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.ibatis.executor.BatchResult;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -97,8 +99,10 @@ public class ExternalInterfaceServiceImpl implements ExternalInterfaceService {
             }
 
             // 新增发布评审单
-            insertReviewEntity(reviewEntity, templateEntity);
-
+            insertReviewEntity(reviewEntity, templateEntity); // 会修改reviewEntity属性
+            // 添加评审单评审领域、评审项
+            // 自动创建的评审单要根据模板进行查找评审内容
+            insertReviewFieldAndItems(reviewEntity, templateEntity);
             return DataResult.successData(reviewEntity.getId());
         } catch (Exception e) {
             log.error("Failed to add release review", e);
@@ -109,28 +113,27 @@ public class ExternalInterfaceServiceImpl implements ExternalInterfaceService {
     // 新增发布评审单
     @Transactional(rollbackFor = Exception.class)
     public void insertReviewEntity(ReleaseReviewEntity reviewEntity, ReleaseTemplateEntity templateEntity) {
-        BeanUtils.copyProperties(templateEntity, reviewEntity,
-                "id", "creatorId", "creatorName", "updaterId", "updaterName", "createTime", "updateTime");
+        if (YesOrNoEnum.YES.getCode().equals(reviewEntity.getAutoReview())) {
+            BeanUtils.copyProperties(templateEntity, reviewEntity,
+                    "id", "creatorId", "creatorName", "updaterId", "updaterName", "createTime", "updateTime");
+            reviewEntity.setAutoReviewStatus(ExecuteStatusEnum.WAIT.getCode());
+            reviewEntity.setAutoReviewFailCount(0);
+            reviewEntity.setTemplateId(templateEntity.getId());
+        }
 
-        reviewEntity.setTemplateId(templateEntity.getId());
         reviewEntity.setCreatorName(releaseReviewDao.queryUserName(reviewEntity.getCreatorId()));
-        reviewEntity.setReviewStatus(YesOrNoEnum.NO.getCode());
+//        reviewEntity.setReviewStatus(YesOrNoEnum.NO.getCode());
         reviewEntity.setDecisionStatus(YesOrNoEnum.NO.getCode());
         reviewEntity.setVirusScanStatus(ExecuteStatusEnum.WAIT.getCode());
         reviewEntity.setReleaseReviewStatus(ExecuteStatusEnum.WAIT.getCode());
-        if (YesOrNoEnum.YES.getCode().equals(reviewEntity.getAutoReview())) {
-            reviewEntity.setAutoReviewStatus(ExecuteStatusEnum.WAIT.getCode());
-            reviewEntity.setAutoReviewFailCount(0);
-        }
+
         RepoVo repoVo = releaseTemplateDao.queryRepoById(reviewEntity.getRepoId());
         if (repoVo != null) {
             reviewEntity.setRepoName(repoVo.getRepoName());
             reviewEntity.setRepoUrl(repoVo.getRepoUrl());
         }
-
-        releaseReviewDao.insert(reviewEntity);
-        // 添加评审单评审领域、评审项
-        insertReviewFieldAndItems(reviewEntity, templateEntity);
+        // 评审单已存在更新,新建生成的id会反射设置到reviewEntity对象中
+        releaseReviewDao.insertOrUpdate(reviewEntity);
     }
 
     // 添加评审单评审领域、评审项

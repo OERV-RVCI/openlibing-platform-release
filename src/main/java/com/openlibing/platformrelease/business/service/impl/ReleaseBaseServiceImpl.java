@@ -10,6 +10,7 @@ import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.platformrelease.business.dto.base.ReleaseFieldItemsReviewDTO;
 import com.openlibing.platformrelease.business.dto.base.ReleaseFieldReviewDTO;
 import com.openlibing.platformrelease.business.dto.base.ReleaseReviewDTO;
+import com.openlibing.platformrelease.business.dto.config.ReleaseFieldItemsDTO;
 import com.openlibing.platformrelease.business.entity.base.ReleaseFieldItemsReviewEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseFieldReviewEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
@@ -19,6 +20,7 @@ import com.openlibing.platformrelease.business.entity.config.ReleaseTemplateEnti
 import com.openlibing.platformrelease.business.entity.config.ReleaseTemplateRepoEntity;
 import com.openlibing.platformrelease.business.enums.DelFlagEnum;
 import com.openlibing.platformrelease.business.enums.ExecuteStatusEnum;
+import com.openlibing.platformrelease.business.enums.ReleaseStatus;
 import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseFieldItemsReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseFieldReviewDao;
@@ -174,11 +176,21 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                     .eq(ReleaseReviewEntity::getRepoId, dto.getRepoId())
                     .eq(ReleaseReviewEntity::getRunNumber, dto.getRunNumber())
                     .last("LIMIT 1"));
-            if (reviewEntityOld != null) {
+            if (reviewEntityOld != null && !Objects.equals(reviewEntityOld.getId(), dto.getId())) {
                 return DataResult.failureMessage("该流水线已存在该仓库发布评审单");
             }
+            if (reviewEntityOld != null && reviewEntityOld.getReviewStatus() != ReleaseStatus.DRAFT.code) {
+                return DataResult.failureMessage("该评审单处于非编辑状态，无法进行修改");
+            }
+            // 初次创建发布单
+            if (reviewEntityOld == null) {
+                log.info("{} first create {} release review.", userId, projectId);
+            }
+
             dto.setCreatorId(userId);
             ReleaseReviewEntity reviewEntity = ConvertUtils.sourceToTarget(dto, ReleaseReviewEntity.class);
+            // 设置评审单状态
+            reviewEntity.setReviewStatus(ReleaseStatus.getStatus(dto.getOperation()).code);
             // 查询模板
             ReleaseTemplateEntity templateEntity = releaseTemplateDao.selectOne(
                     new LambdaQueryWrapper<ReleaseTemplateEntity>()
@@ -198,12 +210,60 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
             // 新增发布评审单
             externalInterfaceServiceImpl.insertReviewEntity(reviewEntity, templateEntity);
-
+            // 根据表单信息插入评审项
+            this.insertReviewFiledItem(reviewEntity, dto.getItemsDTO());
             return DataResult.successData(reviewEntity.getId());
         } catch (Exception e) {
             log.error("Failed to add release review", e);
             return DataResult.failureMessage("添加发布评审失败");
         }
+    }
+
+    public DataResult<Integer> createReleaseReview(String userId, String projectId, ReleaseReviewDTO dto) {
+        // 查询该流水线是否已存在该仓库发布评审单
+        ReleaseReviewEntity reviewEntityOld = releaseReviewDao.selectOne(new LambdaQueryWrapper<ReleaseReviewEntity>()
+                .eq(ReleaseReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                .eq(ReleaseReviewEntity::getProductName, dto.getProductName())
+                .eq(ReleaseReviewEntity::getProductVersion, dto.getProductVersion())
+                .last("LIMIT 1"));
+        if (reviewEntityOld != null) {
+            return DataResult.failureMessage("该产品和版本已经创建有发布评审单");
+        }
+        ReleaseReviewEntity reviewEntity = new ReleaseReviewEntity();
+        reviewEntity.setProductName(dto.getProductName());
+        reviewEntity.setProductVersion(dto.getProductVersion());
+        reviewEntity.setProjectId(projectId);
+        reviewEntity.setCreatorId(userId);
+        reviewEntity.setAutoReview(0);
+        int insertResult = releaseReviewDao.insert(reviewEntity);
+        if (insertResult == 1) {
+            return DataResult.successData(reviewEntity.getId());
+        }
+        return DataResult.failureMessage("创建失败，请重试");
+    }
+
+    /**
+     * 插入评审专家
+     *
+     * @param reviewEntity 评审单详情内容
+     * @param itemsDTO 评审项内容
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void insertReviewFiledItem(ReleaseReviewEntity reviewEntity, ReleaseFieldItemsDTO itemsDTO) {
+        ArrayList<ReleaseFieldItemsReviewEntity> reviewEntities = new ArrayList<>();
+        for (String reviewer : itemsDTO.getReviewers()) {
+            ReleaseFieldItemsReviewEntity releaseFieldItemsReviewEntity = new ReleaseFieldItemsReviewEntity();
+            releaseFieldItemsReviewEntity.setReviewId(reviewEntity.getId());
+            releaseFieldItemsReviewEntity.setReviewerId(reviewer);
+            releaseFieldItemsReviewEntity.setItemContent(itemsDTO.getItemContent());
+            releaseFieldItemsReviewEntity.setProjectId(reviewEntity.getProjectId());
+            releaseFieldItemsReviewEntity.setFieldId(itemsDTO.getFieldId());
+            if (itemsDTO.getId() != null) {
+                releaseFieldItemsReviewEntity.setId(itemsDTO.getId());
+            }
+            reviewEntities.add(releaseFieldItemsReviewEntity);
+        }
+        releaseFieldItemReviewDao.insert(reviewEntities);
     }
 
     /**
@@ -357,6 +417,13 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         if (fieldItemsReviewEntity.getItemStatus() == 1) {
             return DataResult.failureMessage("该评审项已通过，请勿重复操作");
         }
+        ReleaseReviewEntity releaseReviewEntity = releaseReviewDao.selectOne(new LambdaUpdateWrapper<ReleaseReviewEntity>()
+                .eq(ReleaseReviewEntity::getId, fieldItemsReviewEntity.getReviewId())
+                .eq(ReleaseReviewEntity::getProjectId, fieldItemsReviewEntity.getProjectId()));
+        if (releaseReviewEntity.getReviewStatus() != ReleaseStatus.IN_REVIEW.code) {
+            return DataResult.failureMessage("该评审单不在评审状态，请确认");
+        }
+
         fieldItemsReviewEntity.setItemComment(dto.getItemComment());
         fieldItemsReviewEntity.setItemStatus(dto.getItemStatus());
         releaseFieldItemReviewDao.updateById(fieldItemsReviewEntity);
@@ -372,13 +439,24 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 .collect(Collectors.toSet());
         int releaseReviewStatus = ExecuteStatusEnum.calculateStatus(itemStatusSet);
 
+        releaseReviewEntity.setReleaseReviewStatus(releaseReviewStatus);
+        // 全部评审完成且通过之后设置到签发状态
+        if (releaseReviewStatus == ExecuteStatusEnum.SUCCESS.getCode()) {
+            releaseReviewEntity.setReviewStatus(ReleaseStatus.IN_SIGNED.code);
+        }
+        // 有评审驳回的场景将发布单重置到新建可修改状态
+        if (releaseReviewStatus == ExecuteStatusEnum.FAIL.getCode()) {
+            releaseReviewEntity.setReviewStatus(ReleaseStatus.DRAFT.code);
+        }
+        releaseReviewDao.updateById(releaseReviewEntity);
+
         // 更新最终状态
-        releaseReviewDao.update(
+        /*releaseReviewDao.update(
                 new LambdaUpdateWrapper<ReleaseReviewEntity>()
                         .eq(ReleaseReviewEntity::getId, fieldItemsReviewEntity.getReviewId())
                         .eq(ReleaseReviewEntity::getProjectId, fieldItemsReviewEntity.getProjectId())
                         .set(ReleaseReviewEntity::getReleaseReviewStatus, releaseReviewStatus)
-        );
+        );*/
         return DataResult.successData(fieldItemsReviewEntity.getId());
     }
 

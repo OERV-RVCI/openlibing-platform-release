@@ -21,6 +21,7 @@ import com.openlibing.platformrelease.business.dto.pipeline.RunVariablesDTO;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.decision.HwProjectInfoEntity;
 import com.openlibing.platformrelease.business.entity.decision.ProjectCommonAccountInfoEntity;
+import com.openlibing.platformrelease.business.enums.ReleaseStatus;
 import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.decision.HwProjectInfoDao;
@@ -112,7 +113,10 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         if (reviewEntity == null) {
             return DataResult.failureMessage("发布评审单不存在");
         }
-        // 2.校验操作人是否是发布决策人
+        if (reviewEntity.getReviewStatus() != ReleaseStatus.IN_SIGNED.code) {
+            return DataResult.failureMessage("发布评审单暂时无法签发");
+        }
+        // 2.校验操作人是否是发布决策人 todo 发布决策人角色不能只依赖repoid
         List<String> userRoleList = releaseReviewDao.queryUserRole(userId, reviewEntity.getRepoId(), projectId);
         Set<String> roleList = Arrays.stream(reviewEntity.getDecisionUserId().split(","))
                 .collect(Collectors.toSet());

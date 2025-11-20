@@ -1,5 +1,6 @@
 package com.openlibing.platformrelease.business.dto.base;
 
+import com.openlibing.platformrelease.business.dto.config.ReleaseFieldItemsDTO;
 import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import lombok.Data;
 
@@ -47,4 +48,14 @@ public class ReleaseReviewDTO implements Serializable {
 	@NotBlank(message = "构建流水线运行编号不能为空", groups = {CommonGroups.addReleaseReviewAuto.class})
 	private String cicdPipelineRunId;
 
+    @NotBlank(message = "操作类型不能为空", groups = {CommonGroups.addReleaseReviewAuto.class})
+    private String operation;
+
+    private Integer id;
+
+    private ReleaseFieldItemsDTO itemsDTO;
+
+    private String productName;
+
+    private String productVersion;
 }

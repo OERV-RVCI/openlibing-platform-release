@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.io.Serializable;
+import java.util.List;
 
 
 /**
@@ -26,5 +27,5 @@ public class ReleaseFieldItemsDTO implements Serializable {
 	@NotBlank(message = "评审项内容不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private String itemContent;
 
-
+    private List<String> reviewers;
 }

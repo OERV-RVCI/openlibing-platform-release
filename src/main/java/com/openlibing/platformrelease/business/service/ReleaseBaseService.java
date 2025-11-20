@@ -30,6 +30,8 @@ public interface ReleaseBaseService {
 
     DataResult<Integer> addReleaseReview(String userId, String projectId, ReleaseReviewDTO dto);
 
+    DataResult<Integer> createReleaseReview(String userId, String projectId, ReleaseReviewDTO dto);
+
     DataResult<PageData<ReleaseReviewVo>> queryReleaseReviewPage(String userId, String projectId, ReviewPageQuery query);
 
     DataResult<ReleaseReviewVo> queryReleaseReviewDetail(String userId, String projectId, Integer reviewId, String cicdPipelineId, String cicdPipelineRunId);

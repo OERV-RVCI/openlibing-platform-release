@@ -95,6 +95,19 @@ public class ReleaseBaseController {
     }
 
     /**
+     * 手动新建发布评审单
+     * @param dto
+     * @return
+     */
+    @RequiresPermissions
+    @PostMapping("/createReleaseReview")
+    public DataResult<Integer> createReleaseReview(@RequestParam(value = "userId") String userId,
+                                                @RequestParam(value = "projectId") String projectId,
+                                                @RequestBody ReleaseReviewDTO dto) {
+        return releaseBaseService.createReleaseReview(userId, projectId, dto);
+    }
+
+    /**
      * 查询发布评审单分页
      * @param userId
      * @param projectId
