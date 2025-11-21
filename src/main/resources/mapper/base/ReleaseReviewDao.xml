@@ -121,6 +121,8 @@
     </select>
 
 
+
+
     <select id="isAdmin" resultType="java.lang.Boolean" parameterType="java.lang.String">
         select EXISTS(
         select 1

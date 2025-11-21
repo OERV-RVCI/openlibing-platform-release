@@ -41,10 +41,6 @@ public class ReleaseTemplateConfigDTO implements Serializable {
 	// 发布流水线ID - 对应发布路径为华为云流水线
 	private String pipelineId;
 
-	// 发布评审单创建方式（1：人工创建，2：构建流水线自动创建）
-	@NotNull(message = "发布评审单创建方式不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
-	private Integer releaseReviewCreateMethod;
-
 	// 发布决策人ID
 	private String decisionUserId;
 
@@ -70,13 +66,10 @@ public class ReleaseTemplateConfigDTO implements Serializable {
 	// obs桶名称
 	private String obsBucketName;
 
-	// 是否执行多人评审（0：否，1：是）
+	// 执行评审方式（1：线上，2：线下）
 	private Integer haveReview;
 
-	// 评审方式（1：人工评审，2：自动评审）
-	private Integer releaseReviewMethod;
-
-	// 人工评审内容
+	// 线上评审内容
 	private List<ReleaseFieldVo> fieldVoList;
 
 	// 模板关联的仓库ID

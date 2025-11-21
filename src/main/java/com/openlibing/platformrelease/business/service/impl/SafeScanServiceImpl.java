@@ -102,7 +102,13 @@ public class SafeScanServiceImpl implements SafeScanService {
         return DataResult.successData(reviewEntity.getId());
     }
 
-    // 病毒扫描
+    /**
+     * 执行病毒扫描
+     *
+     * @param projectId
+     * @param reviewEntity
+     * @return
+     */
     @Transactional(rollbackFor = Exception.class)
     public boolean performVirusScan(String projectId, ReleaseReviewEntity reviewEntity) {
         Integer reviewId = reviewEntity.getId();
