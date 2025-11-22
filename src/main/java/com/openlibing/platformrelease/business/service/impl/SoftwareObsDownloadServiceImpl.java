@@ -120,6 +120,7 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
 
             for (ObsObject obsObject : objectListing.getObjects()) {
                 String objectKey = obsObject.getObjectKey();
+                log.info("objectKey: {}", objectKey);
 
                 if (StringUtils.isEmpty(objectKey) || objectKey.endsWith("/")) {
                     continue; // 跳过无效或文件夹对象
