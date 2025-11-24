@@ -2,6 +2,7 @@ package com.openlibing.platformrelease.business.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.platformrelease.business.dto.base.ReleaseReviewVirusScanDTO;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
@@ -12,6 +13,7 @@ import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.platformrelease.business.service.SafeScanService;
 import com.openlibing.platformrelease.business.service.SoftwareDownloadService;
+import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
 import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
 import com.openlibing.platformrelease.common.job.AutoReviewJobs;
@@ -28,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -80,24 +83,10 @@ public class SafeScanServiceImpl implements SafeScanService {
             return DataResult.failureMessage("病毒扫描正在执行中");
         }
 
-        String repoName = reviewEntity.getRepoName();
-        Integer runNumber = reviewEntity.getRunNumber();
-        if (repoName == null || runNumber == null) {
-            return DataResult.failureMessage("仓库不存在");
-        }
 
-        if (StringUtils.isNotBlank(reviewEntity.getCicdPipelineId()) && StringUtils.isNotBlank(reviewEntity.getCicdPipelineRunId())) {
-            try {
-                String pipelineStatus = autoReviewJobs.getPipelineRunDetail(reviewEntity);
-                if (!"COMPLETED".equals(pipelineStatus)) {
-                    return DataResult.failureMessage("构建流水线未完成");
-                }
-            } catch (Exception e) {
-                return DataResult.failureMessage("获取构建流水线运行状态异常");
-            }
-        }
 
-        CompletableFuture.runAsync(() -> performVirusScan(projectId, reviewEntity));
+//        CompletableFuture.runAsync(() -> performVirusScan(projectId, reviewEntity));
+ performVirusScan(projectId, reviewEntity);
 
         return DataResult.successData(reviewEntity.getId());
     }
@@ -109,24 +98,24 @@ public class SafeScanServiceImpl implements SafeScanService {
      * @param reviewEntity
      * @return
      */
-    @Transactional(rollbackFor = Exception.class)
+//    @Transactional(rollbackFor = Exception.class)
     public boolean performVirusScan(String projectId, ReleaseReviewEntity reviewEntity) {
         Integer reviewId = reviewEntity.getId();
-        // 更新病毒扫描状态为执行中
-        releaseReviewDao.update(
-                null,
-                new LambdaUpdateWrapper<ReleaseReviewEntity>()
-                        .eq(ReleaseReviewEntity::getId, reviewId)
-                        .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.EXECUTING.getCode())
-        );
+//        // 更新病毒扫描状态为执行中
+//        releaseReviewDao.update(
+//                null,
+//                new LambdaUpdateWrapper<ReleaseReviewEntity>()
+//                        .eq(ReleaseReviewEntity::getId, reviewId)
+//                        .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.EXECUTING.getCode())
+//        );
 
         String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getRepoName() + File.separator + reviewEntity.getRunNumber();
 
         try {
             // 防止路径穿越校验
-            if (!validatePathDir(localFolder, LOCAL_FOLDER)) {
-                throw new BusinessException("dir check fail", 400);
-            }
+//            if (!validatePathDir(localFolder, LOCAL_FOLDER)) {
+//                throw new BusinessException("dir check fail", 400);
+//            }
             // 下载软件包
             SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(reviewEntity.getSoftwareDownloadType());
             List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
@@ -179,7 +168,11 @@ public class SafeScanServiceImpl implements SafeScanService {
         }
     }
 
-    // 删除临时文件
+    /**
+     * 清理临时文件
+     *
+     * @param deleteFolder
+     */
     public void cleanUpTempFiles(String deleteFolder) {
         try {
             // Linux命令注入校验
@@ -192,7 +185,13 @@ public class SafeScanServiceImpl implements SafeScanService {
         }
     }
 
-    // 防止路径穿越校验
+    /**
+     * 校验路径是否合法
+     *
+     * @param path
+     * @param tempDirPath
+     * @return
+     */
     public static Boolean validatePathDir(String path, String tempDirPath) {
         try {
             File dirFile = new File(path);
@@ -201,6 +200,25 @@ public class SafeScanServiceImpl implements SafeScanService {
             log.error("Failed to validate path", e);
         }
         return false;
+    }
+
+    /**
+     * 保存软件包列表
+     *
+     * @param reviewId
+     * @param softwarePackageList
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void saveSoftwarePackageList(Integer reviewId, List<String> softwarePackageList) {
+        for (String softwarePackage : softwarePackageList) {
+            String packageName = softwarePackage.substring(softwarePackage.lastIndexOf('/') + 1);
+            ReleaseReviewVirusScanEntity releaseReviewVirusScanEntity = new ReleaseReviewVirusScanEntity();
+            releaseReviewVirusScanEntity.setReviewId(reviewId);
+            releaseReviewVirusScanEntity.setFileName(packageName);
+            releaseReviewVirusScanEntity.setFilePath(softwarePackage);
+            releaseReviewVirusScanDao.insert(releaseReviewVirusScanEntity);
+        }
+
     }
 
 }

@@ -171,7 +171,12 @@ public class AutoReviewJobs {
         return pipelineStatus;
     }
 
-    // 执行任务
+    /**
+     * 自动执行发布评审
+     *
+     * @param reviewEntity
+     * @throws Exception
+     */
     public void executeReview(ReleaseReviewEntity reviewEntity) throws Exception {
         // 1.执行病毒扫描
         if (YesOrNoEnum.YES.getCode().equals(reviewEntity.getHaveVirusScan())

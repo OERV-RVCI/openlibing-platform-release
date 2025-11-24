@@ -80,6 +80,9 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     @Autowired
     private ExternalInterfaceServiceImpl externalInterfaceServiceImpl;
 
+    @Autowired
+    private SafeScanServiceImpl safeScanServiceImpl;
+
     /**
      * 查询发布分组树
      * @param userId
@@ -401,4 +404,5 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         );
         return DataResult.successData(reviewId);
     }
+
 }

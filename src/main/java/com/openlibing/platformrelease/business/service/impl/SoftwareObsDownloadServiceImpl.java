@@ -96,36 +96,32 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
 
                 objectAddress = reviewTag;
             }
-            return downloadFolder(accessKey, securityKey, endpoint, bucketName, objectAddress, localFolder);
+            List<String> downloadPathList = new ArrayList<>();
+            return downloadFolder(accessKey, securityKey, endpoint, bucketName, downloadPathList, localFolder);
         } catch (Exception e) {
             log.error("Failed to download software", e);
             return Collections.emptyList();
         }
     }
 
-    // 华为云OBS下载软件包
-    private List<String> downloadFolder(String accessKey, String securityKey, String endpoint, String bucketName, String objectAddress, String localFolder) {
-        if (accessKey == null || securityKey == null || endpoint == null || bucketName == null || objectAddress == null) {
+    /**
+     * 下载文件夹
+     * @param accessKey
+     * @param securityKey
+     * @param endpoint
+     * @param bucketName
+     * @param objectKeys
+     * @param localFolder
+     * @return
+     */
+    private List<String> downloadFolder(String accessKey, String securityKey, String endpoint, String bucketName, List<String> objectKeys, String localFolder) {
+        if (accessKey == null || securityKey == null || endpoint == null || bucketName == null || objectKeys == null) {
             log.error("Invalid parameters in downloadFolder");
             return Collections.emptyList();
         }
-
         List<String> downloadPathList = new ArrayList<>();
         try (ObsClient obsClient = new ObsClient(accessKey, securityKey, endpoint)) {
-            ListObjectsRequest listRequest = new ListObjectsRequest(bucketName);
-            listRequest.setPrefix(objectAddress); // 设置前缀为文件夹路径
-            listRequest.setDelimiter("/"); // 设置分隔符为文件夹分隔符
-
-            ObjectListing objectListing = obsClient.listObjects(listRequest);
-
-            for (ObsObject obsObject : objectListing.getObjects()) {
-                String objectKey = obsObject.getObjectKey();
-
-                if (StringUtils.isEmpty(objectKey) || objectKey.endsWith("/")) {
-                    continue; // 跳过无效或文件夹对象
-                }
-
-                // 提取文件名，不保留原有目录结构
+            for (String objectKey : objectKeys) {
                 Path objectPath = Paths.get(objectKey);
                 Path fileNamePath = objectPath.getFileName();
                 if (fileNamePath == null) {
