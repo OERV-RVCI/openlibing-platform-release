@@ -83,10 +83,7 @@ public class SafeScanServiceImpl implements SafeScanService {
             return DataResult.failureMessage("病毒扫描正在执行中");
         }
 
-
-
-//        CompletableFuture.runAsync(() -> performVirusScan(projectId, reviewEntity));
- performVirusScan(projectId, reviewEntity);
+        CompletableFuture.runAsync(() -> performVirusScan(projectId, reviewEntity));
 
         return DataResult.successData(reviewEntity.getId());
     }
@@ -98,24 +95,24 @@ public class SafeScanServiceImpl implements SafeScanService {
      * @param reviewEntity
      * @return
      */
-//    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class)
     public boolean performVirusScan(String projectId, ReleaseReviewEntity reviewEntity) {
         Integer reviewId = reviewEntity.getId();
-//        // 更新病毒扫描状态为执行中
-//        releaseReviewDao.update(
-//                null,
-//                new LambdaUpdateWrapper<ReleaseReviewEntity>()
-//                        .eq(ReleaseReviewEntity::getId, reviewId)
-//                        .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.EXECUTING.getCode())
-//        );
+        // 更新病毒扫描状态为执行中
+        releaseReviewDao.update(
+                null,
+                new LambdaUpdateWrapper<ReleaseReviewEntity>()
+                        .eq(ReleaseReviewEntity::getId, reviewId)
+                        .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.EXECUTING.getCode())
+        );
 
-        String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getRepoName() + File.separator + reviewEntity.getRunNumber();
+        String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName() + File.separator + reviewEntity.getProductVersion();
 
         try {
             // 防止路径穿越校验
-//            if (!validatePathDir(localFolder, LOCAL_FOLDER)) {
-//                throw new BusinessException("dir check fail", 400);
-//            }
+            if (!validatePathDir(localFolder, LOCAL_FOLDER)) {
+                throw new BusinessException("dir check fail", 400);
+            }
             // 下载软件包
             SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(reviewEntity.getSoftwareDownloadType());
             List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);

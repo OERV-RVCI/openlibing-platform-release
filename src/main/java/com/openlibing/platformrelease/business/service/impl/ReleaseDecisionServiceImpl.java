@@ -179,9 +179,18 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         }
     }
 
+
+
+    /**
+     * 触发代码仓发行版发布流程
+     * @param projectId
+     * @param reviewEntity
+     * @param dto
+     * @return
+     */
     public DataResult<Integer> runReleaseCodeRepo(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
         this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 1);
-        String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getRepoName() + File.separator + reviewEntity.getRunNumber();
+        String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName() + File.separator + reviewEntity.getProductVersion();
 
         try {
             // 防止路径穿越校验

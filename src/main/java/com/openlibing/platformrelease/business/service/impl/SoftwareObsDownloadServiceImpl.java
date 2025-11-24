@@ -1,14 +1,13 @@
 package com.openlibing.platformrelease.business.service.impl;
 
 import com.obs.services.ObsClient;
-import com.obs.services.model.ListObjectsRequest;
-import com.obs.services.model.ObjectListing;
-import com.obs.services.model.ObsObject;
 import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.enums.SoftwareDownloadTypeEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
+import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.platformrelease.business.service.SoftwareDownloadService;
+import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
 import com.openlibing.platformrelease.business.vo.config.HwProjectInfoVo;
 import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
 import jakarta.annotation.Resource;
@@ -29,6 +28,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Description: 策略模式+工厂模式执行下载软件包
@@ -46,6 +46,9 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
 
     @Resource
     private ReleaseReviewDao releaseReviewDao;// 发布评审单
+
+    @Resource
+    private ReleaseReviewVirusScanDao releaseReviewVirusScanDao;
 
     /**
      * 初始化
@@ -75,29 +78,18 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
 
             String endpoint = reviewEntity.getObsEndpoint();
             String bucketName = reviewEntity.getObsBucketName();
-            String repoName = reviewEntity.getRepoName();
-            Integer runNumber = reviewEntity.getRunNumber();
-            if (endpoint == null || bucketName == null || repoName == null || runNumber == null) {
+
+
+            if (endpoint == null || bucketName == null) {
                 log.error("Invalid endpoint, bucketName, repoName, or runNumber for projectId: {}", projectId);
                 return Collections.emptyList();
             }
 
-            // 获取obs软件包路径
-            String objectAddress = repoName + File.separator + runNumber + File.separator;
-            if (StringUtils.isNotBlank(reviewEntity.getReviewTag())) {
-                String reviewTag = reviewEntity.getReviewTag();
-                // 处理分隔符
-                if (reviewTag.startsWith(File.separator)) {
-                    reviewTag = reviewTag.substring(1);
-                }
-                if (!reviewTag.endsWith(File.separator)) {
-                    reviewTag += File.separator;
-                }
+            // 查询软件包信息列表
+            List<ReleaseReviewVirusScanVo> releaseReviewVirusScanVos = releaseReviewVirusScanDao.querySoftwareListByReviewId(reviewEntity.getId());
+            List<String> objectKeys = releaseReviewVirusScanVos.stream().map(ReleaseReviewVirusScanVo::getFilePath).collect(Collectors.toList());
 
-                objectAddress = reviewTag;
-            }
-            List<String> downloadPathList = new ArrayList<>();
-            return downloadFolder(accessKey, securityKey, endpoint, bucketName, downloadPathList, localFolder);
+            return downloadFolder(accessKey, securityKey, endpoint, bucketName, objectKeys, localFolder);
         } catch (Exception e) {
             log.error("Failed to download software", e);
             return Collections.emptyList();
