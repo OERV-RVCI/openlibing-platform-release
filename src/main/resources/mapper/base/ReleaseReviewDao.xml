@@ -21,7 +21,9 @@
         obs_sk,
         obs_endpoint,
         obs_bucket_name,
-        auto_review
+        auto_review,
+        creator_name,
+        create_time
         from release_template
         where del_flag = 0 and project_id = #{projectId}
         <if test="query !=null and query.groupId !=null and query.groupId.trim() !=''">

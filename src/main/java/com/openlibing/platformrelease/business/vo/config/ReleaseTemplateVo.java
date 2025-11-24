@@ -71,4 +71,10 @@ public class ReleaseTemplateVo implements Serializable {
 
 	// 是否启用自动评审（0：否，1：是）
 	private Integer autoReview;
+
+	// 创建人名称
+	private String creatorName;
+
+	// 创建时间
+	private String createTime;
 }

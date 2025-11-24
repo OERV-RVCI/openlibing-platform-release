@@ -125,26 +125,6 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         Page<Object> page = query.toPageRequest();
         List<ReleaseTemplateVo> templateVoPage = releaseReviewDao.queryReleaseTemplatePage(page, projectId, query);
 
-        // 查询模板对应的最新一条评审单
-        for (ReleaseTemplateVo templateVo : templateVoPage) {
-            ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(new LambdaQueryWrapper<ReleaseReviewEntity>()
-                    .eq(ReleaseReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
-                    .eq(ReleaseReviewEntity::getTemplateId, templateVo.getId())
-                    .orderByDesc(ReleaseReviewEntity::getCreateTime) // 按创建时间倒序排列
-                    .last("LIMIT 1")); // 限制查询结果为一条
-
-            Optional.ofNullable(reviewEntity)
-                    .ifPresent(entity -> templateVo.setReleaseReviewVo(ConvertUtils.sourceToTarget(entity, ReleaseReviewVo.class)));
-
-
-            List<ReleaseTemplateRepoEntity> templateRepoEntityList = releaseTemplateRepoDao.selectList(new LambdaQueryWrapper<ReleaseTemplateRepoEntity>()
-                    .eq(ReleaseTemplateRepoEntity::getDelFlag, DelFlagEnum.NO.getCode())
-                    .eq(ReleaseTemplateRepoEntity::getTemplateId, templateVo.getId()));
-            if (CollectionUtils.isNotEmpty(templateRepoEntityList)) {
-                templateVo.setRepoIdList(templateRepoEntityList.stream().map(ReleaseTemplateRepoEntity::getRepoId).collect(Collectors.toList()));
-            }
-        }
-
         return DataResult.successData(new PageData<>(templateVoPage, page.getTotal()));
     }
 
