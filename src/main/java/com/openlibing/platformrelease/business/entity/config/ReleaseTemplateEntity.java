@@ -49,7 +49,7 @@ public class ReleaseTemplateEntity extends BaseEntity {
      */
 	private Integer haveVirusScan;
     /**
-     * 是否执行多人评审（0：否，1：是）
+     * 评审方式（1：线上评审，2：线下评审）
      */
 	private Integer haveReview;
     /**
@@ -73,7 +73,8 @@ public class ReleaseTemplateEntity extends BaseEntity {
      */
     private String obsBucketName;
     /**
-     * 是否启用自动评审（0：否，1：是）
+     * 是否启用自动评审（0：否-人工评审，1：是-自动评审）
      */
     private Integer autoReview;
+
 }

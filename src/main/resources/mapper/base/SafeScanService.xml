@@ -4,5 +4,14 @@
 <mapper namespace="com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao">
 
 
+    <select id="querySoftwareListByReviewId" resultType="com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo">
+        select
+            id,
+            review_id,
+            file_name,
+            file_path,
+        from release_review_virus_scan
+        where review_id = #{reviewId}
+    </select>
 
 </mapper>

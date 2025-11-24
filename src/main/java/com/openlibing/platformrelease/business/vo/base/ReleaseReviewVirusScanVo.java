@@ -48,4 +48,7 @@ public class ReleaseReviewVirusScanVo implements Serializable {
 	// 文件名称
 	private String fileName;
 
+	// 文件路径
+	private String filePath;
+
 }
