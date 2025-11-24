@@ -7,6 +7,7 @@ import lombok.Data;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.io.Serializable;
+import java.util.List;
 
 
 /**
@@ -53,9 +54,11 @@ public class ReleaseReviewDTO implements Serializable {
 
     private Integer id;
 
-    private ReleaseFieldItemsDTO itemsDTO;
+    private List<ReleaseFieldItemsDTO> releaseFieldItems;
 
     private String productName;
 
     private String productVersion;
+
+    private List<String> softwareUrls;
 }

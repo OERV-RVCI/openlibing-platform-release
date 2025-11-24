@@ -179,7 +179,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             if (reviewEntityOld != null && !Objects.equals(reviewEntityOld.getId(), dto.getId())) {
                 return DataResult.failureMessage("该流水线已存在该仓库发布评审单");
             }
-            if (reviewEntityOld != null && reviewEntityOld.getReviewStatus() != ReleaseStatus.DRAFT.code) {
+            if (reviewEntityOld != null && reviewEntityOld.getReviewStatus() != ReleaseStatus.SAVE.code) {
                 return DataResult.failureMessage("该评审单处于非编辑状态，无法进行修改");
             }
             // 初次创建发布单
@@ -211,7 +211,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             // 新增发布评审单
             externalInterfaceServiceImpl.insertReviewEntity(reviewEntity, templateEntity);
             // 根据表单信息插入评审项
-            this.insertReviewFiledItem(reviewEntity, dto.getItemsDTO());
+            this.insertReviewFiledItem(reviewEntity, dto.getReleaseFieldItems());
             return DataResult.successData(reviewEntity.getId());
         } catch (Exception e) {
             log.error("Failed to add release review", e);
@@ -249,20 +249,21 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
      * @param itemsDTO 评审项内容
      */
     @Transactional(rollbackFor = Exception.class)
-    public void insertReviewFiledItem(ReleaseReviewEntity reviewEntity, ReleaseFieldItemsDTO itemsDTO) {
+    public void insertReviewFiledItem(ReleaseReviewEntity reviewEntity, List<ReleaseFieldItemsDTO> itemsDTO) {
         ArrayList<ReleaseFieldItemsReviewEntity> reviewEntities = new ArrayList<>();
-        for (String reviewer : itemsDTO.getReviewers()) {
+        for (ReleaseFieldItemsDTO item : itemsDTO) {
             ReleaseFieldItemsReviewEntity releaseFieldItemsReviewEntity = new ReleaseFieldItemsReviewEntity();
             releaseFieldItemsReviewEntity.setReviewId(reviewEntity.getId());
-            releaseFieldItemsReviewEntity.setReviewerId(reviewer);
-            releaseFieldItemsReviewEntity.setItemContent(itemsDTO.getItemContent());
+            releaseFieldItemsReviewEntity.setReviewerId(item.getReviewer());
+            releaseFieldItemsReviewEntity.setItemContent(item.getItemContent());
             releaseFieldItemsReviewEntity.setProjectId(reviewEntity.getProjectId());
-            releaseFieldItemsReviewEntity.setFieldId(itemsDTO.getFieldId());
-            if (itemsDTO.getId() != null) {
-                releaseFieldItemsReviewEntity.setId(itemsDTO.getId());
+            releaseFieldItemsReviewEntity.setFieldId(item.getFieldId());
+            if (item.getId() != null) {
+                releaseFieldItemsReviewEntity.setId(item.getId());
             }
             reviewEntities.add(releaseFieldItemsReviewEntity);
         }
+
         releaseFieldItemReviewDao.insert(reviewEntities);
     }
 
@@ -414,8 +415,8 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         if (!Objects.equals(fieldItemsReviewEntity.getReviewerId(), userId)) {
             return DataResult.failureMessage("无权限修改");
         }
-        if (fieldItemsReviewEntity.getItemStatus() == 1) {
-            return DataResult.failureMessage("该评审项已通过，请勿重复操作");
+        if (fieldItemsReviewEntity.getItemStatus() != 0) {
+            return DataResult.failureMessage("该评审项已评审，请勿重复操作");
         }
         ReleaseReviewEntity releaseReviewEntity = releaseReviewDao.selectOne(new LambdaUpdateWrapper<ReleaseReviewEntity>()
                 .eq(ReleaseReviewEntity::getId, fieldItemsReviewEntity.getReviewId())
@@ -444,9 +445,17 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         if (releaseReviewStatus == ExecuteStatusEnum.SUCCESS.getCode()) {
             releaseReviewEntity.setReviewStatus(ReleaseStatus.IN_SIGNED.code);
         }
-        // 有评审驳回的场景将发布单重置到新建可修改状态
+        // 有评审驳回的场景将发布单重置到新建可修改状态 todo 评审项状态处理和历史记录处理
         if (releaseReviewStatus == ExecuteStatusEnum.FAIL.getCode()) {
-            releaseReviewEntity.setReviewStatus(ReleaseStatus.DRAFT.code);
+            releaseReviewEntity.setReviewStatus(ReleaseStatus.SAVE.code);
+            List<ReleaseFieldItemsReviewEntity> releaseFieldItemsReviewEntityList = new ArrayList<>();
+            for (ReleaseFieldItemsReviewEntity releaseFieldItemsReviewEntity : fieldItemsReviewEntityList) {
+                releaseFieldItemsReviewEntity.setId(null);
+                releaseFieldItemsReviewEntity.setItemStatus(0);
+                releaseFieldItemsReviewEntity.setItemComment("");
+                releaseFieldItemsReviewEntityList.add(releaseFieldItemsReviewEntity);
+            }
+            releaseFieldItemReviewDao.insert(releaseFieldItemsReviewEntityList);
         }
         releaseReviewDao.updateById(releaseReviewEntity);
 

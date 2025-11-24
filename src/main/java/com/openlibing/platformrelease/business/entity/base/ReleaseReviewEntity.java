@@ -114,6 +114,8 @@ public class ReleaseReviewEntity extends BaseEntity {
      * 软件包下载途径（1：华为云OBS）
      */
     private Integer softwareDownloadType;
+
+    private String softwareUrl;
     /**
      * obs公钥
      */

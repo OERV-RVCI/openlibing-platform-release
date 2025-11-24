@@ -87,7 +87,7 @@ public class ReleaseBaseController {
      * @return
      */
     @RequiresPermissions
-    @PostMapping("/addReleaseReview")
+    @PostMapping("/updateReleaseReview")
     public DataResult<Integer> addReleaseReview(@RequestParam(value = "userId") String userId,
                                        @RequestParam(value = "projectId") String projectId,
                                        @RequestBody @Validated(CommonGroups.addReleaseReviewByUser.class) ReleaseReviewDTO dto) {
