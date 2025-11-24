@@ -213,6 +213,12 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
             // 新增发布评审单
             externalInterfaceServiceImpl.insertReviewEntity(reviewEntity, templateEntity);
+            // 校验软件包列表
+            if (CollectionUtils.isEmpty(dto.getSoftwareUrls()) || dto.getSoftwareUrls().size() > 50) {
+                return DataResult.failureMessage("软件包列表为空或者数量超出限制");
+            }
+            // 保存软件包信息
+            safeScanServiceImpl.saveSoftwarePackageList(reviewEntity.getId(), dto.getSoftwareUrls());
             // 根据表单信息插入评审项
             this.insertReviewFiledItem(reviewEntity, dto.getReleaseFieldItems());
             return DataResult.successData(reviewEntity.getId());
