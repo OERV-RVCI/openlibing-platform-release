@@ -9,6 +9,7 @@ public class CommonGroups {
     public interface addReleaseReviewAuto {}
     // 手动添加发布评审单
     public interface addReleaseReviewByUser {}
+    public interface submitReleaseReview {}
 
     // 添加数据
     public interface addData {}

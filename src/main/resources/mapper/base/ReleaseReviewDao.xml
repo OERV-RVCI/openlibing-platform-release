@@ -86,9 +86,11 @@
             target_branch,
             review_status,
             decision_status,
-            decision_content
+            decision_content,
+            product_name,
+            product_version
         from release_review
-        where del_flag = 0 and template_id = #{query.templateId} and project_id = #{projectId}
+        where del_flag = 0  and project_id = #{projectId}
         <if test="query !=null and query.repoId !=null">
             and repo_id = #{query.repoId}
         </if>
@@ -98,6 +100,10 @@
         <if test="query != null and query.createTimeEnd != null">
             and create_time &lt;= #{query.createTimeEnd}
         </if>
+        <if test="query != null and query.templateId != null">
+            and template_id = #{query.templateId}
+        </if>
+
         order by create_time desc
     </select>
 
