@@ -50,6 +50,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Description: 发布基础功能
@@ -193,12 +194,53 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
             // 新增发布评审单
             externalInterfaceServiceImpl.insertReviewEntity(reviewEntity, templateEntity);
-            // 校验软件包列表
-            if (CollectionUtils.isEmpty(dto.getSoftwareUrls()) || dto.getSoftwareUrls().size() > 50) {
-                return DataResult.failureMessage("软件包列表为空或者数量超出限制");
+
+            // 修改病毒扫描状态
+            ReleaseReviewEntity savedReviewEntity = releaseReviewDao.selectById(reviewEntity.getId());
+            if (savedReviewEntity.getVirusScanStatus() == null) {
+                // 更新病毒扫描状态为未执行
+                releaseReviewDao.update(
+                        new LambdaUpdateWrapper<ReleaseReviewEntity>()
+                                .eq(ReleaseReviewEntity::getId, savedReviewEntity.getId())
+                                .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.WAIT.getCode()) // 假设0表示未执行状态
+                );
             }
-            // 保存软件包信息
-            safeScanServiceImpl.saveSoftwarePackageList(reviewEntity.getId(), dto.getSoftwareUrls());
+
+            // 处理软件包相关操作
+            Integer reviewId = savedReviewEntity.getId();
+            List<String> softwarePackageList = dto.getSoftwareUrls();
+            if (softwarePackageList != null || softwarePackageList.size() > 50){
+                return DataResult.failureMessage("软件包数量为空或者超限");
+            }
+
+            List<ReleaseReviewVirusScanEntity> existingRecords = releaseReviewVirusScanDao.selectList(
+                    new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
+                            .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId)
+            );
+
+            // 使用Set进行内容比较，而不仅仅是数量比较
+            Set<String> existingPaths = existingRecords.stream()
+                    .map(ReleaseReviewVirusScanEntity::getFilePath)
+                    .collect(Collectors.toSet());
+            Set<String> newPaths = new HashSet<>(softwarePackageList);
+            // 只有当内容真正发生变化时才执行更新操作
+            if (!existingPaths.equals(newPaths)) {
+                log.info("Software packages changed for reviewId: {}. Existing: {}, New: {}. Updating...",
+                        reviewId, existingPaths.size(), newPaths.size());
+                // 批量删除旧记录
+                releaseReviewVirusScanDao.delete(new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
+                        .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId));
+                // 批量保存新记录
+                safeScanServiceImpl.saveSoftwarePackageList(reviewId, softwarePackageList);
+            } else {
+                log.debug("Software packages unchanged for reviewId: {}. Skip update.", reviewId);
+            }
+
+            // 如果操作类型为提交，且病毒扫描状态为未执行，则自动执行病毒扫描
+            if (0 == ReleaseStatus.getStatus(dto.getOperation()).code && 0 == savedReviewEntity.getVirusScanStatus()) {
+                safeScanServiceImpl.virusScan(userId, projectId, reviewId);
+            }
+
             // 根据表单信息插入评审项
             this.insertReviewFiledItem(reviewEntity, dto.getReleaseFieldItems());
             return DataResult.successData(reviewEntity.getId());
@@ -328,8 +370,6 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             List<ReleaseReviewVirusScanVo> virusScanVoList = ConvertUtils.sourceToTarget(virusScanEntityList, ReleaseReviewVirusScanVo.class);
             reviewVo.setScanVirusScanVoList(virusScanVoList);
 
-            Map<String, Integer> scanVirusScanVoSum = calculateScanResultSummary(virusScanVoList);
-            reviewVo.setScanVirusScanVoSum(scanVirusScanVoSum);
         }
 
         // 查询多人评审内容

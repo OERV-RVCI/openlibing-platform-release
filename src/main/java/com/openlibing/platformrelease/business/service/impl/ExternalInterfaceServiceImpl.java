@@ -124,7 +124,7 @@ public class ExternalInterfaceServiceImpl implements ExternalInterfaceService {
         reviewEntity.setCreatorName(releaseReviewDao.queryUserName(reviewEntity.getCreatorId()));
 //        reviewEntity.setReviewStatus(YesOrNoEnum.NO.getCode());
         reviewEntity.setDecisionStatus(YesOrNoEnum.NO.getCode());
-        reviewEntity.setVirusScanStatus(ExecuteStatusEnum.WAIT.getCode());
+//        reviewEntity.setVirusScanStatus(ExecuteStatusEnum.WAIT.getCode());
         reviewEntity.setReleaseReviewStatus(ExecuteStatusEnum.WAIT.getCode());
 
         RepoVo repoVo = releaseTemplateDao.queryRepoById(reviewEntity.getRepoId());

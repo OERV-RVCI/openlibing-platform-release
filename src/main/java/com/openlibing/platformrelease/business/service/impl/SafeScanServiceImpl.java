@@ -32,8 +32,11 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Description: 安全扫描
@@ -119,11 +122,13 @@ public class SafeScanServiceImpl implements SafeScanService {
 
             // 扫描文件并记录结果
             // 删除发布评审病毒扫描详情表，重新添加
-            releaseReviewVirusScanDao.delete(new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
-                    .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId));
+//            releaseReviewVirusScanDao.delete(new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
+//                    .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId));
             if (CollectionUtils.isEmpty(downloadUrlList)) {
                 throw new BusinessException("没有可扫描的文件", 400);
             }
+            Map<String, ReleaseReviewVirusScanVo> releaseReviewVirusScanVosMapOld = releaseReviewVirusScanDao.querySoftwareListByReviewId(reviewEntity.getId()).
+                    stream().collect(Collectors.toMap(ReleaseReviewVirusScanVo::getFileName, Function.identity()));
             for (String downloadUrl : downloadUrlList) {
                 // Linux命令注入校验
                 if (!LinuxCommandInjectCheck.checkCommand(downloadUrl)) {
@@ -133,14 +138,13 @@ public class SafeScanServiceImpl implements SafeScanService {
                 String scanResult = (StringUtils.isBlank(scanDetails) || !scanDetails.contains(": OK")) ? "fail" : "success";
                 String cleanedScanDetails = (scanDetails != null) ? scanDetails.replace(localFolder, "") : "";
 
-                ReleaseReviewVirusScanDTO virusScanDTO = ReleaseReviewVirusScanDTO.builder()
-                        .reviewId(reviewId)
-                        .fileName(downloadUrl.substring(downloadUrl.lastIndexOf('/') + 1))
-                        .scanDetails(cleanedScanDetails)
-                        .scanResult(scanResult)
-                        .build();
+                String fileName = downloadUrl.substring(downloadUrl.lastIndexOf('/') + 1);
+                Integer releaseReviewVirusScanId = releaseReviewVirusScanVosMapOld.get(fileName) != null ? releaseReviewVirusScanVosMapOld.get(fileName).getId() : null;
 
-                releaseReviewVirusScanDao.insert(ConvertUtils.sourceToTarget(virusScanDTO, ReleaseReviewVirusScanEntity.class));
+                releaseReviewVirusScanDao.update(new LambdaUpdateWrapper<ReleaseReviewVirusScanEntity>()
+                        .eq(ReleaseReviewVirusScanEntity::getId, releaseReviewVirusScanId)
+                        .set(ReleaseReviewVirusScanEntity::getScanDetails, cleanedScanDetails)
+                        .set(ReleaseReviewVirusScanEntity::getScanResult, scanResult));
             }
             // 更新病毒扫描状态为执行成功
             releaseReviewDao.update(
