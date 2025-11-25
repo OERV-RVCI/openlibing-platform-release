@@ -35,30 +35,36 @@ public class ReleaseReviewDTO implements Serializable {
 	private String repoName;
 
 	// 流水线编号
-	@NotNull(message = "流水线编号不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
 	private Integer runNumber;
 
 	// 分支
-	@NotBlank(message = "分支不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
 	private String targetBranch;
 
 	// 构建流水线编号
-	@NotBlank(message = "构建流水线编号不能为空", groups = {CommonGroups.addReleaseReviewAuto.class})
 	private String cicdPipelineId;
 	// 构建流水线运行编号
-	@NotBlank(message = "构建流水线运行编号不能为空", groups = {CommonGroups.addReleaseReviewAuto.class})
 	private String cicdPipelineRunId;
 
-    @NotBlank(message = "操作类型不能为空", groups = {CommonGroups.addReleaseReviewAuto.class})
     private String operation;
 
     private Integer id;
 
-    private List<ReleaseFieldItemsDTO> releaseFieldItems;
+    private Integer haveReview;
 
+    private List<ReleaseFieldItemsDTO> fieldItemList;
+
+    @NotBlank(message = "产品名称不能为空", groups = {CommonGroups.submitReleaseReview.class})
     private String productName;
 
+    @NotBlank(message = "产品版本不能为空", groups = {CommonGroups.submitReleaseReview.class})
     private String productVersion;
 
+    @NotBlank(message = "发布软件包不能为空", groups = {CommonGroups.submitReleaseReview.class})
     private List<String> softwareUrls;
+
+    private String obsBucketName;
+
+    private String obsEndPoint;
+
+    private Integer releaseMethod;
 }

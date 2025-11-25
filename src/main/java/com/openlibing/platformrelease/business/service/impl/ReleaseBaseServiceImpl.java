@@ -174,20 +174,21 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     public DataResult<Integer> addReleaseReview(String userId, String projectId, ReleaseReviewDTO dto) {
         try {
             // 查询该流水线是否已存在该仓库发布评审单
-            ReleaseReviewEntity reviewEntityOld = releaseReviewDao.selectOne(new LambdaQueryWrapper<ReleaseReviewEntity>()
-                    .eq(ReleaseReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
-                    .eq(ReleaseReviewEntity::getRepoId, dto.getRepoId())
-                    .eq(ReleaseReviewEntity::getRunNumber, dto.getRunNumber())
-                    .last("LIMIT 1"));
-            if (reviewEntityOld != null && !Objects.equals(reviewEntityOld.getId(), dto.getId())) {
-                return DataResult.failureMessage("该流水线已存在该仓库发布评审单");
-            }
-            if (reviewEntityOld != null && reviewEntityOld.getReviewStatus() != ReleaseStatus.SAVE.code) {
-                return DataResult.failureMessage("该评审单处于非编辑状态，无法进行修改");
-            }
+//            ReleaseReviewEntity reviewEntityOld = releaseReviewDao.selectOne(new LambdaQueryWrapper<ReleaseReviewEntity>()
+//                    .eq(ReleaseReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
+//                    .eq(ReleaseReviewEntity::getRepoId, dto.getRepoId())
+//                    .eq(ReleaseReviewEntity::getRunNumber, dto.getRunNumber())
+//                    .last("LIMIT 1"));
+            ReleaseReviewEntity reviewEntityOld = releaseReviewDao.selectById(dto.getId());
             // 初次创建发布单
             if (reviewEntityOld == null) {
-                log.info("{} first create {} release review.", userId, projectId);
+                return DataResult.failureMessage("该评审单不存在");
+            }
+            if (!userId.equals(reviewEntityOld.getCreatorId())) {
+                return DataResult.failureMessage("无修改权限");
+            }
+            if (reviewEntityOld.getReviewStatus() != ReleaseStatus.SAVE.code) {
+                return DataResult.failureMessage("该评审单处于非编辑状态，无法进行修改");
             }
 
             dto.setCreatorId(userId);
@@ -220,7 +221,10 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             // 保存软件包信息
             safeScanServiceImpl.saveSoftwarePackageList(reviewEntity.getId(), dto.getSoftwareUrls());
             // 根据表单信息插入评审项
-            this.insertReviewFiledItem(reviewEntity, dto.getReleaseFieldItems());
+            if (dto.getHaveReview() == 1) {
+                // 非自动评审
+                this.insertReviewFiledItem(reviewEntity, dto.getFieldItemList());
+            }
             return DataResult.successData(reviewEntity.getId());
         } catch (Exception e) {
             log.error("Failed to add release review", e);
@@ -243,6 +247,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         reviewEntity.setProductVersion(dto.getProductVersion());
         reviewEntity.setProjectId(projectId);
         reviewEntity.setCreatorId(userId);
+        reviewEntity.setCreatorName(releaseReviewDao.queryUserName(userId));
         reviewEntity.setAutoReview(0);
         int insertResult = releaseReviewDao.insert(reviewEntity);
         if (insertResult == 1) {
@@ -288,6 +293,9 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         Page<Object> page = query.toPageRequest();
         query.addOneDayToCreateTimeEnd();
         List<ReleaseReviewVo> repoList = releaseReviewDao.queryReleaseReviewPage(page, query, projectId);
+        /*for (ReleaseReviewVo releaseReviewVo : repoList) {
+            releaseReviewVo.setTemplateName(releaseTemplateDao.selectById(releaseReviewVo.getTemplateId()).getTemplateName());
+        }*/
         return DataResult.successData(new PageData<>(repoList, page.getTotal()));
     }
 

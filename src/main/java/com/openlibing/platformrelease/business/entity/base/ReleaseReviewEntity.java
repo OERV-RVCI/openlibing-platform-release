@@ -115,7 +115,6 @@ public class ReleaseReviewEntity extends BaseEntity {
      */
     private Integer softwareDownloadType;
 
-    private String softwareUrl;
     /**
      * obs公钥
      */

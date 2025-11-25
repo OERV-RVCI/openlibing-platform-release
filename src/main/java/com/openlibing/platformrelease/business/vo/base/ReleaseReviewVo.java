@@ -34,6 +34,10 @@ public class ReleaseReviewVo implements Serializable {
 	// 更新人名称
 	private String updaterName;
 
+    private String productName;
+
+    private String productVersion;
+
 	// 创建时间
 	@JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
 	private LocalDateTime createTime;
@@ -44,6 +48,9 @@ public class ReleaseReviewVo implements Serializable {
 
 	// 模板ID
 	private Integer templateId;
+
+    // 模板名称
+    private String templateName;
 
 	// 仓库ID
 	private Integer repoId;

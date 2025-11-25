@@ -114,13 +114,11 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             return DataResult.failureMessage("发布评审单不存在");
         }
         if (reviewEntity.getReviewStatus() != ReleaseStatus.IN_SIGNED.code) {
-            return DataResult.failureMessage("发布评审单暂时无法签发");
+            return DataResult.failureMessage("发布评审单当前状态无法发布");
         }
-        // 2.校验操作人是否是发布决策人 todo 发布决策人角色不能只依赖repoid
-        List<String> userRoleList = releaseReviewDao.queryUserRole(userId, reviewEntity.getRepoId(), projectId);
-        Set<String> roleList = Arrays.stream(reviewEntity.getDecisionUserId().split(","))
-                .collect(Collectors.toSet());
-        if (userRoleList.stream().noneMatch(roleList::contains)) {
+        // 2.校验操作人是否是发布决策人
+        Boolean hasPermissions = releaseReviewDao.queryHasPermissions(userId, projectId, "project_manager");
+        if (hasPermissions) {
             return DataResult.failureMessage("您不是该发布评审单的发布决策角色，无权限操作");
         }
 
@@ -200,8 +198,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             // 下载软件包
             SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(reviewEntity.getSoftwareDownloadType());
             List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
-
-            String repoUrl = reviewEntity.getRepoUrl();
+            String repoUrl = hwProjectInfoDao.queryRepoUrl(reviewEntity.getRepoId());
             String owner = repoUrl.split("/")[3];
             String repo = repoUrl.split("/")[4].replace(".git", "");
 
