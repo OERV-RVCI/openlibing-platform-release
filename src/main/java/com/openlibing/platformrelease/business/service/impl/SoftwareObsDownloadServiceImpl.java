@@ -146,6 +146,7 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
                             output.write(buffer, 0, len);
                         }
                         downloadPathList.add(localFilePath.toString());
+                        log.info("Downloaded file: {}", localFilePath);
                     }
                 } catch (IOException e) {
                     log.error("Failed to download file: {} from bucket: {}", objectKey, bucketName, e);
