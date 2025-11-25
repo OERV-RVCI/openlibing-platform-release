@@ -203,21 +203,40 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 releaseReviewDao.update(
                         new LambdaUpdateWrapper<ReleaseReviewEntity>()
                                 .eq(ReleaseReviewEntity::getId, savedReviewEntity.getId())
-                                .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.WAIT.getCode()) // 假设0表示未执行状态
+                                .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.WAIT.getCode()) // 0表示未执行状态
                 );
+            }
+
+            // 根据表单信息插入评审项
+            if (dto.getHaveReview() == 1) {
+                // 非自动评审
+                this.insertReviewFiledItem(reviewEntity, dto.getFieldItemList());
             }
 
             // 处理软件包相关操作
             Integer reviewId = savedReviewEntity.getId();
             List<String> softwarePackageList = dto.getSoftwareUrls();
-            if (softwarePackageList != null || softwarePackageList.size() > 50){
-                return DataResult.failureMessage("软件包数量为空或者超限");
-            }
 
+            // 查询是否有软件包信息
             List<ReleaseReviewVirusScanEntity> existingRecords = releaseReviewVirusScanDao.selectList(
                     new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
                             .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId)
             );
+
+            // 如果为保存操作
+            if (-1 == ReleaseStatus.getStatus(dto.getOperation()).code && softwarePackageList == null) {
+                if (existingRecords.size() > 0) {
+                    releaseReviewVirusScanDao.delete(
+                            new LambdaUpdateWrapper<ReleaseReviewVirusScanEntity>()
+                                    .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId)
+                    );
+                }
+                return DataResult.successData(reviewEntity.getId());
+            }
+
+            if (softwarePackageList.size() > 50){
+                return DataResult.failureMessage("软件包数量为空或者超限");
+            }
 
             // 使用Set进行内容比较，而不仅仅是数量比较
             Set<String> existingPaths = existingRecords.stream()
@@ -242,11 +261,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 safeScanServiceImpl.virusScan(userId, projectId, reviewId);
             }
 
-            // 根据表单信息插入评审项
-            if (dto.getHaveReview() == 1) {
-                // 非自动评审
-                this.insertReviewFiledItem(reviewEntity, dto.getFieldItemList());
-            }
+
             return DataResult.successData(reviewEntity.getId());
         } catch (Exception e) {
             log.error("Failed to add release review", e);
