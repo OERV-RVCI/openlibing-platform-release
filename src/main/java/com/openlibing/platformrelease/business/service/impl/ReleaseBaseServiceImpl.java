@@ -210,7 +210,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             }
 
             // 根据表单信息插入评审项
-            if (dto.getHaveReview() == 1 && dto.getFieldItemList() != null) {
+            if (dto.getHaveReview() != null && dto.getHaveReview() == 1 && dto.getFieldItemList() != null) {
                 // 非自动评审
                 this.insertReviewFiledItem(reviewEntity, dto.getFieldItemList());
             }

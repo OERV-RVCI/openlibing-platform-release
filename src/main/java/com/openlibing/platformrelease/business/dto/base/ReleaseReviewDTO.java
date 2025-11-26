@@ -2,6 +2,7 @@ package com.openlibing.platformrelease.business.dto.base;
 
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldDTO;
 import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
+import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
 
 import jakarta.validation.constraints.NotBlank;
@@ -20,7 +21,6 @@ import java.util.List;
 public class ReleaseReviewDTO implements Serializable {
 
 	// 模板ID
-	@NotNull(message = "模板ID不能为空", groups = {CommonGroups.addReleaseReviewByUser.class})
 	private Integer templateId;
 
 	// 创建人ID
@@ -62,7 +62,7 @@ public class ReleaseReviewDTO implements Serializable {
     @NotBlank(message = "产品版本不能为空", groups = {CommonGroups.submitReleaseReview.class})
     private String productVersion;
 
-    @NotBlank(message = "发布软件包不能为空", groups = {CommonGroups.submitReleaseReview.class})
+    @NotEmpty(message = "发布软件包不能为空", groups = {CommonGroups.submitReleaseReview.class})
     private List<String> softwareUrls;
 
     private String obsBucketName;
