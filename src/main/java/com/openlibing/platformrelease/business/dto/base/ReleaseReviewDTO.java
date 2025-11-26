@@ -1,6 +1,6 @@
 package com.openlibing.platformrelease.business.dto.base;
 
-import com.openlibing.platformrelease.business.dto.config.ReleaseFieldItemsDTO;
+import com.openlibing.platformrelease.business.dto.config.ReleaseFieldDTO;
 import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import lombok.Data;
 
@@ -28,8 +28,11 @@ public class ReleaseReviewDTO implements Serializable {
 	private String creatorId;
 
 	// 仓库ID
-	@NotNull(message = "仓库ID不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
+//	@NotNull(message = "仓库ID不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
 	private Integer repoId;
+
+    // 发布流水线ID
+    private String pipelineId;
 
 	// 仓库名称
 	private String repoName;
@@ -51,7 +54,7 @@ public class ReleaseReviewDTO implements Serializable {
 
     private Integer haveReview;
 
-    private List<ReleaseFieldItemsDTO> fieldItemList;
+    private List<ReleaseFieldDTO>  fieldItemList;
 
     @NotBlank(message = "产品名称不能为空", groups = {CommonGroups.submitReleaseReview.class})
     private String productName;
@@ -64,7 +67,7 @@ public class ReleaseReviewDTO implements Serializable {
 
     private String obsBucketName;
 
-    private String obsEndPoint;
+    private String obsEndpoint;
 
     private Integer releaseMethod;
 }

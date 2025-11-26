@@ -27,5 +27,7 @@ public class ReleaseFieldItemsDTO implements Serializable {
 	@NotBlank(message = "评审项内容不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private String itemContent;
 
-    private String reviewer;
+    private String reviewerIds;
+
+    private boolean enableStatus;
 }

@@ -125,6 +125,19 @@ public class ReleaseBaseController {
     }
 
     /**
+     * 手动新建发布评审单
+     * @param id
+     * @return
+     */
+    @RequiresPermissions
+    @PostMapping("/deleteReleaseReview")
+    public DataResult<Integer> deleteReleaseReview(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+                                                   @RequestParam(value = "projectId") String projectId,
+                                                   @RequestParam(value = "id") Integer id) {
+        return releaseBaseService.deleteReleaseReview(userId, projectId, id);
+    }
+
+    /**
      * 查询发布评审单分页
      * @param userId
      * @param projectId

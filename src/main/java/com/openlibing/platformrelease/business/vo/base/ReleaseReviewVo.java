@@ -132,7 +132,7 @@ public class ReleaseReviewVo implements Serializable {
 	private Map<String, Integer> ScanVirusScanVoSum;
 	private List<ReleaseReviewVirusScanVo> scanVirusScanVoList;
 
-	List<ReleaseFieldReviewDTO> fieldReviewDTOList;
+	List<ReleaseFieldReviewDTO> fieldItemList;
 
 	/**
 	 * 评审单tag
@@ -144,4 +144,9 @@ public class ReleaseReviewVo implements Serializable {
 	 */
 	private List<Map<String, String>> releasePipelineParams;
 
+    private List<String> softwareUrls;
+
+    private String obsBucketName;
+
+    private String obsEndpoint;
 }
