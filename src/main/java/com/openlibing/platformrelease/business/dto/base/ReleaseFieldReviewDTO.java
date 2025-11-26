@@ -33,5 +33,5 @@ public class ReleaseFieldReviewDTO implements Serializable {
 	 */
 	private String fieldName;
 
-	private List<ReleaseFieldItemsReviewDTO> fieldItemsReviewList;
+	private List<ReleaseFieldItemsReviewDTO> releaseFieldItemsList;
 }

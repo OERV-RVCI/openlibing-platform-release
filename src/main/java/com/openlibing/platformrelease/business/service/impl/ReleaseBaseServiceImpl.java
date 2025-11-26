@@ -456,7 +456,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 Map<Integer, List<ReleaseFieldItemsReviewDTO>> fieldItemsMap = fieldItemsReviewDTOList.stream()
                         .collect(Collectors.groupingBy(ReleaseFieldItemsReviewDTO::getFieldId));
                 fieldReviewDTOList.forEach(vo ->
-                        vo.setFieldItemsReviewList(fieldItemsMap.getOrDefault(vo.getId(), Collections.emptyList()))
+                        vo.setReleaseFieldItemsList(fieldItemsMap.getOrDefault(vo.getId(), Collections.emptyList()))
                 );
 
                 reviewVo.setFieldItemList(fieldReviewDTOList);
