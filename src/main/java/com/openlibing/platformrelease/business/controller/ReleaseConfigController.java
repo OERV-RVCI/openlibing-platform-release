@@ -51,7 +51,7 @@ public class ReleaseConfigController {
      */
     @RequiresPermissions
     @PostMapping("/queryRepoList")
-    public DataResult<List<RepoVo>> queryRepoList(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<List<RepoVo>> queryRepoList(@RequestParam(value = "userId") String userId,
                                                   @RequestParam(value = "projectId") String projectId,
                                                   @RequestBody @Validated RepoListQuery query) {
         return releaseConfigService.queryRepoList(userId, projectId, query);
@@ -67,7 +67,7 @@ public class ReleaseConfigController {
      */
     @RequiresPermissions
     @PostMapping("/queryUserList")
-    public DataResult<List<UserVo>> queryUserList(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<List<UserVo>> queryUserList(@RequestParam(value = "userId") String userId,
                                                   @RequestParam(value = "projectId") String projectId,
                                                   @RequestBody @Validated UserPageQuery query) {
         return releaseConfigService.queryUserList(userId, projectId, query);
@@ -84,7 +84,7 @@ public class ReleaseConfigController {
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_TEMPLATE, operation =
             ADD_RELEASE_TEMPLATE)
     @PostMapping("/addTemplate")
-    public DataResult addTemplate(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult addTemplate(@RequestParam(value = "userId") String userId,
                                   @RequestParam(value = "projectId") String projectId,
                                   @RequestBody @Validated(CommonGroups.addData.class) ReleaseTemplateConfigDTO dto) {
         return releaseConfigService.addTemplate(userId, projectId, dto);
@@ -102,7 +102,7 @@ public class ReleaseConfigController {
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_TEMPLATE, operation =
             UPDATE_RELEASE_TEMPLATE)
     @PostMapping("/configTemplate")
-    public DataResult<Integer> configTemplate(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<Integer> configTemplate(@RequestParam(value = "userId") String userId,
                                      @RequestParam(value = "projectId") String projectId,
                                      @RequestBody @Validated(CommonGroups.updateData.class) ReleaseTemplateConfigDTO dto) {
         return releaseConfigService.configTemplate(userId, projectId, dto);
@@ -120,7 +120,7 @@ public class ReleaseConfigController {
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_TEMPLATE, operation =
             DELETE_RELEASE_TEMPLATE)
     @PostMapping("/batchDeleteTemplate")
-    public DataResult batchDeleteTemplate(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult batchDeleteTemplate(@RequestParam(value = "userId") String userId,
                                           @RequestParam(value = "projectId") String projectId,
                                           @RequestBody List<Integer> idList) {
         return releaseConfigService.batchDeleteTemplate(userId, projectId, idList);
@@ -137,7 +137,7 @@ public class ReleaseConfigController {
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_GROUP, operation =
             ADD_RELEASE_GROUP)
     @PostMapping("/addReleaseGroup")
-    public DataResult<Integer> addReleaseGroup(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<Integer> addReleaseGroup(@RequestParam(value = "userId") String userId,
                                       @RequestParam(value = "projectId") String projectId,
                                       @RequestBody @Validated(CommonGroups.addData.class) ReleaseGroupDTO dto) {
         return releaseConfigService.addReleaseGroup(userId, projectId, dto);
@@ -154,7 +154,7 @@ public class ReleaseConfigController {
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_GROUP, operation =
             UPDATE_RELEASE_GROUP)
     @PostMapping("/updateReleaseGroup")
-    public DataResult<Integer> updateReleaseGroup(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<Integer> updateReleaseGroup(@RequestParam(value = "userId") String userId,
                                          @RequestParam(value = "projectId") String projectId,
                                          @RequestBody @Validated(CommonGroups.updateData.class) ReleaseGroupDTO dto) {
         return releaseConfigService.updateReleaseGroup(userId, projectId, dto);
@@ -171,7 +171,7 @@ public class ReleaseConfigController {
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_GROUP, operation =
             DELETE_RELEASE_GROUP)
     @PostMapping("/deleteReleaseGroup")
-    public DataResult<Void> deleteReleaseGroup(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<Void> deleteReleaseGroup(@RequestParam(value = "userId") String userId,
                                          @RequestParam(value = "projectId") String projectId,
                                          @RequestParam(value = "id") Integer id) {
         return releaseConfigService.deleteReleaseGroup(userId, projectId, id);
@@ -189,7 +189,7 @@ public class ReleaseConfigController {
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_GROUP, operation =
             UPDATE_RELEASE_GROUP_SORT)
     @PostMapping("/updateReleaseGroupSort")
-    public DataResult<List<Integer>> updateReleaseGroupSort(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<List<Integer>> updateReleaseGroupSort(@RequestParam(value = "userId") String userId,
                                              @RequestParam(value = "projectId") String projectId,
                                              @RequestBody List<ReleaseGroupVo> voList) {
         return releaseConfigService.updateReleaseGroupSort(userId, projectId, voList);
@@ -206,7 +206,7 @@ public class ReleaseConfigController {
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_FIELD, operation =
             ADD_RELEASE_FIELD)
     @PostMapping("/addReleaseField")
-    public DataResult<Integer> addReleaseField(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<Integer> addReleaseField(@RequestParam(value = "userId") String userId,
                                                @RequestParam(value = "projectId") String projectId,
                                                @RequestBody @Validated(CommonGroups.addData.class) ReleaseFieldDTO dto) {
         return releaseConfigService.addReleaseField(userId, projectId, dto);
@@ -223,7 +223,7 @@ public class ReleaseConfigController {
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_FIELD, operation =
             UPDATE_RELEASE_FIELD)
     @PostMapping("/updateReleaseField")
-    public DataResult<Integer> updateReleaseField(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<Integer> updateReleaseField(@RequestParam(value = "userId") String userId,
                                                   @RequestParam(value = "projectId") String projectId,
                                                   @RequestBody @Validated(CommonGroups.updateData.class) ReleaseFieldDTO dto) {
         return releaseConfigService.updateReleaseField(userId, projectId, dto);
@@ -240,7 +240,7 @@ public class ReleaseConfigController {
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_FIELD, operation =
             DELETE_RELEASE_FIELD)
     @PostMapping("/deleteReleaseField")
-    public DataResult<Void> deleteReleaseField(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<Void> deleteReleaseField(@RequestParam(value = "userId") String userId,
                                                @RequestParam(value = "projectId") String projectId,
                                                @RequestParam(value = "id") Integer id) {
         return releaseConfigService.deleteReleaseField(userId, projectId, id);
@@ -255,7 +255,7 @@ public class ReleaseConfigController {
      */
     @RequiresPermissions
     @PostMapping("/queryReleaseFieldList")
-    public DataResult<List<ReleaseFieldVo>> queryReleaseFieldList(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<List<ReleaseFieldVo>> queryReleaseFieldList(@RequestParam(value = "userId") String userId,
                                                                   @RequestParam(value = "projectId") String projectId) {
         return releaseConfigService.queryReleaseFieldList(userId, projectId);
     }
@@ -272,7 +272,7 @@ public class ReleaseConfigController {
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_FIELD_ITEMS, operation =
             ADD_RELEASE_FIELD_ITEMS)
     @PostMapping("/addReleaseFieldItems")
-    public DataResult<Integer> addReleaseFieldItems(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<Integer> addReleaseFieldItems(@RequestParam(value = "userId") String userId,
                                                     @RequestParam(value = "projectId") String projectId,
                                                     @RequestBody @Validated(CommonGroups.addData.class) ReleaseFieldItemsDTO dto) {
         return releaseConfigService.addReleaseFieldItems(userId, projectId, dto);
@@ -290,7 +290,7 @@ public class ReleaseConfigController {
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_FIELD_ITEMS, operation =
             UPDATE_RELEASE_FIELD_ITEMS)
     @PostMapping("/updateReleaseFieldItems")
-    public DataResult<Integer> updateReleaseFieldItems(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<Integer> updateReleaseFieldItems(@RequestParam(value = "userId") String userId,
                                                        @RequestParam(value = "projectId") String projectId,
                                                        @RequestBody @Validated(CommonGroups.updateData.class) ReleaseFieldItemsDTO dto) {
         return releaseConfigService.updateReleaseFieldItems(userId, projectId, dto);
@@ -308,7 +308,7 @@ public class ReleaseConfigController {
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_FIELD_ITEMS, operation =
             DELETE_RELEASE_FIELD_ITEMS)
     @PostMapping("/deleteReleaseFieldItems")
-    public DataResult<Void> deleteReleaseFieldItems(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<Void> deleteReleaseFieldItems(@RequestParam(value = "userId") String userId,
                                                     @RequestParam(value = "projectId") String projectId,
                                                     @RequestBody List<Integer> idList) {
         return releaseConfigService.deleteReleaseFieldItems(userId, projectId, idList);
@@ -324,7 +324,7 @@ public class ReleaseConfigController {
      */
     @RequiresPermissions
     @PostMapping("/queryReleaseFieldItemsPage")
-    public DataResult<PageData<ReleaseFieldItemsVo>> queryReleaseFieldItemsPage(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<PageData<ReleaseFieldItemsVo>> queryReleaseFieldItemsPage(@RequestParam(value = "userId") String userId,
                                                                                 @RequestParam(value = "projectId") String projectId,
                                                                                 @RequestBody @Validated ReleaseFieldItemsPageQuery query) {
         return releaseConfigService.queryReleaseFieldItemsPage(userId, projectId, query);
@@ -340,7 +340,7 @@ public class ReleaseConfigController {
      */
     @RequiresPermissions
     @PostMapping("/queryReleaseFieldItemsList")
-    public DataResult<List<ReleaseFieldVo>> queryReleaseFieldItemsList(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<List<ReleaseFieldVo>> queryReleaseFieldItemsList(@RequestParam(value = "userId") String userId,
                                                                        @RequestParam(value = "projectId") String projectId,
                                                                        @RequestParam(value = "templateId", required = false) Integer templateId) {
         return releaseConfigService.queryReleaseFieldItemsList(userId, projectId, templateId);
@@ -355,7 +355,7 @@ public class ReleaseConfigController {
      */
     @RequiresPermissions
     @PostMapping("/queryRepoUserRole")
-    public DataResult<List<RoleInfoEntity>> queryRepoUserRole(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<List<RoleInfoEntity>> queryRepoUserRole(@RequestParam(value = "userId") String userId,
                                                               @RequestParam(value = "projectId") String projectId) {
         return releaseConfigService.queryRepoUserRole(userId, projectId);
     }

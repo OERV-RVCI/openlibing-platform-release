@@ -4,8 +4,8 @@ public enum ReleaseStatus {
     SAVE("save", -1),        // 新建
     IN_REVIEW("submit", 0),   // 正在评审中
     IN_SIGNED("signed", 1),    // 所有评审人已评审通过，正在签发中
-    RELEASE_SUCCESS("release_success", 2),     // 已签发
-    RELEASE_FAILED("release_failed", 3)     // 已签发
+    RELEASE_FAILED("release_failed", 2),     // 发布失败
+    RELEASE_SUCCESS("release_success", 3),     // 发布成功
     ;
 
     public String value;

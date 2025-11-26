@@ -118,7 +118,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         }
         // 2.校验操作人是否是发布决策人
         Boolean hasPermissions = releaseReviewDao.queryHasPermissions(userId, projectId, "project_manager");
-        if (hasPermissions) {
+        if (!hasPermissions) {
             return DataResult.failureMessage("您不是该发布评审单的发布决策角色，无权限操作");
         }
 
@@ -212,10 +212,10 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             }
 
             // 更新发布信息
-            this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 3);
+            this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), ReleaseStatus.RELEASE_SUCCESS.code);
             return DataResult.successData(reviewEntity.getId());
         } catch (Exception e) {
-            this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 2);
+            this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code);
             LOGGER.error("触发代码仓发行版", e);
             return DataResult.failureMessage("触发代码仓发行版失败：" + e.getMessage());
         } finally {

@@ -47,7 +47,7 @@ public class ReleaseBaseController {
      */
     @RequiresPermissions
     @PostMapping("/queryReleaseGroupTree")
-    public DataResult<List<ReleaseGroupVo>> queryReleaseGroupTree(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<List<ReleaseGroupVo>> queryReleaseGroupTree(@RequestParam(value = "userId") String userId,
                                                                   @RequestParam(value = "projectId") String projectId) {
         return releaseBaseService.queryReleaseGroupTree(userId, projectId);
     }
@@ -61,7 +61,7 @@ public class ReleaseBaseController {
      */
     @RequiresPermissions
     @PostMapping("/queryReleaseTemplatePage")
-    public DataResult<PageData<ReleaseTemplateVo>> queryReleaseTemplatePage(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<PageData<ReleaseTemplateVo>> queryReleaseTemplatePage(@RequestParam(value = "userId") String userId,
                                                                             @RequestParam(value = "projectId") String projectId,
                                                                             @RequestBody @Validated TemplatePageQuery query) {
         return releaseBaseService.queryReleaseTemplatePage(userId, projectId, query);
@@ -76,7 +76,7 @@ public class ReleaseBaseController {
      */
     @RequiresPermissions
     @PostMapping("/queryTemplateRepoList")
-    public DataResult<PageData<RepoVo>> queryTemplateRepoList(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<PageData<RepoVo>> queryTemplateRepoList(@RequestParam(value = "userId") String userId,
                                                               @RequestParam(value = "projectId") String projectId,
                                                               @RequestBody @Validated RepoPageQuery query) {
         return releaseBaseService.queryTemplateRepoList(userId, projectId, query);
@@ -89,7 +89,7 @@ public class ReleaseBaseController {
      */
     @RequiresPermissions
     @PostMapping("/saveReleaseReview")
-    public DataResult<Integer> updateReleaseReview(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<Integer> updateReleaseReview(@RequestParam(value = "userId") String userId,
                                        @RequestParam(value = "projectId") String projectId,
                                        @RequestBody @Validated(CommonGroups.addReleaseReviewByUser.class) ReleaseReviewDTO dto) {
         dto.setOperation(ReleaseStatus.SAVE.value);
@@ -103,7 +103,7 @@ public class ReleaseBaseController {
      */
     @RequiresPermissions
     @PostMapping("/submitReleaseReview")
-    public DataResult<Integer> submitReleaseReview(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<Integer> submitReleaseReview(@RequestParam(value = "userId") String userId,
                                                 @RequestParam(value = "projectId") String projectId,
                                                 @RequestBody @Validated({CommonGroups.addReleaseReviewByUser.class,
                                                         CommonGroups.submitReleaseReview.class}) ReleaseReviewDTO dto) {
@@ -118,7 +118,7 @@ public class ReleaseBaseController {
      */
     @RequiresPermissions
     @PostMapping("/createReleaseReview")
-    public DataResult<Integer> createReleaseReview(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<Integer> createReleaseReview(@RequestParam(value = "userId") String userId,
                                                 @RequestParam(value = "projectId") String projectId,
                                                 @RequestBody ReleaseReviewDTO dto) {
         return releaseBaseService.createReleaseReview(userId, projectId, dto);
@@ -131,7 +131,7 @@ public class ReleaseBaseController {
      */
     @RequiresPermissions
     @PostMapping("/deleteReleaseReview")
-    public DataResult<Integer> deleteReleaseReview(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<Integer> deleteReleaseReview(@RequestParam(value = "userId") String userId,
                                                    @RequestParam(value = "projectId") String projectId,
                                                    @RequestParam(value = "id") Integer id) {
         return releaseBaseService.deleteReleaseReview(userId, projectId, id);
@@ -146,7 +146,7 @@ public class ReleaseBaseController {
      */
     @RequiresPermissions
     @PostMapping("/queryReleaseReviewPage")
-    public DataResult<PageData<ReleaseReviewVo>> queryReleaseReviewPage(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<PageData<ReleaseReviewVo>> queryReleaseReviewPage(@RequestParam(value = "userId") String userId,
                                                                         @RequestParam(value = "projectId") String projectId,
                                                                         @RequestBody @Validated ReviewPageQuery query) {
         return releaseBaseService.queryReleaseReviewPage(userId, projectId, query);
@@ -161,7 +161,7 @@ public class ReleaseBaseController {
      */
     @RequiresPermissions
     @PostMapping("/queryReleaseReviewDetail")
-    public DataResult<ReleaseReviewVo> queryReleaseReviewDetail(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<ReleaseReviewVo> queryReleaseReviewDetail(@RequestParam(value = "userId") String userId,
                                                @RequestParam(value = "projectId") String projectId,
                                                @RequestParam(value = "reviewId", required = false) Integer reviewId,
                                                @RequestParam(value = "cicdPipelineId", required = false) String cicdPipelineId,
@@ -181,7 +181,7 @@ public class ReleaseBaseController {
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_REVIEW, operation =
             UPDATE_RELEASE_FIELD_ITEMS_REVIEW)
     @PostMapping("/updateFieldItemsReview")
-    public DataResult<Integer> updateFieldItemsReview(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<Integer> updateFieldItemsReview(@RequestParam(value = "userId") String userId,
                                                       @RequestParam(value = "projectId") String projectId,
                                                       @RequestBody @Validated ReleaseFieldItemsReviewDTO dto) {
         return releaseBaseService.updateFieldItemsReview(userId, projectId, dto);
@@ -198,7 +198,7 @@ public class ReleaseBaseController {
      */
     @RequiresPermissions
     @PostMapping("/updateReviewTag")
-    public DataResult<Integer> updateReviewTag(@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult<Integer> updateReviewTag(@RequestParam(value = "userId") String userId,
                                                @RequestParam(value = "projectId") String projectId,
                                                @RequestParam(value = "reviewId") Integer reviewId,
                                                @RequestParam(value = "reviewTag") String reviewTag) {

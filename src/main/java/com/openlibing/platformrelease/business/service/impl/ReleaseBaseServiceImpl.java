@@ -173,6 +173,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
             dto.setCreatorId(userId);
             ReleaseReviewEntity reviewEntity = ConvertUtils.sourceToTarget(dto, ReleaseReviewEntity.class);
+            reviewEntity.setProjectId(reviewEntityOld.getProjectId());
             // 设置评审单状态
             reviewEntity.setReviewStatus(ReleaseStatus.getStatus(dto.getOperation()).code);
             // 查询模板
@@ -301,7 +302,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     @Override
     public DataResult<Integer> deleteReleaseReview(String userId, String projectId, Integer id) {
         ReleaseReviewEntity reviewEntityOld = releaseReviewDao.selectById(id);
-        // 初次创建发布单
+        // 发布单是否存在
         if (reviewEntityOld == null) {
             return DataResult.failureMessage("该评审单不存在");
         }
@@ -326,7 +327,8 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     @Transactional(rollbackFor = Exception.class)
     public void insertReviewFiledItem(ReleaseReviewEntity reviewEntity, List<ReleaseFieldDTO> fieldsDTO) {
         releaseFieldItemReviewDao.delete(new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>()
-                        .eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewEntity.getId()));
+                        .eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewEntity.getId())
+                        .eq(ReleaseFieldItemsReviewEntity::getDelFlag, DelFlagEnum.NO.getCode()));
         for (ReleaseFieldDTO releaseFieldDTO : fieldsDTO) {
             List<ReleaseFieldItemsDTO> itemsDTO = releaseFieldDTO.getReleaseFieldItemsList();
             if (itemsDTO == null) {
@@ -343,6 +345,8 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 releaseFieldItemsReviewEntity.setItemContent(item.getItemContent());
                 releaseFieldItemsReviewEntity.setProjectId(reviewEntity.getProjectId());
                 releaseFieldItemsReviewEntity.setFieldId(releaseFieldDTO.getId());
+                releaseFieldItemsReviewEntity.setItemId(item.getId());
+                releaseFieldItemsReviewEntity.setProjectId(reviewEntity.getProjectId());
                 releaseFieldItemReviewDao.insert(releaseFieldItemsReviewEntity);
             }
         }
@@ -452,7 +456,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 }
                 List<ReleaseFieldReviewDTO> fieldReviewDTOList = ConvertUtils.sourceToTarget(fieldEntityList, ReleaseFieldReviewDTO.class);
                 List<ReleaseFieldItemsReviewDTO> fieldItemsReviewDTOList = ConvertUtils.sourceToTarget(fieldItemsReviewEntityList, ReleaseFieldItemsReviewDTO.class);
-
+                fieldItemsReviewDTOList.forEach(item -> item.setReviewerIds(item.getReviewerId()));
                 Map<Integer, List<ReleaseFieldItemsReviewDTO>> fieldItemsMap = fieldItemsReviewDTOList.stream()
                         .collect(Collectors.groupingBy(ReleaseFieldItemsReviewDTO::getFieldId));
                 fieldReviewDTOList.forEach(vo ->
@@ -539,14 +543,27 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         // 有评审驳回的场景将发布单重置到新建可修改状态 todo 评审项状态处理和历史记录处理
         if (releaseReviewStatus == ExecuteStatusEnum.FAIL.getCode()) {
             releaseReviewEntity.setReviewStatus(ReleaseStatus.SAVE.code);
-            List<ReleaseFieldItemsReviewEntity> releaseFieldItemsReviewEntityList = new ArrayList<>();
+            // 原记录设置为删除,供后面历史记录处理
             for (ReleaseFieldItemsReviewEntity releaseFieldItemsReviewEntity : fieldItemsReviewEntityList) {
+                if (releaseFieldItemsReviewEntity.getItemStatus() == null || releaseFieldItemsReviewEntity.getItemStatus() == 0) {
+                    continue; // 未进行评审的不做处理
+                }
+                // 已评审过的记录设置为删除状态
+                releaseFieldItemsReviewEntity.setDelFlag(DelFlagEnum.YES.getCode());
+                releaseFieldItemReviewDao.updateById(releaseFieldItemsReviewEntity);
+            }
+            // 重新插入评审记录
+            for (ReleaseFieldItemsReviewEntity releaseFieldItemsReviewEntity : fieldItemsReviewEntityList) {
+                if (releaseFieldItemsReviewEntity.getItemStatus() == null || releaseFieldItemsReviewEntity.getItemStatus() == 0) {
+                    continue; // 未进行评审的不做处理
+                }
+                // 已做评审处理的重新插入评审项
+                releaseFieldItemsReviewEntity.setDelFlag(DelFlagEnum.NO.getCode());
                 releaseFieldItemsReviewEntity.setId(null);
                 releaseFieldItemsReviewEntity.setItemStatus(0);
                 releaseFieldItemsReviewEntity.setItemComment("");
-                releaseFieldItemsReviewEntityList.add(releaseFieldItemsReviewEntity);
+                releaseFieldItemReviewDao.insert(releaseFieldItemsReviewEntity);
             }
-            releaseFieldItemReviewDao.insert(releaseFieldItemsReviewEntityList);
         }
         releaseReviewDao.updateById(releaseReviewEntity);
 

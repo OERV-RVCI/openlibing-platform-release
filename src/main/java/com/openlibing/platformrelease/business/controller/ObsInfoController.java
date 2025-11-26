@@ -26,7 +26,7 @@ public class ObsInfoController {
      * @return 实例对象
      */
     @PostMapping(value = "/edit")
-    public DataResult edit(@RequestBody ObsInfo obsInfo, @RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult edit(@RequestBody ObsInfo obsInfo, @RequestParam(value = "userId") String userId,
                            @RequestParam(value = "userName") String userName) {
         return obsInfoService.update(obsInfo, userName, userId);
     }
@@ -40,7 +40,7 @@ public class ObsInfoController {
     @GetMapping(value = "/downloadFile")
     @ResponseBody
     public DataResult downloadFile(@NotBlank @RequestParam String objectKey, @NotBlank @RequestParam String bucketName
-            , @NotNull @RequestParam Integer projectId, @RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId) {
+            , @NotNull @RequestParam Integer projectId, @RequestParam(value = "userId") String userId) {
         return obsInfoService.downloadFile(objectKey, bucketName, projectId, userId);
     }
 
@@ -51,7 +51,7 @@ public class ObsInfoController {
      */
     @PostMapping(value = "/queryBuket")
     @ResponseBody
-    public DataResult queryBuket(@RequestBody ObsInfo obsInfo,@RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId) {
+    public DataResult queryBuket(@RequestBody ObsInfo obsInfo,@RequestParam(value = "userId") String userId) {
         return obsInfoService.queryBuket(obsInfo,userId);
     }
 
@@ -73,7 +73,7 @@ public class ObsInfoController {
      */
     @PostMapping(value = "/queryBuketFileInfo")
     @ResponseBody
-    public DataResult queryBuketFileInfo(@RequestBody ObsInfo obsInfo, @RequestParam(value = "userId", defaultValue = "2406d8dec17c48afbb9b9c6ae4039397") String userId,
+    public DataResult queryBuketFileInfo(@RequestBody ObsInfo obsInfo, @RequestParam(value = "userId") String userId,
                                          @RequestParam(value = "userName", required = false) String userName) {
         return obsInfoService.queryBuketFileInfo(obsInfo,userName,userId);
     }

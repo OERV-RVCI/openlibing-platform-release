@@ -31,6 +31,8 @@ public class ReleaseFieldItemsReviewDTO implements Serializable {
 	 * 评审领域ID
 	 */
 	private Integer fieldId;
+
+    private Integer itemId;
 	/**
 	 * 评审单ID
 	 */
@@ -54,6 +56,11 @@ public class ReleaseFieldItemsReviewDTO implements Serializable {
 	 * 评审人ID
 	 */
 	private String reviewerId;
+
+    /**
+     * 评审人ID
+     */
+    private String reviewerIds;
 	/**
 	 * 评审人名称
 	 */
