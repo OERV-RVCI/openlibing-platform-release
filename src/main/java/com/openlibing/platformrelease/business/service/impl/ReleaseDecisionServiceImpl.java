@@ -22,6 +22,7 @@ import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.decision.HwProjectInfoEntity;
 import com.openlibing.platformrelease.business.entity.decision.ProjectCommonAccountInfoEntity;
 import com.openlibing.platformrelease.business.enums.ReleaseStatus;
+import com.openlibing.platformrelease.business.enums.SoftwareDownloadTypeEnum;
 import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.decision.HwProjectInfoDao;
@@ -196,9 +197,9 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                 throw new BusinessException("dir check fail", 400);
             }
             // 下载软件包
-            SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(reviewEntity.getSoftwareDownloadType());
+            SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(SoftwareDownloadTypeEnum.ONE.getCode());
             List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
-            String repoUrl = hwProjectInfoDao.queryRepoUrl(reviewEntity.getRepoId());
+            String repoUrl = reviewEntity.getRepoUrl();
             String owner = repoUrl.split("/")[3];
             String repo = repoUrl.split("/")[4].replace(".git", "");
 
