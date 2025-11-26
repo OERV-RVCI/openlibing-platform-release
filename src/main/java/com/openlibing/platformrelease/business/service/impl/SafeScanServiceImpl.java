@@ -113,13 +113,9 @@ public class SafeScanServiceImpl implements SafeScanService {
                 throw new BusinessException("dir check fail", 400);
             }
             // 下载软件包
-            SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(reviewEntity.getSoftwareDownloadType());
+            SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(1);
             List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
 
-            // 扫描文件并记录结果
-            // 删除发布评审病毒扫描详情表，重新添加
-//            releaseReviewVirusScanDao.delete(new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
-//                    .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId));
             if (CollectionUtils.isEmpty(downloadUrlList)) {
                 throw new BusinessException("没有可扫描的文件", 400);
             }
