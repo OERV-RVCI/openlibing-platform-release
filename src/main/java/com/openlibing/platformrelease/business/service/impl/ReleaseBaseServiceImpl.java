@@ -436,7 +436,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         }
         reviewVo.setSoftwareUrls(softwareUrls);
         // 查询多人评审内容
-        if (reviewEntity.getHaveReview() == 1) {
+        if (reviewEntity.getHaveReview() != null && reviewEntity.getHaveReview() == 1) {
             // 查询多人评审项
             List<ReleaseFieldItemsReviewEntity> fieldItemsReviewEntityList = releaseFieldItemReviewDao.selectList(
                     new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>()

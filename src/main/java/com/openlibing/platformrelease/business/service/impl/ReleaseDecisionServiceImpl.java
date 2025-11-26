@@ -744,7 +744,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                 return;
             }
             //1.判断发布状态是否是在发布中
-            if (reviewEntity.getReviewStatus() != 1) {
+            if (reviewEntity.getReviewStatus() != ReleaseStatus.IN_SIGNED.code) {
                 return;
             }
             // 判断发布方式
