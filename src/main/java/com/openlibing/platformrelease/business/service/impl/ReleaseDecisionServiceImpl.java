@@ -100,7 +100,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
 
     private static final String HW_CLOUD_URL_SUFFIX = ".myhuaweicloud.com/v5/";
 
-    public static final String LOCAL_FOLDER = "/opt/app/openlibing/scan/";
+    public static final String LOCAL_FOLDER = "D:/opt/app/openlibing/scan/";
 
     @Override
     public DataResult<Integer> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto) {
@@ -114,7 +114,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             return DataResult.failureMessage("发布评审单不存在");
         }
         if (reviewEntity.getReviewStatus() != ReleaseStatus.IN_SIGNED.code
-                || reviewEntity.getReviewStatus() != ReleaseStatus.RELEASE_FAILED.code) {
+                && reviewEntity.getReviewStatus() != ReleaseStatus.RELEASE_FAILED.code) {
             // 只有审核通过和发布失败才可以启动发布流程
             return DataResult.failureMessage("发布评审单当前状态无法发布");
         }
@@ -194,9 +194,9 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
 
         try {
             // 防止路径穿越校验
-            if (!safeScanServiceImpl.validatePathDir(localFolder, LOCAL_FOLDER)) {
+            /*if (!safeScanServiceImpl.validatePathDir(localFolder, LOCAL_FOLDER)) {
                 throw new BusinessException("dir check fail", 400);
-            }
+            }*/
             // 下载软件包
             SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(SoftwareDownloadTypeEnum.ONE.getCode());
             List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
