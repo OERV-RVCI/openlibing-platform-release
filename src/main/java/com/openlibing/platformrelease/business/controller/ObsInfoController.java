@@ -67,6 +67,17 @@ public class ObsInfoController {
     }
 
     /**
+     * 获取桶列表
+     *
+     * @return ResponseEntity
+     */
+    @PostMapping(value = "/queryBuketCronByProjectId")
+    @ResponseBody
+    public DataResult queryBuketCronByProjectId(@RequestParam(value = "projectId") Integer projectId) {
+        return obsInfoService.queryBuketCronByProjectId(projectId);
+    }
+
+    /**
      * 获取桶内部信息
      *
      * @return ResponseEntity
