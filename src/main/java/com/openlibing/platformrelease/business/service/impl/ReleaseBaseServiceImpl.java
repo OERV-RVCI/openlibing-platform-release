@@ -210,6 +210,12 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 // 非自动评审
                 this.insertReviewFiledItem(reviewEntity, dto.getFieldItemList());
             }
+            if (ReleaseStatus.IN_REVIEW.value.equals(dto.getOperation())) {
+                if (dto.getHaveReview() != null && dto.getHaveReview() == 2) {
+                    // 提交评审的时候选择线下评审直接将状态设置为签发中
+                    reviewEntity.setReviewStatus(ReleaseStatus.IN_SIGNED.code);
+                }
+            }
 
             // 处理软件包相关操作
             Integer reviewId = savedReviewEntity.getId();
