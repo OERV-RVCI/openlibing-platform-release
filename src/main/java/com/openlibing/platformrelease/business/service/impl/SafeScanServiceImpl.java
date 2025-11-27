@@ -2,13 +2,10 @@ package com.openlibing.platformrelease.business.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.openlibing.common.pojo.response.DataResult;
-import com.openlibing.platformrelease.business.dto.base.ReleaseReviewVirusScanDTO;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewVirusScanEntity;
 import com.openlibing.platformrelease.business.enums.ExecuteStatusEnum;
-import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.platformrelease.business.service.SafeScanService;
@@ -17,7 +14,6 @@ import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
 import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
 import com.openlibing.platformrelease.common.job.AutoReviewJobs;
-import com.openlibing.platformrelease.common.utils.ConvertUtils;
 import com.openlibing.platformrelease.common.utils.ExecCmdUtil;
 import com.openlibing.platformrelease.common.utils.LinuxCommandInjectCheck;
 import jakarta.annotation.Resource;
@@ -30,7 +26,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -105,7 +100,8 @@ public class SafeScanServiceImpl implements SafeScanService {
                         .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.EXECUTING.getCode())
         );
 
-        String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName() + File.separator + reviewEntity.getProductVersion();
+        String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
+            + File.separator + reviewEntity.getProductVersion();
 
         try {
             // 防止路径穿越校验
@@ -119,8 +115,9 @@ public class SafeScanServiceImpl implements SafeScanService {
             if (CollectionUtils.isEmpty(downloadUrlList)) {
                 throw new BusinessException("没有可扫描的文件", 400);
             }
-            Map<String, ReleaseReviewVirusScanVo> releaseReviewVirusScanVosMapOld = releaseReviewVirusScanDao.querySoftwareListByReviewId(reviewEntity.getId()).
-                    stream().collect(Collectors.toMap(ReleaseReviewVirusScanVo::getFileName, Function.identity()));
+            Map<String, ReleaseReviewVirusScanVo> releaseReviewVirusScanVosMapOld = releaseReviewVirusScanDao
+                .querySoftwareListByReviewId(reviewEntity.getId())
+                .stream().collect(Collectors.toMap(ReleaseReviewVirusScanVo::getFileName, Function.identity()));
             for (String downloadUrl : downloadUrlList) {
                 // Linux命令注入校验
                 if (!LinuxCommandInjectCheck.checkCommand(downloadUrl)) {
@@ -131,7 +128,8 @@ public class SafeScanServiceImpl implements SafeScanService {
                 String cleanedScanDetails = (scanDetails != null) ? scanDetails.replace(localFolder, "") : "";
 
                 String fileName = downloadUrl.substring(downloadUrl.lastIndexOf('/') + 1);
-                Integer releaseReviewVirusScanId = releaseReviewVirusScanVosMapOld.get(fileName) != null ? releaseReviewVirusScanVosMapOld.get(fileName).getId() : null;
+                Integer releaseReviewVirusScanId = releaseReviewVirusScanVosMapOld.get(fileName) != null
+                    ? releaseReviewVirusScanVosMapOld.get(fileName).getId() : null;
 
                 releaseReviewVirusScanDao.update(new LambdaUpdateWrapper<ReleaseReviewVirusScanEntity>()
                         .eq(ReleaseReviewVirusScanEntity::getId, releaseReviewVirusScanId)
