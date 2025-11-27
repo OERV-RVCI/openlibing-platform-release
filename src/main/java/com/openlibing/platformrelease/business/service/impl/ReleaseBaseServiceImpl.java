@@ -176,15 +176,6 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             reviewEntity.setProjectId(reviewEntityOld.getProjectId());
             // 设置评审单状态
             reviewEntity.setReviewStatus(ReleaseStatus.getStatus(dto.getOperation()).code);
-            // 查询模板
-            ReleaseTemplateEntity templateEntity = releaseTemplateDao.selectOne(
-                    new LambdaQueryWrapper<ReleaseTemplateEntity>()
-                            .eq(ReleaseTemplateEntity::getId, dto.getTemplateId())
-                            .eq(ReleaseTemplateEntity::getProjectId, projectId)
-            );
-            if (templateEntity == null) {
-                return DataResult.failureMessage("未找到对应的模板记录");
-            }
             // 验证仓库是否在该项目下
             if (dto.getRepoId() != null) {
                 Set<Integer> repoIdSet = Collections.singleton(dto.getRepoId());
@@ -194,7 +185,12 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                     return DataResult.failureMessage("仓库不在该项目下");
                 }
             }
-
+            // 查询模板
+            ReleaseTemplateEntity templateEntity = releaseTemplateDao.selectOne(
+                new LambdaQueryWrapper<ReleaseTemplateEntity>()
+                    .eq(ReleaseTemplateEntity::getId, dto.getTemplateId())
+                    .eq(ReleaseTemplateEntity::getProjectId, projectId)
+            );
             // 新增发布评审单
             externalInterfaceServiceImpl.insertReviewEntity(reviewEntity, templateEntity);
 

@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.platformrelease.business.dto.base.ReleaseReviewDTO;
-import com.openlibing.platformrelease.business.dto.config.ReleaseFieldItemsDTO;
 import com.openlibing.platformrelease.business.entity.base.ReleaseFieldItemsReviewEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseFieldReviewEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
@@ -24,8 +23,6 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.ibatis.executor.BatchResult;
-import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -113,18 +110,12 @@ public class ExternalInterfaceServiceImpl implements ExternalInterfaceService {
     // 新增发布评审单
     @Transactional(rollbackFor = Exception.class)
     public void insertReviewEntity(ReleaseReviewEntity reviewEntity, ReleaseTemplateEntity templateEntity) {
-        if (YesOrNoEnum.YES.getCode().equals(reviewEntity.getAutoReview())) {
-            BeanUtils.copyProperties(templateEntity, reviewEntity,
-                    "id", "creatorId", "creatorName", "updaterId", "updaterName", "createTime", "updateTime");
-            reviewEntity.setAutoReviewStatus(ExecuteStatusEnum.WAIT.getCode());
-            reviewEntity.setAutoReviewFailCount(0);
+        if (templateEntity != null) {
             reviewEntity.setTemplateId(templateEntity.getId());
         }
 
         reviewEntity.setCreatorName(releaseReviewDao.queryUserName(reviewEntity.getCreatorId()));
-//        reviewEntity.setReviewStatus(YesOrNoEnum.NO.getCode());
         reviewEntity.setDecisionStatus(YesOrNoEnum.NO.getCode());
-//        reviewEntity.setVirusScanStatus(ExecuteStatusEnum.WAIT.getCode());
         reviewEntity.setReleaseReviewStatus(ExecuteStatusEnum.WAIT.getCode());
 
         RepoVo repoVo = releaseTemplateDao.queryRepoById(reviewEntity.getRepoId());
