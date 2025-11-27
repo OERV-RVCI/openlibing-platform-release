@@ -5,7 +5,6 @@ import lombok.Data;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
-
 /**
  * 发布评审病毒扫描详情表
  *
@@ -15,40 +14,40 @@ import java.time.LocalDateTime;
 @Data
 public class ReleaseReviewVirusScanVo implements Serializable {
 
-	// 主键ID
-	private Integer id;
+    // 主键ID
+    private Integer id;
 
-	// 创建人ID
-	private String creatorId;
+    // 创建人ID
+    private String creatorId;
 
-	// 创建人名称
-	private String creatorName;
+    // 创建人名称
+    private String creatorName;
 
-	// 更新人ID
-	private String updaterId;
+    // 更新人ID
+    private String updaterId;
 
-	// 更新人名称
-	private String updaterName;
+    // 更新人名称
+    private String updaterName;
 
-	// 创建时间
-	private LocalDateTime createTime;
+    // 创建时间
+    private LocalDateTime createTime;
 
-	// 更新时间
-	private LocalDateTime updateTime;
+    // 更新时间
+    private LocalDateTime updateTime;
 
-	// 评审单ID
-	private Integer reviewId;
+    // 评审单ID
+    private Integer reviewId;
 
-	// 扫描详情
-	private String scanDetails;
+    // 扫描详情
+    private String scanDetails;
 
-	// 扫描结果
-	private String scanResult;
+    // 扫描结果
+    private String scanResult;
 
-	// 文件名称
-	private String fileName;
+    // 文件名称
+    private String fileName;
 
-	// 文件路径
-	private String filePath;
+    // 文件路径
+    private String filePath;
 
 }

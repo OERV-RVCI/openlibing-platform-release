@@ -12,12 +12,10 @@ import com.openlibing.platformrelease.business.vo.config.HwProjectInfoVo;
 import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -86,8 +84,10 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
             }
 
             // 查询软件包信息列表
-            List<ReleaseReviewVirusScanVo> releaseReviewVirusScanVos = releaseReviewVirusScanDao.querySoftwareListByReviewId(reviewEntity.getId());
-            List<String> objectKeys = releaseReviewVirusScanVos.stream().map(ReleaseReviewVirusScanVo::getFilePath).collect(Collectors.toList());
+            List<ReleaseReviewVirusScanVo> releaseReviewVirusScanVos =
+                    releaseReviewVirusScanDao.querySoftwareListByReviewId(reviewEntity.getId());
+            List<String> objectKeys = releaseReviewVirusScanVos.
+                    stream().map(ReleaseReviewVirusScanVo::getFilePath).collect(Collectors.toList());
 
             return downloadFolder(accessKey, securityKey, endpoint, bucketName, objectKeys, localFolder);
         } catch (Exception e) {
@@ -106,7 +106,13 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
      * @param localFolder
      * @return
      */
-    private List<String> downloadFolder(String accessKey, String securityKey, String endpoint, String bucketName, List<String> objectKeys, String localFolder) {
+    private List<String> downloadFolder(
+            String accessKey,
+            String securityKey,
+            String endpoint,
+            String bucketName,
+            List<String> objectKeys,
+            String localFolder) {
         if (accessKey == null || securityKey == null || endpoint == null || bucketName == null || objectKeys == null) {
             log.error("Invalid parameters in downloadFolder");
             return Collections.emptyList();

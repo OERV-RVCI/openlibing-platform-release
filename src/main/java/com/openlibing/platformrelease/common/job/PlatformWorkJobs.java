@@ -36,7 +36,6 @@ public class PlatformWorkJobs {
      * @return DataResult
      */
     @Scheduled(cron = "0 0 1 * * ?")
-// 每天1:00:00执行:ml-citation{ref="3,8" data="citationList"}
     public DataResult<Void> syncProjectOBSBukets() {
         LOGGER.info("--- sync projectOBSBukets info ---");
         // 获取分布式锁

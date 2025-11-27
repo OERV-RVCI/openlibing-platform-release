@@ -1,3 +1,7 @@
+/*
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
+
 package com.openlibing.platformrelease.business.dto.config;
 
 import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
@@ -6,7 +10,6 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.io.Serializable;
-import java.util.List;
 
 
 /**

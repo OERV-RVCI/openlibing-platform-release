@@ -91,7 +91,8 @@ public class ReleaseBaseController {
     @PostMapping("/saveReleaseReview")
     public DataResult<Integer> updateReleaseReview(@RequestParam(value = "userId") String userId,
                                        @RequestParam(value = "projectId") String projectId,
-                                       @RequestBody @Validated(CommonGroups.addReleaseReviewByUser.class) ReleaseReviewDTO dto) {
+                                       @RequestBody @Validated(CommonGroups.addReleaseReviewByUser.class)
+                                       ReleaseReviewDTO dto) {
         dto.setOperation(ReleaseStatus.SAVE.value);
         return releaseBaseService.addReleaseReview(userId, projectId, dto);
     }

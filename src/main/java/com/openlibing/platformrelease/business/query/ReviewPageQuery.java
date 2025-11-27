@@ -3,7 +3,6 @@ package com.openlibing.platformrelease.business.query;
 import com.openlibing.platformrelease.common.page.BasePageReqVO;
 import lombok.Data;
 
-import jakarta.validation.constraints.NotBlank;
 import java.time.LocalDate;
 
 /**

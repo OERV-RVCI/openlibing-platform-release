@@ -136,6 +136,7 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
             return DataResult.failureMessage("新增发布模板失败");
         }
     }
+
     /**
      * 保存发布领域和发布评审项关联
      *
