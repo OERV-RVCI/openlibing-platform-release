@@ -44,6 +44,7 @@ public class ReleaseReviewDTO implements Serializable {
 
     // 构建流水线编号
     private String cicdPipelineId;
+
     // 构建流水线运行编号
     private String cicdPipelineRunId;
 
