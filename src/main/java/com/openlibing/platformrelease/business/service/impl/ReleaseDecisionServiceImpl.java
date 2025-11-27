@@ -100,7 +100,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
 
     private static final String HW_CLOUD_URL_SUFFIX = ".myhuaweicloud.com/v5/";
 
-    public static final String LOCAL_FOLDER = "D:/opt/app/openlibing/scan/";
+    public static final String LOCAL_FOLDER = "/opt/app/openlibing/scan/";
 
     @Override
     public DataResult<Integer> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto) {
@@ -190,15 +190,17 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      */
     public DataResult<Integer> runReleaseCodeRepo(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
         this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 1);
-        String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName() + File.separator + reviewEntity.getProductVersion();
+        String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
+            + File.separator + reviewEntity.getProductVersion();
 
         try {
             // 防止路径穿越校验
-            /*if (!safeScanServiceImpl.validatePathDir(localFolder, LOCAL_FOLDER)) {
+            if (!safeScanServiceImpl.validatePathDir(localFolder, LOCAL_FOLDER)) {
                 throw new BusinessException("dir check fail", 400);
-            }*/
+            }
             // 下载软件包
-            SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(SoftwareDownloadTypeEnum.ONE.getCode());
+            SoftwareDownloadService downloadService = SoftwareDownloadFactory
+                .getDownloadType(SoftwareDownloadTypeEnum.ONE.getCode());
             List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
             String repoUrl = reviewEntity.getRepoUrl();
             String owner = repoUrl.split("/")[3];
