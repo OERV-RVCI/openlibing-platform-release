@@ -55,7 +55,6 @@ import java.io.File;
 import java.io.InputStream;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 /**
  * @Title: ReleaseDecisionServiceImpl
@@ -114,7 +113,9 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         if (reviewEntity == null) {
             return DataResult.failureMessage("发布评审单不存在");
         }
-        if (reviewEntity.getReviewStatus() != ReleaseStatus.IN_SIGNED.code) {
+        if (reviewEntity.getReviewStatus() != ReleaseStatus.IN_SIGNED.code
+                || reviewEntity.getReviewStatus() != ReleaseStatus.RELEASE_FAILED.code) {
+            // 只有审核通过和发布失败才可以启动发布流程
             return DataResult.failureMessage("发布评审单当前状态无法发布");
         }
         // 2.校验操作人是否是发布决策人
