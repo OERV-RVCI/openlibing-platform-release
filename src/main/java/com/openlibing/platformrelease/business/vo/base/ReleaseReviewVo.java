@@ -2,13 +2,13 @@ package com.openlibing.platformrelease.business.vo.base;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.openlibing.platformrelease.business.dto.base.ReleaseFieldReviewDTO;
+
 import lombok.Data;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-
 
 /**
  * 发布评审单表
@@ -19,122 +19,137 @@ import java.util.Map;
 @Data
 public class ReleaseReviewVo implements Serializable {
 
-	// 主键ID
-	private Integer id;
+    // 主键ID
+    private Integer id;
 
-	// 创建人ID
-	private String creatorId;
+    // 创建人ID
+    private String creatorId;
 
-	// 创建人名称
-	private String creatorName;
+    // 创建人名称
+    private String creatorName;
 
-	// 更新人ID
-	private String updaterId;
+    // 更新人ID
+    private String updaterId;
 
-	// 更新人名称
-	private String updaterName;
+    // 更新人名称
+    private String updaterName;
 
-	// 创建时间
-	@JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
-	private LocalDateTime createTime;
+    private String productName;
 
-	// 更新时间
-	@JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
-	private LocalDateTime updateTime;
+    private String productVersion;
 
-	// 模板ID
-	private Integer templateId;
+    // 创建时间
+    @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime createTime;
 
-	// 仓库ID
-	private Integer repoId;
+    // 更新时间
+    @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime updateTime;
 
-	// 仓库名称
-	private String repoName;
+    // 模板ID
+    private Integer templateId;
 
-	// 仓库链接
-	private String repoUrl;
+    // 模板名称
+    private String templateName;
 
-	// 流水线编号
-	private Integer runNumber;
+    // 仓库ID
+    private Integer repoId;
 
-	// 分支
-	private String targetBranch;
+    // 仓库名称
+    private String repoName;
 
-	// 状态（0：评审中，1：完成）
-	private Integer reviewStatus;
+    // 仓库链接
+    private String repoUrl;
 
-	// 发布仓地址
-	private String releaseUrl;
+    // 流水线编号
+    private Integer runNumber;
 
-	// 决策状态（0：未决策，1：已决策）
-	private Integer decisionStatus;
+    // 分支
+    private String targetBranch;
 
-	// 病毒扫描执行状态（0：待执行，1：执行中，2：执行成功，3：执行失败）
-	private Integer virusScanStatus;
+    // 状态（0：评审中，1：完成）
+    private Integer reviewStatus;
 
-	// 发布评审执行状态（0：待执行，1：执行中，2：执行成功，3：执行失败）
-	private Integer releaseReviewStatus;
+    // 发布仓地址
+    private String releaseUrl;
 
-	// 发布决策内容
-	private String decisionContent;
+    // 决策状态（0：未决策，1：已决策）
+    private Integer decisionStatus;
 
-	// 发布决策人ID
-	private String decisionUserId;
+    // 病毒扫描执行状态（0：待执行，1：执行中，2：执行成功，3：执行失败）
+    private Integer virusScanStatus;
 
-	// 发布决策人名称
-	private String decisionUserName;
+    // 发布评审执行状态（0：待执行，1：执行中，2：执行成功，3：执行失败）
+    private Integer releaseReviewStatus;
 
-	/**
-	 * 发布方式（1：华为云流水线，2：代码仓发行版）
-	 */
-	private Integer releaseMethod;
+    // 发布决策内容
+    private String decisionContent;
 
-	// 发布流水线ID
-	private String pipelineId;
+    // 发布决策人ID
+    private String decisionUserId;
 
-	// 是否执行病毒扫描（0：否，1：是）
-	private Integer haveVirusScan;
+    // 发布决策人名称
+    private String decisionUserName;
 
-	// 是否执行多人评审（0：否，1：是）
-	private Integer haveReview;
+    /**
+     * 发布方式（1：华为云流水线，2：代码仓发行版）
+     */
+    private Integer releaseMethod;
 
-	/**
-	 * 构建流水线编号
-	 */
-	private String cicdPipelineId;
-	/**
-	 * 构建流水线运行编号
-	 */
-	private String cicdPipelineRunId;
+    // 发布流水线ID
+    private String pipelineId;
 
-	/**
-	 * tag名称
-	 */
-	private String tagName;
-	/**
-	 * Release名称
-	 */
-	private String releaseName;
-	/**
-	 * Release描述
-	 */
-	private String releaseDescription;
+    // 是否执行病毒扫描（0：否，1：是）
+    private Integer haveVirusScan;
 
+    // 是否执行多人评审（0：否，1：是）
+    private Integer haveReview;
 
-	// 病毒扫描结果
-	private Map<String, Integer> ScanVirusScanVoSum;
-	private List<ReleaseReviewVirusScanVo> scanVirusScanVoList;
+    /**
+     * 构建流水线编号
+     */
+    private String cicdPipelineId;
 
-	List<ReleaseFieldReviewDTO> fieldReviewDTOList;
+    /**
+     * 构建流水线运行编号
+     */
+    private String cicdPipelineRunId;
 
-	/**
-	 * 评审单tag
-	 */
-	private String reviewTag;
+    /**
+     * tag名称
+     */
+    private String tagName;
 
-	/**
-	 * 发布流水线自定义参数
-	 */
-	private List<Map<String, String>> releasePipelineParams;
+    /**
+     * Release名称
+     */
+    private String releaseName;
 
+    /**
+     * Release描述
+     */
+    private String releaseDescription;
+
+    // 病毒扫描结果
+    private Map<String, Integer> ScanVirusScanVoSum;
+
+    private List<ReleaseReviewVirusScanVo> scanVirusScanVoList;
+
+    List<ReleaseFieldReviewDTO> fieldItemList;
+
+    /**
+     * 评审单tag
+     */
+    private String reviewTag;
+
+    /**
+     * 发布流水线自定义参数
+     */
+    private List<Map<String, String>> releasePipelineParams;
+
+    private List<String> softwareUrls;
+
+    private String obsBucketName;
+
+    private String obsEndpoint;
 }

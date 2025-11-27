@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!-- 创建订单表：order_info -->
+    <changeSet id="20251124_add_column_001" author="openlibing-platform">
+        <!-- 前置条件：表存在且字段不存在 -->
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="release_review"/>
+            <not>
+                <columnExists tableName="release_review" columnName="product_name"/>
+                <columnExists tableName="release_review" columnName="product_version"/>
+            </not>
+        </preConditions>
+
+        <addColumn tableName="release_review">
+            <column name="product_name" type="VARCHAR(255)" remarks="产品名称">
+                <constraints nullable="true"/>
+            </column>
+            <column name="product_version" type="VARCHAR(255)" remarks="产品版本">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+
+        <!-- 回滚：删除新增的字段 -->
+        <rollback>
+            <dropColumn tableName="release_review" columnName="product_name"/>
+            <dropColumn tableName="release_review" columnName="product_version"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

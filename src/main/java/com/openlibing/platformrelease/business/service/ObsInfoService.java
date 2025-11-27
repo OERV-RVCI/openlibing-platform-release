@@ -52,6 +52,13 @@ public interface ObsInfoService {
     DataResult queryBuketCron();
 
     /**
+     * 手动触发定时任务-按社区执行
+     *
+     * @return
+     */
+    DataResult queryBuketCronByProjectId(Integer projectId);
+
+    /**
      * 获取桶内信息
      *
      * @return

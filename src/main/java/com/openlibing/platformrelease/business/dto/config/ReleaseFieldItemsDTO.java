@@ -1,3 +1,7 @@
+/*
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
+
 package com.openlibing.platformrelease.business.dto.config;
 
 import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
@@ -26,5 +30,7 @@ public class ReleaseFieldItemsDTO implements Serializable {
 	@NotBlank(message = "评审项内容不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
 	private String itemContent;
 
+    private String reviewerIds;
 
+    private boolean enableStatus;
 }

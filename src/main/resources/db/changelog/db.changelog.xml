@@ -6,5 +6,7 @@
         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
 
     <!-- 引入版本脚本 -->
-    <!-- <include file="v1.0.0/example-table.xml" relativeToChangelogFile="true"/> -->
+    <include file="v1.0.0/release_review_table.xml" relativeToChangelogFile="true"/>
+    <include file="v1.0.0/release_field_items_review.xml" relativeToChangelogFile="true"/>
+    <include file="v1.0.0/release_review_virus_scan.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

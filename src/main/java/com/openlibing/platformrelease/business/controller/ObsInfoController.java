@@ -67,6 +67,17 @@ public class ObsInfoController {
     }
 
     /**
+     * 获取桶列表
+     *
+     * @return ResponseEntity
+     */
+    @PostMapping(value = "/queryBuketCronByProjectId")
+    @ResponseBody
+    public DataResult queryBuketCronByProjectId(@RequestParam(value = "projectId") Integer projectId) {
+        return obsInfoService.queryBuketCronByProjectId(projectId);
+    }
+
+    /**
      * 获取桶内部信息
      *
      * @return ResponseEntity
@@ -74,7 +85,7 @@ public class ObsInfoController {
     @PostMapping(value = "/queryBuketFileInfo")
     @ResponseBody
     public DataResult queryBuketFileInfo(@RequestBody ObsInfo obsInfo, @RequestParam(value = "userId") String userId,
-                                         @RequestParam(value = "userName") String userName) {
+                                         @RequestParam(value = "userName", required = false) String userName) {
         return obsInfoService.queryBuketFileInfo(obsInfo,userName,userId);
     }
 }

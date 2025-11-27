@@ -5,7 +5,6 @@ import lombok.Data;
 import java.io.Serializable;
 import java.util.List;
 
-
 /**
  * 评审单评审领域表
  *
@@ -16,22 +15,25 @@ import java.util.List;
 public class ReleaseFieldReviewDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
-	/**
-	 * 主键ID
-	 */
-	private Integer id;
-	/**
-	 * 项目ID
-	 */
-	private String projectId;
-	/**
-	 * 评审单ID
-	 */
-	private Integer reviewId;
-	/**
-	 * 评审领域名称
-	 */
-	private String fieldName;
+    /**
+     * 主键ID
+     */
+    private Integer id;
 
-	private List<ReleaseFieldItemsReviewDTO> fieldItemsReviewList;
+    /**
+     * 项目ID
+     */
+    private String projectId;
+
+    /**
+     * 评审单ID
+     */
+    private Integer reviewId;
+
+    /**
+     * 评审领域名称
+     */
+    private String fieldName;
+
+    private List<ReleaseFieldItemsReviewDTO> releaseFieldItemsList;
 }

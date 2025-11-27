@@ -159,6 +159,18 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     }
 
     /**
+     * 根据项目id同步桶信息
+     *
+     * @param projectId
+     */
+    public void syncProjectOBSBuketsByProjectId(Integer projectId) {
+        List<HwProjectEntity> hwProjectEntities = hwProjectInfoMapper.queryHwProjectInfo(projectId);
+        hwProjectEntities.forEach(hwProjectEntity ->
+                getOBSBukets(hwProjectEntity)
+        );
+    }
+
+    /**
      * 手动定时任务获取桶相关信息
      *
      * @return
@@ -166,6 +178,17 @@ public class ObsInfoServiceImpl implements ObsInfoService {
     @Override
     public DataResult queryBuketCron() {
         syncProjectOBSBukets();
+        return DataResult.successMessage("success");
+    }
+
+    /**
+     * 手动触发定时任务获取桶相关信息-按社区执行
+     *
+     * @return
+     */
+    @Override
+    public DataResult queryBuketCronByProjectId(Integer projectId) {
+        syncProjectOBSBuketsByProjectId(projectId);
         return DataResult.successMessage("success");
     }
 
@@ -244,6 +267,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
      * 定时任务获取项目的桶数据
      */
     public void getOBSBukets(HwProjectEntity hwProjectEntity) {
+        LOGGER.info("{} PROJECT OBS BUCKETS SYNC START: ", hwProjectEntity.getProjectId());
         AtomicReference<ObsClient> obsClient = new AtomicReference<>(getObsClient(hwProjectEntity));
         ArrayList<ObsInfo> obsInfos = new ArrayList<>();
         obsClient.get().listBuckets().forEach(bucket -> {
@@ -283,6 +307,7 @@ public class ObsInfoServiceImpl implements ObsInfoService {
         if (!obsInfos.isEmpty()) {
             obsInfoMapper.insertOrUpdateBatch(obsInfos);
         }
+        LOGGER.info("{} PROJECT OBS BUCKETS SYNC END: ", hwProjectEntity.getProjectId());
     }
 
     private ObsClient getObsClient(HwProjectEntity hwProjectEntity) {

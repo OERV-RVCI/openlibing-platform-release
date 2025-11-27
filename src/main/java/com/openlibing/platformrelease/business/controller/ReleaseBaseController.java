@@ -5,6 +5,7 @@ import com.openlibing.common.aspect.logapi.LogApi;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.platformrelease.business.dto.base.ReleaseFieldItemsReviewDTO;
 import com.openlibing.platformrelease.business.dto.base.ReleaseReviewDTO;
+import com.openlibing.platformrelease.business.enums.ReleaseStatus;
 import com.openlibing.platformrelease.business.query.RepoPageQuery;
 import com.openlibing.platformrelease.business.query.ReviewPageQuery;
 import com.openlibing.platformrelease.business.query.TemplatePageQuery;
@@ -87,11 +88,54 @@ public class ReleaseBaseController {
      * @return
      */
     @RequiresPermissions
-    @PostMapping("/addReleaseReview")
-    public DataResult<Integer> addReleaseReview(@RequestParam(value = "userId") String userId,
+    @PostMapping("/saveReleaseReview")
+    public DataResult<Integer> updateReleaseReview(@RequestParam(value = "userId") String userId,
                                        @RequestParam(value = "projectId") String projectId,
-                                       @RequestBody @Validated(CommonGroups.addReleaseReviewByUser.class) ReleaseReviewDTO dto) {
+                                       @RequestBody @Validated(CommonGroups.addReleaseReviewByUser.class)
+                                       ReleaseReviewDTO dto) {
+        dto.setOperation(ReleaseStatus.SAVE.value);
         return releaseBaseService.addReleaseReview(userId, projectId, dto);
+    }
+
+    /**
+     * 提交发布评审单
+     * @param dto
+     * @return
+     */
+    @RequiresPermissions
+    @PostMapping("/submitReleaseReview")
+    public DataResult<Integer> submitReleaseReview(@RequestParam(value = "userId") String userId,
+                                                @RequestParam(value = "projectId") String projectId,
+                                                @RequestBody @Validated({CommonGroups.addReleaseReviewByUser.class,
+                                                        CommonGroups.submitReleaseReview.class}) ReleaseReviewDTO dto) {
+        dto.setOperation(ReleaseStatus.IN_REVIEW.value);
+        return releaseBaseService.addReleaseReview(userId, projectId, dto);
+    }
+
+    /**
+     * 手动新建发布评审单
+     * @param dto
+     * @return
+     */
+    @RequiresPermissions
+    @PostMapping("/createReleaseReview")
+    public DataResult<Integer> createReleaseReview(@RequestParam(value = "userId") String userId,
+                                                @RequestParam(value = "projectId") String projectId,
+                                                @RequestBody ReleaseReviewDTO dto) {
+        return releaseBaseService.createReleaseReview(userId, projectId, dto);
+    }
+
+    /**
+     * 手动新建发布评审单
+     * @param id
+     * @return
+     */
+    @RequiresPermissions
+    @PostMapping("/deleteReleaseReview")
+    public DataResult<Integer> deleteReleaseReview(@RequestParam(value = "userId") String userId,
+                                                   @RequestParam(value = "projectId") String projectId,
+                                                   @RequestParam(value = "id") Integer id) {
+        return releaseBaseService.deleteReleaseReview(userId, projectId, id);
     }
 
     /**

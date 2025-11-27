@@ -17,58 +17,64 @@ import java.util.List;
 public class ReleaseTemplateVo implements Serializable {
     private static final long serialVersionUID = 1L;
 
-	// 主键ID
-	private Integer id;
+    // 主键ID
+    private Integer id;
 
-	// 项目ID
-	private Integer projectId;
+    // 项目ID
+    private Integer projectId;
 
-	// 分组ID
-	private Integer groupId;
+    // 分组ID
+    private Integer groupId;
 
-	// 模板名称
-	private String templateName;
+    // 模板名称
+    private String templateName;
 
-	// 发布决策人ID
-	private String decisionUserId;
+    // 发布决策人ID
+    private String decisionUserId;
 
-	// 发布决策人名称
-	private String decisionUserName;
+    // 发布决策人名称
+    private String decisionUserName;
 
-	// 发布方式（1：华为云流水线，2：代码仓发行版）
-	private Integer releaseMethod;
+    // 发布方式（1：华为云流水线，2：代码仓发行版）
+    private Integer releaseMethod;
 
-	// 发布流水线ID
-	private String pipelineId;
+    // 发布流水线ID
+    private String pipelineId;
 
-	// 是否执行病毒扫描（0：否，1：是）
-	private Integer haveVirusScan;
+    // 是否执行病毒扫描（0：否，1：是）
+    private Integer haveVirusScan;
 
-	// 是否执行多人评审（0：否，1：是）
-	private Integer haveReview;
+    // 是否执行多人评审（0：否，1：是）
+    private Integer haveReview;
 
-	// 软件包下载途径（1：华为云OBS）
-	private Integer softwareDownloadType;
+    // 软件包下载途径（1：华为云OBS）
+    private Integer softwareDownloadType;
 
-	// obs公钥
-	private String obsAk;
+    // obs公钥
+    private String obsAk;
 
-	// obs私钥
-	private String obsSk;
+    // obs私钥
+    private String obsSk;
 
-	// obs终端节点
-	private String obsEndpoint;
+    // obs终端节点
+    private String obsEndpoint;
 
-	// obs桶名称
-	private String obsBucketName;
+    // obs桶名称
+    private String obsBucketName;
 
 
-	// 发布评审单
-	private ReleaseReviewVo releaseReviewVo;
+    // 发布评审单
+    private ReleaseReviewVo releaseReviewVo;
 
-	// 仓库ID集合
-	private List<Integer> repoIdList;
+    // 仓库ID集合
+    private List<Integer> repoIdList;
 
-	// 是否启用自动评审（0：否，1：是）
-	private Integer autoReview;
+    // 是否启用自动评审（0：否，1：是）
+    private Integer autoReview;
+
+    // 创建人名称
+    private String creatorName;
+
+    // 创建时间
+    private String createTime;
 }

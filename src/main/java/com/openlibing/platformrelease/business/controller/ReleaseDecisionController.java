@@ -27,6 +27,13 @@ public class ReleaseDecisionController {
     @Autowired
     private ReleaseDecisionService releaseDecisionService;
 
+    /**
+     * 发布
+     * @param userId
+     * @param projectId
+     * @param dto
+     * @return
+     */
     @RequiresPermissions
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_REVIEW, operation =
             UPDATE_RELEASE_DECISION_REVIEW)
