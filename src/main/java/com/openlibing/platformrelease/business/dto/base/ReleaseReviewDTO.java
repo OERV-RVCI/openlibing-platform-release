@@ -1,11 +1,14 @@
 package com.openlibing.platformrelease.business.dto.base;
 
+import com.openlibing.platformrelease.business.dto.config.ReleaseFieldDTO;
 import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
+import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+
 import java.io.Serializable;
+import java.util.List;
 
 
 /**
@@ -17,34 +20,54 @@ import java.io.Serializable;
 @Data
 public class ReleaseReviewDTO implements Serializable {
 
-	// 模板ID
-	@NotNull(message = "模板ID不能为空", groups = {CommonGroups.addReleaseReviewByUser.class})
-	private Integer templateId;
+    // 模板ID
+    private Integer templateId;
 
-	// 创建人ID
-	@NotBlank(message = "创建人ID不能为空", groups = {CommonGroups.addReleaseReviewAuto.class})
-	private String creatorId;
+    // 创建人ID
+    @NotBlank(message = "创建人ID不能为空", groups = {CommonGroups.addReleaseReviewAuto.class})
+    private String creatorId;
 
-	// 仓库ID
-	@NotNull(message = "仓库ID不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
-	private Integer repoId;
+    // 仓库ID
+    private Integer repoId;
 
-	// 仓库名称
-	private String repoName;
+    // 发布流水线ID
+    private String pipelineId;
 
-	// 流水线编号
-	@NotNull(message = "流水线编号不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
-	private Integer runNumber;
+    // 仓库名称
+    private String repoName;
 
-	// 分支
-	@NotBlank(message = "分支不能为空", groups = {CommonGroups.addReleaseReviewByUser.class, CommonGroups.addReleaseReviewAuto.class})
-	private String targetBranch;
+    // 流水线编号
+    private Integer runNumber;
 
-	// 构建流水线编号
-	@NotBlank(message = "构建流水线编号不能为空", groups = {CommonGroups.addReleaseReviewAuto.class})
-	private String cicdPipelineId;
-	// 构建流水线运行编号
-	@NotBlank(message = "构建流水线运行编号不能为空", groups = {CommonGroups.addReleaseReviewAuto.class})
-	private String cicdPipelineRunId;
+    // 分支
+    private String targetBranch;
 
+    // 构建流水线编号
+    private String cicdPipelineId;
+
+    // 构建流水线运行编号
+    private String cicdPipelineRunId;
+
+    private String operation;
+
+    private Integer id;
+
+    private Integer haveReview;
+
+    private List<ReleaseFieldDTO> fieldItemList;
+
+    @NotBlank(message = "产品名称不能为空", groups = {CommonGroups.submitReleaseReview.class})
+    private String productName;
+
+    @NotBlank(message = "产品版本不能为空", groups = {CommonGroups.submitReleaseReview.class})
+    private String productVersion;
+
+    @NotEmpty(message = "发布软件包不能为空", groups = {CommonGroups.submitReleaseReview.class})
+    private List<String> softwareUrls;
+
+    private String obsBucketName;
+
+    private String obsEndpoint;
+
+    private Integer releaseMethod;
 }

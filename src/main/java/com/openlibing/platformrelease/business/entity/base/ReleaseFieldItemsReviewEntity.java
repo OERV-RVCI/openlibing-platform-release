@@ -28,6 +28,8 @@ public class ReleaseFieldItemsReviewEntity extends BaseEntity {
      * 评审单ID
      */
 	private Integer reviewId;
+
+    private Integer itemId;
     /**
      * 评审项内容
      */

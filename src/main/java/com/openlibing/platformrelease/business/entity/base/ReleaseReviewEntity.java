@@ -20,6 +20,9 @@ public class ReleaseReviewEntity extends BaseEntity {
      * 项目ID
      */
     private String projectId;
+
+    private String productName;
+    private String productVersion;
     /**
      * 模板ID
      */
@@ -45,7 +48,7 @@ public class ReleaseReviewEntity extends BaseEntity {
      */
 	private String targetBranch;
     /**
-     * 状态（0：评审中，1：发布中，2：发布失败，3：发布成功）
+     * 状态（-1：新建状态，0：评审中，1：发布中，2：发布失败，3：发布成功）
      */
 	private Integer reviewStatus;
     /**
@@ -111,6 +114,7 @@ public class ReleaseReviewEntity extends BaseEntity {
      * 软件包下载途径（1：华为云OBS）
      */
     private Integer softwareDownloadType;
+
     /**
      * obs公钥
      */

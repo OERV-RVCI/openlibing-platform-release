@@ -21,6 +21,8 @@ import com.openlibing.platformrelease.business.dto.pipeline.RunVariablesDTO;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.decision.HwProjectInfoEntity;
 import com.openlibing.platformrelease.business.entity.decision.ProjectCommonAccountInfoEntity;
+import com.openlibing.platformrelease.business.enums.ReleaseStatus;
+import com.openlibing.platformrelease.business.enums.SoftwareDownloadTypeEnum;
 import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.decision.HwProjectInfoDao;
@@ -53,7 +55,6 @@ import java.io.File;
 import java.io.InputStream;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 /**
  * @Title: ReleaseDecisionServiceImpl
@@ -112,11 +113,14 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         if (reviewEntity == null) {
             return DataResult.failureMessage("发布评审单不存在");
         }
+        if (reviewEntity.getReviewStatus() != ReleaseStatus.IN_SIGNED.code
+                && reviewEntity.getReviewStatus() != ReleaseStatus.RELEASE_FAILED.code) {
+            // 只有审核通过和发布失败才可以启动发布流程
+            return DataResult.failureMessage("发布评审单当前状态无法发布");
+        }
         // 2.校验操作人是否是发布决策人
-        List<String> userRoleList = releaseReviewDao.queryUserRole(userId, reviewEntity.getRepoId(), projectId);
-        Set<String> roleList = Arrays.stream(reviewEntity.getDecisionUserId().split(","))
-                .collect(Collectors.toSet());
-        if (userRoleList.stream().noneMatch(roleList::contains)) {
+        Boolean hasPermissions = releaseReviewDao.queryHasPermissions(userId, projectId, "project_manager");
+        if (!hasPermissions) {
             return DataResult.failureMessage("您不是该发布评审单的发布决策角色，无权限操作");
         }
 
@@ -175,9 +179,19 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         }
     }
 
+
+
+    /**
+     * 触发代码仓发行版发布流程
+     * @param projectId
+     * @param reviewEntity
+     * @param dto
+     * @return
+     */
     public DataResult<Integer> runReleaseCodeRepo(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
         this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 1);
-        String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getRepoName() + File.separator + reviewEntity.getRunNumber();
+        String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
+            + File.separator + reviewEntity.getProductVersion();
 
         try {
             // 防止路径穿越校验
@@ -185,9 +199,9 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                 throw new BusinessException("dir check fail", 400);
             }
             // 下载软件包
-            SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(reviewEntity.getSoftwareDownloadType());
+            SoftwareDownloadService downloadService = SoftwareDownloadFactory
+                .getDownloadType(SoftwareDownloadTypeEnum.ONE.getCode());
             List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
-
             String repoUrl = reviewEntity.getRepoUrl();
             String owner = repoUrl.split("/")[3];
             String repo = repoUrl.split("/")[4].replace(".git", "");
@@ -202,10 +216,10 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             }
 
             // 更新发布信息
-            this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 3);
+            this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), ReleaseStatus.RELEASE_SUCCESS.code);
             return DataResult.successData(reviewEntity.getId());
         } catch (Exception e) {
-            this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 2);
+            this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code);
             LOGGER.error("触发代码仓发行版", e);
             return DataResult.failureMessage("触发代码仓发行版失败：" + e.getMessage());
         } finally {
@@ -734,7 +748,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                 return;
             }
             //1.判断发布状态是否是在发布中
-            if (reviewEntity.getReviewStatus() != 1) {
+            if (reviewEntity.getReviewStatus() != ReleaseStatus.IN_SIGNED.code) {
                 return;
             }
             // 判断发布方式
