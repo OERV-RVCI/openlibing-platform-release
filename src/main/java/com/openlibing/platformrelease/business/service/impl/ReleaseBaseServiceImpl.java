@@ -33,6 +33,7 @@ import com.openlibing.platformrelease.business.query.RepoPageQuery;
 import com.openlibing.platformrelease.business.query.ReviewPageQuery;
 import com.openlibing.platformrelease.business.query.TemplatePageQuery;
 import com.openlibing.platformrelease.business.service.ReleaseBaseService;
+import com.openlibing.platformrelease.business.service.ReleaseSoftwareBuildDataService;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVo;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
@@ -40,8 +41,10 @@ import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseTemplateVo;
 import com.openlibing.platformrelease.common.page.PageData;
 import com.openlibing.platformrelease.common.utils.ConvertUtils;
+
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,20 +62,27 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Service
-public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, ReleaseGroupEntity> implements ReleaseBaseService {
+public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, ReleaseGroupEntity>
+    implements ReleaseBaseService {
 
     @Resource
     private ReleaseReviewDao releaseReviewDao;// 发布评审单
+
     @Resource
     private ReleaseGroupDao releaseGroupDao; // 发布分组
+
     @Resource
     private ReleaseTemplateDao releaseTemplateDao; // 发布模板
+
     @Resource
     private ReleaseTemplateRepoDao releaseTemplateRepoDao; // 发布模板仓库关联
+
     @Resource
     private ReleaseReviewVirusScanDao releaseReviewVirusScanDao; // 发布评审单病毒扫描详情
+
     @Resource
     private ReleaseFieldReviewDao releaseFieldReviewDao;// 评审单评审领域表
+
     @Resource
     private ReleaseFieldItemsReviewDao releaseFieldItemReviewDao;// 评审单评审项表
 
@@ -84,22 +94,27 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
     @Autowired
     private SafeScanServiceImpl safeScanServiceImpl;
+
     @Autowired
     private ReleaseFieldItemsReviewDao releaseFieldItemsReviewDao;
 
     @Autowired
     private ReleaseFieldDao releaseFieldDao;
 
+    @Resource
+    ReleaseSoftwareBuildDataService releaseSoftwareBuildDataService;
+
     /**
      * 查询发布分组树
+     *
      * @param userId
      * @param projectId
      * @return
      */
     @Override
     public DataResult<List<ReleaseGroupVo>> queryReleaseGroupTree(String userId, String projectId) {
-        List<ReleaseGroupEntity> groupEntityList = releaseGroupDao.selectList(new LambdaQueryWrapper<ReleaseGroupEntity>()
-                .eq(ReleaseGroupEntity::getDelFlag, DelFlagEnum.NO.getCode())
+        List<ReleaseGroupEntity> groupEntityList = releaseGroupDao.selectList(
+            new LambdaQueryWrapper<ReleaseGroupEntity>().eq(ReleaseGroupEntity::getDelFlag, DelFlagEnum.NO.getCode())
                 .eq(StringUtils.isNotBlank(projectId), ReleaseGroupEntity::getProjectId, projectId)
                 .orderByDesc(ReleaseGroupEntity::getSortOrder));
         List<ReleaseGroupVo> groupVoList = ConvertUtils.sourceToTarget(groupEntityList, ReleaseGroupVo.class);
@@ -120,12 +135,14 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
     /**
      * 查询发布模板分页
+     *
      * @param userId
      * @param query
      * @return
      */
     @Override
-    public DataResult<PageData<ReleaseTemplateVo>> queryReleaseTemplatePage(String userId, String projectId, TemplatePageQuery query) {
+    public DataResult<PageData<ReleaseTemplateVo>> queryReleaseTemplatePage(String userId, String projectId,
+        TemplatePageQuery query) {
         // 查询模板分页数据
         Page<Object> page = query.toPageRequest();
         List<ReleaseTemplateVo> templateVoPage = releaseReviewDao.queryReleaseTemplatePage(page, projectId, query);
@@ -135,6 +152,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
     /**
      * 查询模板配置仓库分页
+     *
      * @param userId
      * @param projectId
      * @param query
@@ -149,6 +167,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
     /**
      * 手动添加发布评审单
+     *
      * @param userId
      * @param projectId
      * @param dto
@@ -180,17 +199,15 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             if (dto.getRepoId() != null) {
                 Set<Integer> repoIdSet = Collections.singleton(dto.getRepoId());
                 List<RepoVo> repoVos = releaseTemplateDao.queryRepoByRepoId(repoIdSet);
-                if (CollectionUtils.isEmpty(repoVos) || repoVos.size() != repoIdSet.size() ||
-                        repoVos.stream().anyMatch(repo -> !projectId.equals(repo.getProjectId()))) {
+                if (CollectionUtils.isEmpty(repoVos) || repoVos.size() != repoIdSet.size() || repoVos.stream()
+                    .anyMatch(repo -> !projectId.equals(repo.getProjectId()))) {
                     return DataResult.failureMessage("仓库不在该项目下");
                 }
             }
             // 查询模板
             ReleaseTemplateEntity templateEntity = releaseTemplateDao.selectOne(
-                new LambdaQueryWrapper<ReleaseTemplateEntity>()
-                    .eq(ReleaseTemplateEntity::getId, dto.getTemplateId())
-                    .eq(ReleaseTemplateEntity::getProjectId, projectId)
-            );
+                new LambdaQueryWrapper<ReleaseTemplateEntity>().eq(ReleaseTemplateEntity::getId, dto.getTemplateId())
+                    .eq(ReleaseTemplateEntity::getProjectId, projectId));
             // 新增发布评审单
             externalInterfaceServiceImpl.insertReviewEntity(reviewEntity, templateEntity);
 
@@ -198,11 +215,9 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             ReleaseReviewEntity savedReviewEntity = releaseReviewDao.selectById(reviewEntity.getId());
             if (savedReviewEntity.getVirusScanStatus() == null) {
                 // 更新病毒扫描状态为未执行
-                releaseReviewDao.update(
-                        new LambdaUpdateWrapper<ReleaseReviewEntity>()
-                                .eq(ReleaseReviewEntity::getId, savedReviewEntity.getId())
-                                .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.WAIT.getCode())
-                );
+                releaseReviewDao.update(new LambdaUpdateWrapper<ReleaseReviewEntity>().eq(ReleaseReviewEntity::getId,
+                        savedReviewEntity.getId())
+                    .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.WAIT.getCode()));
             }
 
             // 根据表单信息插入评审项
@@ -220,43 +235,41 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             // 处理软件包相关操作
             Integer reviewId = savedReviewEntity.getId();
             List<String> softwarePackageList = dto.getSoftwareUrls();
-            if (softwarePackageList != null && softwarePackageList.size() > 50){
+            if (softwarePackageList != null && softwarePackageList.size() > 50) {
                 return DataResult.failureMessage("软件包数量为空或者超限");
             }
 
             // 查询是否有软件包信息
             List<ReleaseReviewVirusScanEntity> existingRecords = releaseReviewVirusScanDao.selectList(
-                    new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
-                            .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId)
-            );
+                new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>().eq(ReleaseReviewVirusScanEntity::getReviewId,
+                    reviewId));
 
             // 如果为保存操作
             if (-1 == ReleaseStatus.getStatus(dto.getOperation()).code && softwarePackageList == null) {
                 if (existingRecords.size() > 0) {
-                    releaseReviewVirusScanDao.delete(
-                            new LambdaUpdateWrapper<ReleaseReviewVirusScanEntity>()
-                                    .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId)
-                    );
+                    releaseReviewVirusScanDao.delete(new LambdaUpdateWrapper<ReleaseReviewVirusScanEntity>().eq(
+                        ReleaseReviewVirusScanEntity::getReviewId, reviewId));
                 }
                 return DataResult.successData(reviewEntity.getId());
             }
 
-            if (softwarePackageList.size() > 50){
+            if (softwarePackageList.size() > 50) {
                 return DataResult.failureMessage("软件包数量为空或者超限");
             }
 
             // 使用Set进行内容比较，而不仅仅是数量比较
             Set<String> existingPaths = existingRecords.stream()
-                    .map(ReleaseReviewVirusScanEntity::getFilePath)
-                    .collect(Collectors.toSet());
+                .map(ReleaseReviewVirusScanEntity::getFilePath)
+                .collect(Collectors.toSet());
             Set<String> newPaths = new HashSet<>(softwarePackageList);
             // 只有当内容真正发生变化时才执行更新操作
             if (!existingPaths.equals(newPaths)) {
-                log.info("Software packages changed for reviewId: {}. Existing: {}, New: {}. Updating...",
-                        reviewId, existingPaths.size(), newPaths.size());
+                log.info("Software packages changed for reviewId: {}. Existing: {}, New: {}. Updating...", reviewId,
+                    existingPaths.size(), newPaths.size());
                 // 批量删除旧记录
-                releaseReviewVirusScanDao.delete(new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
-                        .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId));
+                releaseReviewVirusScanDao.delete(
+                    new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>().eq(ReleaseReviewVirusScanEntity::getReviewId,
+                        reviewId));
                 // 批量保存新记录
                 safeScanServiceImpl.saveSoftwarePackageList(reviewId, softwarePackageList);
             } else {
@@ -267,8 +280,8 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             if (0 == ReleaseStatus.getStatus(dto.getOperation()).code && 0 == savedReviewEntity.getVirusScanStatus()) {
                 safeScanServiceImpl.virusScan(userId, projectId, reviewId);
             }
-
-
+            // 解析json文件
+            releaseSoftwareBuildDataService.refreshReleaseSoftwareBuildData(reviewId);
             return DataResult.successData(reviewEntity.getId());
         } catch (Exception e) {
             log.error("Failed to add release review", e);
@@ -278,8 +291,8 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
     public DataResult<Integer> createReleaseReview(String userId, String projectId, ReleaseReviewDTO dto) {
         // 查询该流水线是否已存在该仓库发布评审单
-        ReleaseReviewEntity reviewEntityOld = releaseReviewDao.selectOne(new LambdaQueryWrapper<ReleaseReviewEntity>()
-                .eq(ReleaseReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
+        ReleaseReviewEntity reviewEntityOld = releaseReviewDao.selectOne(
+            new LambdaQueryWrapper<ReleaseReviewEntity>().eq(ReleaseReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
                 .eq(ReleaseReviewEntity::getProductName, dto.getProductName())
                 .eq(ReleaseReviewEntity::getProductVersion, dto.getProductVersion())
                 .last("LIMIT 1"));
@@ -328,9 +341,9 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
      */
     @Transactional(rollbackFor = Exception.class)
     public void insertReviewFiledItem(ReleaseReviewEntity reviewEntity, List<ReleaseFieldDTO> fieldsDTO) {
-        releaseFieldItemReviewDao.delete(new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>()
-                        .eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewEntity.getId())
-                        .eq(ReleaseFieldItemsReviewEntity::getDelFlag, DelFlagEnum.NO.getCode()));
+        releaseFieldItemReviewDao.delete(
+            new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>().eq(ReleaseFieldItemsReviewEntity::getReviewId,
+                reviewEntity.getId()).eq(ReleaseFieldItemsReviewEntity::getDelFlag, DelFlagEnum.NO.getCode()));
         for (ReleaseFieldDTO releaseFieldDTO : fieldsDTO) {
             List<ReleaseFieldItemsDTO> itemsDTO = releaseFieldDTO.getReleaseFieldItemsList();
             if (itemsDTO == null) {
@@ -356,13 +369,15 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
     /**
      * 查询发布评审单分页
+     *
      * @param userId
      * @param projectId
      * @param query
      * @return
      */
     @Override
-    public DataResult<PageData<ReleaseReviewVo>> queryReleaseReviewPage(String userId, String projectId, ReviewPageQuery query) {
+    public DataResult<PageData<ReleaseReviewVo>> queryReleaseReviewPage(String userId, String projectId,
+        ReviewPageQuery query) {
         Page<Object> page = query.toPageRequest();
         query.addOneDayToCreateTimeEnd();
         List<ReleaseReviewVo> repoList = releaseReviewDao.queryReleaseReviewPage(page, query, projectId);
@@ -371,22 +386,24 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
     /**
      * 查询发布评审单详情
+     *
      * @param userId
      * @param projectId
      * @param reviewId
      * @return
      */
     @Override
-    public DataResult<ReleaseReviewVo> queryReleaseReviewDetail(String userId, String projectId, Integer reviewId, String cicdPipelineId, String cicdPipelineRunId) {
+    public DataResult<ReleaseReviewVo> queryReleaseReviewDetail(String userId, String projectId, Integer reviewId,
+        String cicdPipelineId, String cicdPipelineRunId) {
         // 查询发布评审单
-        LambdaQueryWrapper<ReleaseReviewEntity> queryWrapper = new LambdaQueryWrapper<ReleaseReviewEntity>()
-                .eq(ReleaseReviewEntity::getProjectId, projectId);
+        LambdaQueryWrapper<ReleaseReviewEntity> queryWrapper = new LambdaQueryWrapper<ReleaseReviewEntity>().eq(
+            ReleaseReviewEntity::getProjectId, projectId);
 
         if (reviewId != null) {
             queryWrapper.eq(ReleaseReviewEntity::getId, reviewId);
         } else if (StringUtils.isNotBlank(cicdPipelineId) && StringUtils.isNotBlank(cicdPipelineRunId)) {
             queryWrapper.eq(ReleaseReviewEntity::getCicdPipelineId, cicdPipelineId)
-                    .eq(ReleaseReviewEntity::getCicdPipelineRunId, cicdPipelineRunId);
+                .eq(ReleaseReviewEntity::getCicdPipelineRunId, cicdPipelineRunId);
         } else {
             return DataResult.failureMessage("发布评审单不存在");
         }
@@ -396,19 +413,17 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         if (reviewEntity == null) {
             return DataResult.failureMessage("发布评审单不存在");
         }
-        
+
         // 查询更新发布流水线结果
         releaseDecisionServiceImpl.getPipelineRunDetail(projectId, reviewEntity);
-        
+
         ReleaseReviewVo reviewVo = ConvertUtils.sourceToTarget(reviewEntity, ReleaseReviewVo.class);
 
         // 设置发布流水线参数
         if (StringUtils.isNotBlank(reviewEntity.getReleasePipelineParams())) {
             try {
                 List<Map<String, String>> releasePipelineParams = JSON.parseObject(
-                        reviewEntity.getReleasePipelineParams(),
-                        new TypeReference<List<Map<String, String>>>(){}
-                );
+                    reviewEntity.getReleasePipelineParams(), new TypeReference<List<Map<String, String>>>() { });
                 reviewVo.setReleasePipelineParams(releasePipelineParams);
             } catch (Exception e) {
                 log.warn("Failed to parse releasePipelineParams, reviewId: {}", reviewEntity.getId(), e);
@@ -418,18 +433,16 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
         // 查询病毒扫描结果
         List<ReleaseReviewVirusScanEntity> virusScanEntityList = releaseReviewVirusScanDao.selectList(
-                new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
-                        .eq(ReleaseReviewVirusScanEntity::getDelFlag, DelFlagEnum.NO.getCode())
-                        .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewEntity.getId())
-        );
+            new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>().eq(ReleaseReviewVirusScanEntity::getDelFlag,
+                DelFlagEnum.NO.getCode()).eq(ReleaseReviewVirusScanEntity::getReviewId, reviewEntity.getId()));
         if (!CollectionUtils.isEmpty(virusScanEntityList)) {
-            List<ReleaseReviewVirusScanVo> virusScanVoList = ConvertUtils
-                .sourceToTarget(virusScanEntityList, ReleaseReviewVirusScanVo.class);
+            List<ReleaseReviewVirusScanVo> virusScanVoList = ConvertUtils.sourceToTarget(virusScanEntityList,
+                ReleaseReviewVirusScanVo.class);
             reviewVo.setScanVirusScanVoList(virusScanVoList);
         }
 
-        List<ReleaseReviewVirusScanVo> releaseReviewVirusScanVos = releaseReviewVirusScanDao
-            .querySoftwareListByReviewId(reviewId);
+        List<ReleaseReviewVirusScanVo> releaseReviewVirusScanVos
+            = releaseReviewVirusScanDao.querySoftwareListByReviewId(reviewId);
         ArrayList<String> softwareUrls = new ArrayList<>();
         for (ReleaseReviewVirusScanVo releaseReviewVirusScanVo : releaseReviewVirusScanVos) {
             String filePath = releaseReviewVirusScanVo.getFilePath();
@@ -440,10 +453,8 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         if (reviewEntity.getHaveReview() != null && reviewEntity.getHaveReview() == 1) {
             // 查询多人评审项
             List<ReleaseFieldItemsReviewEntity> fieldItemsReviewEntityList = releaseFieldItemReviewDao.selectList(
-                    new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>()
-                            .eq(ReleaseFieldItemsReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
-                            .eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewEntity.getId())
-            );
+                new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>().eq(ReleaseFieldItemsReviewEntity::getDelFlag,
+                    DelFlagEnum.NO.getCode()).eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewEntity.getId()));
             // 构建并设置多人评审内容
             if (CollectionUtils.isNotEmpty(fieldItemsReviewEntityList)) {
                 List<ReleaseFieldEntity> fieldEntityList = new ArrayList<>();
@@ -452,20 +463,19 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                     if (!fieldIds.add(releaseFieldItemsReviewEntity.getFieldId())) {
                         break;
                     }
-                    ReleaseFieldEntity releaseFieldEntity = releaseFieldDao
-                        .selectById(releaseFieldItemsReviewEntity.getFieldId());
+                    ReleaseFieldEntity releaseFieldEntity = releaseFieldDao.selectById(
+                        releaseFieldItemsReviewEntity.getFieldId());
                     fieldEntityList.add(releaseFieldEntity);
                 }
-                List<ReleaseFieldReviewDTO> fieldReviewDTOList = ConvertUtils
-                    .sourceToTarget(fieldEntityList, ReleaseFieldReviewDTO.class);
-                List<ReleaseFieldItemsReviewDTO> fieldItemsReviewDTOList = ConvertUtils
-                    .sourceToTarget(fieldItemsReviewEntityList, ReleaseFieldItemsReviewDTO.class);
+                List<ReleaseFieldReviewDTO> fieldReviewDTOList = ConvertUtils.sourceToTarget(fieldEntityList,
+                    ReleaseFieldReviewDTO.class);
+                List<ReleaseFieldItemsReviewDTO> fieldItemsReviewDTOList = ConvertUtils.sourceToTarget(
+                    fieldItemsReviewEntityList, ReleaseFieldItemsReviewDTO.class);
                 fieldItemsReviewDTOList.forEach(item -> item.setReviewerIds(item.getReviewerId()));
                 Map<Integer, List<ReleaseFieldItemsReviewDTO>> fieldItemsMap = fieldItemsReviewDTOList.stream()
-                        .collect(Collectors.groupingBy(ReleaseFieldItemsReviewDTO::getFieldId));
-                fieldReviewDTOList.forEach(vo ->
-                        vo.setReleaseFieldItemsList(fieldItemsMap.getOrDefault(vo.getId(), Collections.emptyList()))
-                );
+                    .collect(Collectors.groupingBy(ReleaseFieldItemsReviewDTO::getFieldId));
+                fieldReviewDTOList.forEach(
+                    vo -> vo.setReleaseFieldItemsList(fieldItemsMap.getOrDefault(vo.getId(), Collections.emptyList())));
 
                 reviewVo.setFieldItemList(fieldReviewDTOList);
             }
@@ -480,13 +490,13 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         scanVirusScanVoSum.put("total", virusScanVoList.size());
 
         long successCount = virusScanVoList.stream()
-                .filter(virusScanVo -> "success".equals(virusScanVo.getScanResult()))
-                .count();
+            .filter(virusScanVo -> "success".equals(virusScanVo.getScanResult()))
+            .count();
         scanVirusScanVoSum.put("success", (int) successCount);
 
         long failCount = virusScanVoList.stream()
-                .filter(virusScanVo -> "fail".equals(virusScanVo.getScanResult()))
-                .count();
+            .filter(virusScanVo -> "fail".equals(virusScanVo.getScanResult()))
+            .count();
         scanVirusScanVoSum.put("fail", (int) failCount);
 
         return scanVirusScanVoSum;
@@ -504,10 +514,8 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     @Transactional(rollbackFor = Exception.class)
     public DataResult<Integer> updateFieldItemsReview(String userId, String projectId, ReleaseFieldItemsReviewDTO dto) {
         ReleaseFieldItemsReviewEntity fieldItemsReviewEntity = releaseFieldItemReviewDao.selectOne(
-                new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>()
-                        .eq(ReleaseFieldItemsReviewEntity::getId, dto.getId())
-                        .eq(ReleaseFieldItemsReviewEntity::getProjectId, projectId)
-        );
+            new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>().eq(ReleaseFieldItemsReviewEntity::getId,
+                dto.getId()).eq(ReleaseFieldItemsReviewEntity::getProjectId, projectId));
         if (fieldItemsReviewEntity == null) {
             return DataResult.failureMessage("评审项不存在");
         }
@@ -517,9 +525,9 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         if (fieldItemsReviewEntity.getItemStatus() != 0) {
             return DataResult.failureMessage("该评审项已评审，请勿重复操作");
         }
-        ReleaseReviewEntity releaseReviewEntity = releaseReviewDao
-            .selectOne(new LambdaUpdateWrapper<ReleaseReviewEntity>()
-                .eq(ReleaseReviewEntity::getId, fieldItemsReviewEntity.getReviewId())
+        ReleaseReviewEntity releaseReviewEntity = releaseReviewDao.selectOne(
+            new LambdaUpdateWrapper<ReleaseReviewEntity>().eq(ReleaseReviewEntity::getId,
+                    fieldItemsReviewEntity.getReviewId())
                 .eq(ReleaseReviewEntity::getProjectId, fieldItemsReviewEntity.getProjectId()));
         if (releaseReviewEntity.getReviewStatus() != ReleaseStatus.IN_REVIEW.code) {
             return DataResult.failureMessage("该评审单不在评审状态，请确认");
@@ -531,13 +539,12 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
         // 查询当前评审单下的所有有效评审项
         List<ReleaseFieldItemsReviewEntity> fieldItemsReviewEntityList = releaseFieldItemReviewDao.selectList(
-                new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>()
-                        .eq(ReleaseFieldItemsReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
-                        .eq(ReleaseFieldItemsReviewEntity::getReviewId, fieldItemsReviewEntity.getReviewId())
-        );
+            new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>().eq(ReleaseFieldItemsReviewEntity::getDelFlag,
+                    DelFlagEnum.NO.getCode())
+                .eq(ReleaseFieldItemsReviewEntity::getReviewId, fieldItemsReviewEntity.getReviewId()));
         Set<Integer> itemStatusSet = fieldItemsReviewEntityList.stream()
-                .map(ReleaseFieldItemsReviewEntity::getItemStatus)
-                .collect(Collectors.toSet());
+            .map(ReleaseFieldItemsReviewEntity::getItemStatus)
+            .collect(Collectors.toSet());
         int releaseReviewStatus = ExecuteStatusEnum.calculateStatus(itemStatusSet);
 
         releaseReviewEntity.setReleaseReviewStatus(releaseReviewStatus);
@@ -588,12 +595,9 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
      */
     @Override
     public DataResult<Integer> updateReviewTag(String userId, String projectId, Integer reviewId, String reviewTag) {
-        releaseReviewDao.update(
-                new LambdaUpdateWrapper<ReleaseReviewEntity>()
-                        .eq(ReleaseReviewEntity::getId, reviewId)
-                        .eq(ReleaseReviewEntity::getProjectId, projectId)
-                        .set(ReleaseReviewEntity::getReviewTag, reviewTag)
-        );
+        releaseReviewDao.update(new LambdaUpdateWrapper<ReleaseReviewEntity>().eq(ReleaseReviewEntity::getId, reviewId)
+            .eq(ReleaseReviewEntity::getProjectId, projectId)
+            .set(ReleaseReviewEntity::getReviewTag, reviewTag));
         return DataResult.successData(reviewId);
     }
 

@@ -14,5 +14,5 @@ public interface ReleaseSoftwareBuildDataService {
      * @param reviewId 评审单ID
      * @return DataResult
      */
-    DataResult<Void> refreshReleaseSoftwareBuildData(Integer reviewId);
+    void refreshReleaseSoftwareBuildData(Integer reviewId);
 }

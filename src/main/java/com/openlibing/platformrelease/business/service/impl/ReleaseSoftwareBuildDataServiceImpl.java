@@ -3,7 +3,6 @@ package com.openlibing.platformrelease.business.service.impl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.obs.services.ObsClient;
-import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseSoftwareBuildDataEntity;
@@ -60,31 +59,31 @@ public class ReleaseSoftwareBuildDataServiceImpl implements ReleaseSoftwareBuild
      */
     @SneakyThrows
     @Override
-    public DataResult<Void> refreshReleaseSoftwareBuildData(Integer reviewId) {
+    public void refreshReleaseSoftwareBuildData(Integer reviewId) {
         if (Objects.isNull(reviewId)) {
-            return DataResult.failureMessage("评审单ID不能为空");
+            throw new BusinessException("评审单ID不能为空", 400);
         }
         // 查询发布评审单
         ReleaseReviewEntity reviewEntity = releaseReviewDao.selectById(reviewId);
         if (Objects.isNull(reviewEntity)) {
-            return DataResult.failureMessage("未查询到发布评审单信息");
+            throw new BusinessException("未查询到发布评审单信息", 400);
         }
         // 查询发布评审病毒扫描详情表
         List<ReleaseReviewVirusScanVo> list = releaseReviewVirusScanDao.querySoftwareListByReviewId(reviewId);
         if (CollectionUtils.isEmpty(list)) {
-            return DataResult.failureMessage("未查询到发布评审病毒扫描详情信息");
+            throw new BusinessException("未查询到发布评审病毒扫描详情信息", 400);
         }
         // 解析obs桶相关信息
         HwProjectInfoVo hwProjectInfoVo = releaseReviewDao.queryHwProjectInfoVo(reviewEntity.getProjectId());
         if (hwProjectInfoVo == null || hwProjectInfoVo.getAk() == null || hwProjectInfoVo.getSk() == null) {
-            return DataResult.failureMessage("未获取到相关的华为云账号信息");
+            throw new BusinessException("未获取到相关的华为云账号信息", 400);
         }
         String accessKey = SecurityUtil.decrypt(hwProjectInfoVo.getAk(), part1);
         String securityKey = SecurityUtil.decrypt(hwProjectInfoVo.getSk(), part1);
         String endpoint = reviewEntity.getObsEndpoint();
         String bucketName = reviewEntity.getObsBucketName();
         if (endpoint == null || bucketName == null) {
-            return DataResult.failureMessage("未获取到obs终端节点和桶名称");
+            throw new BusinessException("未获取到obs终端节点和桶名称", 400);
         }
         // 解析构建json文件内容
         List<ReleaseSoftwareBuildDataEntity> releaseSoftwareBuildDataEntities = getJsonFileContent(list, accessKey,
@@ -104,7 +103,6 @@ public class ReleaseSoftwareBuildDataServiceImpl implements ReleaseSoftwareBuild
                 throw new BusinessException("刷新流水线出包附带文本信息失败", 500);
             }
         }
-        return DataResult.success();
     }
 
     /**
@@ -117,12 +115,14 @@ public class ReleaseSoftwareBuildDataServiceImpl implements ReleaseSoftwareBuild
      * @param bucketName obs桶名称
      * @return ReleaseSoftwareBuildDataEntity
      */
+    @SneakyThrows
     private List<ReleaseSoftwareBuildDataEntity> getJsonFileContent(List<ReleaseReviewVirusScanVo> list,
         String accessKey, String securityKey, String endpoint, String bucketName) {
         List<ReleaseSoftwareBuildDataEntity> releaseSoftwareBuildDataEntities = new ArrayList<>();
         try (ObsClient obsClient = new ObsClient(accessKey, securityKey, endpoint)) {
             // 解析构建的json文件
             for (ReleaseReviewVirusScanVo reviewVirusScanVo : list) {
+                List<ReleaseSoftwareBuildDataEntity> lists = new ArrayList<>();
                 int reviewId = reviewVirusScanVo.getReviewId(); // 评审单ID
                 // 读取json文件
                 String fileName = reviewVirusScanVo.getFileName();
@@ -158,12 +158,17 @@ public class ReleaseSoftwareBuildDataServiceImpl implements ReleaseSoftwareBuild
                             Objects.toString(repoInfoMap.get("repoBranch"), ""));
                         releaseSoftwareBuildDataEntity.setCommitId(Objects.toString(repoInfoMap.get("commitId"), ""));
                         releaseSoftwareBuildDataEntity.setBuildTime(buildTime);
-                        releaseSoftwareBuildDataEntities.add(releaseSoftwareBuildDataEntity);
+                        lists.add(releaseSoftwareBuildDataEntity);
                     }
                 }
+                if (CollectionUtils.isEmpty(lists)) {
+                    throw new BusinessException("解析构建json文件异常", 400);
+                }
+                releaseSoftwareBuildDataEntities.addAll(lists);
             }
         } catch (Exception e) {
             logger.error("----- get release software build data error:{} -----", e.getMessage());
+            throw new BusinessException("解析构建json异常", 400);
         }
         return releaseSoftwareBuildDataEntities;
     }
