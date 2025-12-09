@@ -1,6 +1,8 @@
-package com.openlibing.platformrelease.business.service;
+/*
+ * Copyright (c) Huawei Technologies Co., Ltd. 2012-2020. All rights reserved.
+ */
 
-import com.openlibing.common.pojo.response.DataResult;
+package com.openlibing.platformrelease.business.service;
 
 /**
  * Description: 软件包构建json文件解析

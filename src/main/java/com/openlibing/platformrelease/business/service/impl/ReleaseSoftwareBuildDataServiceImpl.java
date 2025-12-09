@@ -1,3 +1,7 @@
+/*
+ * Copyright (c) Huawei Technologies Co., Ltd. 2012-2020. All rights reserved.
+ */
+
 package com.openlibing.platformrelease.business.service.impl;
 
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -93,14 +97,14 @@ public class ReleaseSoftwareBuildDataServiceImpl implements ReleaseSoftwareBuild
         if (count > 0) {
             long deleteCount = releaseSoftwareBuildDataDao.deleteByReviewId(reviewId);
             if (deleteCount != count) {
-                throw new BusinessException("刷新流水线出包附带文本信息失败", 500);
+                throw new BusinessException("刷新流水线出包附带文本信息失败", 400);
             }
         }
         // 新增最新的数据
         if (CollectionUtils.isNotEmpty(releaseSoftwareBuildDataEntities)) {
             long insertCount = releaseSoftwareBuildDataDao.insertBatch(releaseSoftwareBuildDataEntities);
             if (insertCount != releaseSoftwareBuildDataEntities.size()) {
-                throw new BusinessException("刷新流水线出包附带文本信息失败", 500);
+                throw new BusinessException("刷新流水线出包附带文本信息失败", 400);
             }
         }
     }
