@@ -22,6 +22,8 @@ public class ReviewPageQuery extends BasePageReqVO {
 
     private LocalDate createTimeEnd;
 
+    private String userId;
+
     /**
      * 在 createTimeEnd 上加一天
      */

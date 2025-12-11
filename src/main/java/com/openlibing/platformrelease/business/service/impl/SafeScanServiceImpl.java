@@ -5,9 +5,11 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewVirusScanEntity;
+import com.openlibing.platformrelease.business.entity.base.ReleaseSoftwareBuildDataEntity;
 import com.openlibing.platformrelease.business.enums.ExecuteStatusEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
+import com.openlibing.platformrelease.business.mapper.base.ReleaseSoftwareBuildDataDao;
 import com.openlibing.platformrelease.business.service.SafeScanService;
 import com.openlibing.platformrelease.business.service.SoftwareDownloadService;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
@@ -16,6 +18,8 @@ import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
 import com.openlibing.platformrelease.common.job.AutoReviewJobs;
 import com.openlibing.platformrelease.common.utils.ExecCmdUtil;
 import com.openlibing.platformrelease.common.utils.LinuxCommandInjectCheck;
+import com.openlibing.platformrelease.common.utils.Sha256Utils;
+
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
@@ -26,6 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.File;
 import java.io.IOException;
+import java.security.NoSuchAlgorithmException;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -50,6 +56,8 @@ public class SafeScanServiceImpl implements SafeScanService {
 
     @Autowired
     private AutoReviewJobs autoReviewJobs;
+    @Autowired
+    private ReleaseSoftwareBuildDataDao releaseSoftwareBuildDataDao;
 
     public static final String LOCAL_FOLDER = "/opt/app/openlibing/scan/";
 
@@ -118,23 +126,44 @@ public class SafeScanServiceImpl implements SafeScanService {
             Map<String, ReleaseReviewVirusScanVo> releaseReviewVirusScanVosMapOld = releaseReviewVirusScanDao
                 .querySoftwareListByReviewId(reviewEntity.getId())
                 .stream().collect(Collectors.toMap(ReleaseReviewVirusScanVo::getFileName, Function.identity()));
+
+            // 提前查出列表，防止在循环中频繁请求数据
+            List<ReleaseSoftwareBuildDataEntity> buildDataEntities
+                = releaseSoftwareBuildDataDao.queryByReviewId(reviewEntity.getId());
+            HashMap<String, String> fileNameToSha256Sum = new HashMap<>();
+            for (ReleaseSoftwareBuildDataEntity buildDataEntity : buildDataEntities) {
+                fileNameToSha256Sum.put(buildDataEntity.getFileName(), buildDataEntity.getSha256Sum());
+            }
             for (String downloadUrl : downloadUrlList) {
                 // Linux命令注入校验
                 if (!LinuxCommandInjectCheck.checkCommand(downloadUrl)) {
                     throw new BusinessException("command check fail", 400);
                 }
+                // 验证完整性,将完整性结果存入表
+                File file = new File(downloadUrl);
+                String fileName = file.getName();
+                String fileSha256 = "";
+                try {
+                    fileSha256 = Sha256Utils.generateFileSha256(file);
+                } catch (NoSuchAlgorithmException | IOException e) {
+                    log.error("文件{} sha256 sum失败", downloadUrl);
+                }
+                String expectedSha256 = fileNameToSha256Sum.get(fileName);
+                boolean integrityCheck = expectedSha256.equalsIgnoreCase(fileSha256);
+
                 String scanDetails = ExecCmdUtil.executeCmd("clamscan " + downloadUrl);
                 String scanResult = (StringUtils.isBlank(scanDetails) || !scanDetails.contains(": OK")) ? "fail" : "success";
                 String cleanedScanDetails = (scanDetails != null) ? scanDetails.replace(localFolder, "") : "";
 
-                String fileName = downloadUrl.substring(downloadUrl.lastIndexOf('/') + 1);
                 Integer releaseReviewVirusScanId = releaseReviewVirusScanVosMapOld.get(fileName) != null
                     ? releaseReviewVirusScanVosMapOld.get(fileName).getId() : null;
 
                 releaseReviewVirusScanDao.update(new LambdaUpdateWrapper<ReleaseReviewVirusScanEntity>()
                         .eq(ReleaseReviewVirusScanEntity::getId, releaseReviewVirusScanId)
                         .set(ReleaseReviewVirusScanEntity::getScanDetails, cleanedScanDetails)
-                        .set(ReleaseReviewVirusScanEntity::getScanResult, scanResult));
+                        .set(ReleaseReviewVirusScanEntity::getScanResult, scanResult)
+                        .set(ReleaseReviewVirusScanEntity::getIntegrityCheck, integrityCheck)
+                        .set(ReleaseReviewVirusScanEntity::getSha256Sum, fileSha256));
             }
             // 更新病毒扫描状态为执行成功
             releaseReviewDao.update(
