@@ -208,6 +208,13 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             ReleaseTemplateEntity templateEntity = releaseTemplateDao.selectOne(
                 new LambdaQueryWrapper<ReleaseTemplateEntity>().eq(ReleaseTemplateEntity::getId, dto.getTemplateId())
                     .eq(ReleaseTemplateEntity::getProjectId, projectId));
+
+            // 提交评审的时候选择线下评审直接将状态设置为签发中
+            if (ReleaseStatus.IN_REVIEW.value.equals(dto.getOperation())) {
+                if (dto.getHaveReview() != null && dto.getHaveReview() == 2) {
+                    reviewEntity.setReviewStatus(ReleaseStatus.IN_SIGNED.code);
+                }
+            }
             // 新增发布评审单
             externalInterfaceServiceImpl.insertReviewEntity(reviewEntity, templateEntity);
 
@@ -224,12 +231,6 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             if (dto.getHaveReview() != null && dto.getHaveReview() == 1 && dto.getFieldItemList() != null) {
                 // 非自动评审
                 this.insertReviewFiledItem(reviewEntity, dto.getFieldItemList());
-            }
-            if (ReleaseStatus.IN_REVIEW.value.equals(dto.getOperation())) {
-                if (dto.getHaveReview() != null && dto.getHaveReview() == 2) {
-                    // 提交评审的时候选择线下评审直接将状态设置为签发中
-                    reviewEntity.setReviewStatus(ReleaseStatus.IN_SIGNED.code);
-                }
             }
 
             // 处理软件包相关操作
