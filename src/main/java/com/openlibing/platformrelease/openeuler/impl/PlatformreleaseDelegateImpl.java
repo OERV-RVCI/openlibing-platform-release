@@ -5,6 +5,7 @@ import com.alibaba.fastjson2.JSONObject;
 import com.alibaba.fastjson2.TypeReference;
 import com.google.common.collect.Lists;
 import com.google.gson.Gson;
+import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.platformrelease.common.aop.headertoken.HeaderTokenApi;
 import com.openlibing.platformrelease.common.aop.ratelimiter.RequestLimiter;
 import com.openlibing.platformrelease.common.exception.BusinessException;
@@ -108,6 +109,18 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
 
     @Autowired
     private ApplicationContext applicationContext;
+
+    @Value("${openeuler.release.update.platform}")
+    private String updatePlatform;
+
+    @Value("${openlibing.ci.gitcode.token}")
+    private String openlibingCIGitCodeToken;
+
+    @Value("${openlibing.bot.gitee.token}")
+    private String openlibingBotGiteeToken;
+
+    @Value("${security.part1}")
+    private String part1;
 
     /**
      * update发布流程-收集CVE
@@ -519,13 +532,24 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId(reviewInfo.getProjectId());
                 String publicityIssueOwner = publishConfig.getPublicityIssueOwner();
                 String publicityIssueRepo = publishConfig.getPublicityIssueRepo();
-                String accessToken = GitPlatformUtil.getGitPlatformToken(null, reviewInfo.getProjectId(), SundryConstantName.OPEN_EULER_GIT_PLATFORM);
-                String url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
+
+                String accessToken = null;
+                String url = null;
+                Map<String, Object> requestBodyMap = new HashMap<>();
+                if (SundryConstantName.GITEE_KEY.equals(updatePlatform)) {
+                    accessToken = SecurityUtil.decrypt(openlibingBotGiteeToken, part1);
+                    requestBodyMap.put("access_token", accessToken);
+                    requestBodyMap.put("labels", "sig/sig-release-mana");
+                    url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.GITEE_KEY)
                         + "api/v5/repos/" + publicityIssueOwner + "/issues/"
                         + issueNumber;
-                // 请求参数
-                Map<String, Object> requestBodyMap = new HashMap<>();
-                requestBodyMap.put("access_token", accessToken);
+                } else {
+                    accessToken = SecurityUtil.decrypt(openlibingCIGitCodeToken, part1);
+                    url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.GITCODE_KEY)
+                        + "api/v5/repos/" + publicityIssueOwner + "/issues/"
+                        + issueNumber + "?access_token=" + accessToken;
+                }
+
                 requestBodyMap.put("repo", publicityIssueRepo);
                 StringBuilder body = new StringBuilder();
                 body.append(publishreviewDelegateImpl.getVersionTarget(reviewInfo.getVersionNum()))
@@ -2340,7 +2364,9 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
 
     }
 
-    //关闭公示链接Issue
+    /**
+     * 关闭公示链接
+     */
     public void closeIssue(ReviewInfoModel reviewInfo) {
         try {
             String publicityIssueAddress = reviewInfo.getPublicityIssueAddress();
@@ -2353,15 +2379,25 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId(reviewInfo.getProjectId());
             String publicityIssueOwner = publishConfig.getPublicityIssueOwner();
             String publicityIssueRepo = publishConfig.getPublicityIssueRepo();
-            String accessToken = GitPlatformUtil.getGitPlatformToken(null, reviewInfo.getProjectId(), SundryConstantName.OPEN_EULER_GIT_PLATFORM);
-            String url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
+
+            String accessToken = null;
+            String url = null;
+            Map<String, Object> requestBodyMap = new HashMap<>();
+            if (SundryConstantName.GITEE_KEY.equals(updatePlatform)) {
+                accessToken = SecurityUtil.decrypt(openlibingBotGiteeToken, part1);
+                requestBodyMap.put("access_token", accessToken);
+                requestBodyMap.put("state", "closed");
+                url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.GITEE_KEY)
                     + "api/v5/repos/" + publicityIssueOwner + "/issues/"
                     + issueNumber;
-            // 请求参数
-            Map<String, Object> requestBodyMap = new HashMap<>();
-            requestBodyMap.put("access_token", accessToken);
+            } else {
+                accessToken = SecurityUtil.decrypt(openlibingCIGitCodeToken, part1);
+                url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.GITCODE_KEY)
+                    + "api/v5/repos/" + publicityIssueOwner + "/issues/"
+                    + issueNumber + "?access_token=" + accessToken;
+                requestBodyMap.put("state", "close");
+            }
             requestBodyMap.put("repo", publicityIssueRepo);
-            requestBodyMap.put("state", "closed");
             String requestBodyString = JSON.toJSONString(requestBodyMap);
             Response response = HttpRequestUtil.patchResponse(url, requestBodyString);
             if (response.code() != 200) {
