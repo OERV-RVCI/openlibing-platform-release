@@ -24,6 +24,7 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -128,12 +129,8 @@ public class SafeScanServiceImpl implements SafeScanService {
                 .stream().collect(Collectors.toMap(ReleaseReviewVirusScanVo::getFileName, Function.identity()));
 
             // 提前查出列表，防止在循环中频繁请求数据
-            List<ReleaseSoftwareBuildDataEntity> buildDataEntities
-                = releaseSoftwareBuildDataDao.queryByReviewId(reviewEntity.getId());
-            HashMap<String, String> fileNameToSha256Sum = new HashMap<>();
-            for (ReleaseSoftwareBuildDataEntity buildDataEntity : buildDataEntities) {
-                fileNameToSha256Sum.put(buildDataEntity.getFileName(), buildDataEntity.getSha256Sum());
-            }
+            HashMap<String, String> fileNameToSha256Sum = getFileSha256SumFromBuildInfo(reviewEntity);
+
             for (String downloadUrl : downloadUrlList) {
                 // Linux命令注入校验
                 if (!LinuxCommandInjectCheck.checkCommand(downloadUrl)) {
@@ -141,29 +138,21 @@ public class SafeScanServiceImpl implements SafeScanService {
                 }
                 // 验证完整性,将完整性结果存入表
                 File file = new File(downloadUrl);
-                String fileName = file.getName();
-                String fileSha256 = "";
-                try {
-                    fileSha256 = Sha256Utils.generateFileSha256(file);
-                } catch (NoSuchAlgorithmException | IOException e) {
-                    log.error("文件{} sha256 sum失败", downloadUrl);
-                }
-                String expectedSha256 = fileNameToSha256Sum.get(fileName);
-                boolean integrityCheck = expectedSha256.equalsIgnoreCase(fileSha256);
+                sha256Verify result = getSha256Verify(file, fileNameToSha256Sum);
 
                 String scanDetails = ExecCmdUtil.executeCmd("clamscan " + downloadUrl);
                 String scanResult = (StringUtils.isBlank(scanDetails) || !scanDetails.contains(": OK")) ? "fail" : "success";
                 String cleanedScanDetails = (scanDetails != null) ? scanDetails.replace(localFolder, "") : "";
 
-                Integer releaseReviewVirusScanId = releaseReviewVirusScanVosMapOld.get(fileName) != null
-                    ? releaseReviewVirusScanVosMapOld.get(fileName).getId() : null;
+                Integer releaseReviewVirusScanId = releaseReviewVirusScanVosMapOld.get(file.getName()) != null
+                    ? releaseReviewVirusScanVosMapOld.get(file.getName()).getId() : null;
 
                 releaseReviewVirusScanDao.update(new LambdaUpdateWrapper<ReleaseReviewVirusScanEntity>()
                         .eq(ReleaseReviewVirusScanEntity::getId, releaseReviewVirusScanId)
                         .set(ReleaseReviewVirusScanEntity::getScanDetails, cleanedScanDetails)
                         .set(ReleaseReviewVirusScanEntity::getScanResult, scanResult)
-                        .set(ReleaseReviewVirusScanEntity::getIntegrityCheck, integrityCheck)
-                        .set(ReleaseReviewVirusScanEntity::getSha256Sum, fileSha256));
+                        .set(ReleaseReviewVirusScanEntity::getIntegrityCheck, result.integrityCheck())
+                        .set(ReleaseReviewVirusScanEntity::getSha256Sum, result.fileSha256()));
             }
             // 更新病毒扫描状态为执行成功
             releaseReviewDao.update(
@@ -187,6 +176,46 @@ public class SafeScanServiceImpl implements SafeScanService {
             cleanUpTempFiles(localFolder);
         }
     }
+
+    @NotNull
+    private HashMap<String, String> getFileSha256SumFromBuildInfo(ReleaseReviewEntity reviewEntity) {
+        HashMap<String, String> fileNameToSha256Sum = new HashMap<>();
+        // 华为云桶下载和选择社区/Pypi发布进行校验sha256值
+        if (reviewEntity.getSoftwareDownloadType() != null && reviewEntity.getSoftwareDownloadType() == 1
+            && reviewEntity.getReleaseMethod() != null && reviewEntity.getReleaseMethod() > 1) {
+            List<ReleaseSoftwareBuildDataEntity> buildDataEntities
+                = releaseSoftwareBuildDataDao.queryByReviewId(reviewEntity.getId());
+            if (!CollectionUtils.isEmpty(buildDataEntities)) {
+                for (ReleaseSoftwareBuildDataEntity buildDataEntity : buildDataEntities) {
+                    fileNameToSha256Sum.put(buildDataEntity.getFileName(), buildDataEntity.getSha256Sum());
+                }
+            }
+            fileNameToSha256Sum.put("sha256Verify", "true");
+        }
+        return fileNameToSha256Sum;
+    }
+
+    @NotNull
+    private static sha256Verify getSha256Verify(File file,
+        HashMap<String, String> fileNameToSha256Sum) {
+        String fileSha256 = "";
+        try {
+            fileSha256 = Sha256Utils.generateFileSha256(file);
+        } catch (NoSuchAlgorithmException | IOException e) {
+            log.error("文件{} sha256 sum失败", file.getPath());
+        }
+        sha256Verify result = null;
+        if ("true".equals(fileNameToSha256Sum.get("sha256Verify"))) {
+            String expectedSha256 = fileNameToSha256Sum.get(file.getName());
+            boolean integrityCheck = expectedSha256.equalsIgnoreCase(fileSha256);
+            result = new sha256Verify(fileSha256, integrityCheck ? "Success" : "Failed");
+        } else {
+            result = new sha256Verify(fileSha256, "NotVerified");
+        }
+        return result;
+    }
+
+    private record sha256Verify(String fileSha256, String integrityCheck) { }
 
     /**
      * 清理临时文件
