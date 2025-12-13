@@ -16,6 +16,7 @@ import com.openlibing.platformrelease.business.mapper.base.ReleaseSoftwareBuildD
 import com.openlibing.platformrelease.business.service.ReleaseSoftwareBuildDataService;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
 import com.openlibing.platformrelease.business.vo.config.HwProjectInfoVo;
+import com.openlibing.platformrelease.common.constants.NumberConstant;
 import com.openlibing.platformrelease.common.exception.BusinessException;
 
 import jakarta.annotation.Resource;
@@ -71,6 +72,23 @@ public class ReleaseSoftwareBuildDataServiceImpl implements ReleaseSoftwareBuild
         ReleaseReviewEntity reviewEntity = releaseReviewDao.selectById(reviewId);
         if (Objects.isNull(reviewEntity)) {
             throw new BusinessException("未查询到发布评审单信息", 400);
+        }
+        // 软件包下载途径非华为云OBS
+        if (Objects.isNull(reviewEntity.getSoftwareDownloadType())) {
+            return;
+        }
+        // 1-华为云OBS
+        if (!NumberConstant.INTEGER_ONE.equals(reviewEntity.getSoftwareDownloadType())) {
+            return;
+        }
+        // 发布方式非代码仓发行版或pypi仓库
+        if (Objects.isNull(reviewEntity.getReleaseMethod())) {
+            return;
+        }
+        // 2-代码仓发行版  3-pypi仓库
+        if (!NumberConstant.INTEGER_TWO.equals(reviewEntity.getReleaseMethod())
+            && !NumberConstant.INTEGER_THREE.equals(reviewEntity.getReleaseMethod())) {
+            return;
         }
         // 查询发布评审病毒扫描详情表
         List<ReleaseReviewVirusScanVo> list = releaseReviewVirusScanDao.querySoftwareListByReviewId(reviewId);
