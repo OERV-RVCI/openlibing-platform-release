@@ -153,10 +153,10 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
     @Override
     public MultiResponse addCveOrBugfix(String userId, String operateType, String reviewId, String issuePr, String issueId) {
         try {
-            // ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
-            // if (!userId.equals(reviewInfo.getCreatorId())) {
-            //     return new MultiResponse().code(400).message("Modification failed, no permission");
-            // }
+            ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
+            if (!userId.equals(reviewInfo.getCreatorId())) {
+                return new MultiResponse().code(400).message("Modification failed, no permission");
+            }
             List<String> issueIdList = Arrays.stream(issueId.split(","))
                     .toList();
             List<CveAndBugfixModel> cveAndBugfixModelList = new ArrayList<>();
@@ -166,7 +166,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                     continue;
                 }
                 String issueUrlString = issueIdString;
-                String issueIdNew = issueId.split("//")[1].split("/")[3];
+                String issueIdNew = issueId.split("//")[1].split("/")[4];
                 String issueUrlStringNew = issueUrlString.replace("gitcode.com", "api.gitcode.com/api/v5/repos");
                 String accessToken = SecurityUtil.decrypt(openlibingCIGitCodeToken, part1);
                 String url = issueUrlStringNew + "?access_token=" + accessToken;
