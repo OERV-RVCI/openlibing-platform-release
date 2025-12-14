@@ -499,8 +499,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 CveAndBugfixModel cveAndBugfixModel = openEulerJenkinsOperation.queryCveOrBugfixGitcode(issueUrlString,
                     reviewId);
                 String issueIdString = issueUrlString.split("//")[1].split("/")[3];
-                String issueUrlStringNew = issueUrlString;
-                issueUrlStringNew.replace("gitcode.com", "api.gitcode.com/api/v5/repos");
+                String issueUrlStringNew = issueUrlString.replace("gitcode.com", "api.gitcode.com/api/v5/repos");
                 String url = issueUrlStringNew + "?access_token=" + accessToken;
                 Response response = HttpRequestUtil.getResponse(url);
                 switch (response.code()) {
@@ -859,8 +858,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
 
                     String issueUrlString = cveAndBugfixModel.getIssueUrl();
                     String issueId = cveAndBugfixModel.getIssueId();
-                    String issueUrlStringNew = issueUrlString;
-                    issueUrlStringNew.replace("gitcode.com", "api.gitcode.com/api/v5/repos");
+                    String issueUrlStringNew = issueUrlString.replace("gitcode.com", "api.gitcode.com/api/v5/repos");
                     String accessToken = SecurityUtil.decrypt(openlibingCIGitCodeToken, part1);
                     String url = issueUrlStringNew + "?access_token=" + accessToken;
                     Response response = HttpRequestUtil.getResponse(url);
