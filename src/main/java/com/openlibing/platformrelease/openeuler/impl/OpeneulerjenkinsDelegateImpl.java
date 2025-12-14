@@ -7,6 +7,7 @@ import com.alibaba.fastjson2.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
+import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.utils.*;
 import com.openlibing.platformrelease.openeuler.delegate.OpeneulerjenkinsDelegate;
@@ -91,6 +92,19 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
     private String archiveInfo;
 
 
+    @Value("${openeuler.release.update.platform}")
+    private String updatePlatform;
+
+    @Value("${openlibing.ci.gitcode.token}")
+    private String openlibingCIGitCodeToken;
+
+    @Value("${openlibing.bot.gitee.token}")
+    private String openlibingBotGiteeToken;
+
+    @Value("${security.part1}")
+    private String part1;
+
+
     /**
      * update发布流程-定时查询cve列表
      *
@@ -147,15 +161,21 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                     .toList();
             List<CveAndBugfixModel> cveAndBugfixModelList = new ArrayList<>();
             for (String issueIdString : issueIdList) {
-                CveAndBugfixModel cveAndBugfixModel = openEulerJenkinsOperation.queryCveOrBugfix(issueIdString, reviewId);
+                CveAndBugfixModel cveAndBugfixModel = openEulerJenkinsOperation.queryCveOrBugfixGitcode(issueIdString, reviewId);
                 if (Objects.nonNull(cveAndBugfixModel)) {
                     continue;
                 }
-                String url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
-                        + "api/v5/enterprises/open_euler/issues/{number}";
-                url = url.replace("{number}", issueIdString);
-                String accessToken = GitPlatformUtil.getGitPlatformToken(null, reviewInfo.getProjectId(), SundryConstantName.OPEN_EULER_GIT_PLATFORM);
-                url += "?access_token=" + accessToken;
+                String issueUrlString = issueIdString;
+                String issueIdNew = cveAndBugfixModel.getIssueId();
+                String issueUrlStringNew = issueUrlString;
+                issueUrlStringNew.replace("gitcode.com", "api.gitcode.com/api/v5/repos");
+                String accessToken = SecurityUtil.decrypt(openlibingCIGitCodeToken, part1);
+                String url = issueUrlStringNew + "?access_token=" + accessToken;
+                // String url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
+                //         + "api/v5/enterprises/open_euler/issues/{number}";
+                // url = url.replace("{number}", issueIdString);
+                // String accessToken = GitPlatformUtil.getGitPlatformToken(null, reviewInfo.getProjectId(), SundryConstantName.OPEN_EULER_GIT_PLATFORM);
+                // url += "?access_token=" + accessToken;
                 Response response = HttpRequestUtil.getResponse(url);
                 switch (response.code()) {
                     case (404):
@@ -175,7 +195,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                 }
                 Map<String, Object> resultMap = JSONObject.parseObject(responseStr, HashMap.class);
                 ReviewInfoModel info = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
-                CveAndBugfixModel model = getCveOrBugfixInfo(issueIdString, issuePr, reviewId, resultMap, "手动添加", info.getVersionNum(), null);
+                CveAndBugfixModel model = getCveOrBugfixInfo(issueIdNew, issuePr, reviewId, resultMap, "手动添加", info.getVersionNum(), null);
                 cveAndBugfixModelList.add(model);
             }
             if (!CollectionUtils.isEmpty(cveAndBugfixModelList)) {
@@ -334,6 +354,13 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
         return model;
     }
 
+
+    /**
+     * 获取CVE产品包列表
+     *
+     * @param body
+     * @return
+     */
     public Map<String, String> getVersionImpactMap(String body) {
         Map<String, String> versionImpactMap = new LinkedHashMap<>();
         try {
@@ -409,23 +436,34 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
         return failMsg;
     }
 
+    /**
+     * 查询是否加入PR
+     *
+     * @param versionNumSub
+     * @param issueId
+     * @param repo
+     * @param projectName
+     * @return
+     */
     public String queryIsJoinPr(String versionNumSub, String issueId, String repo, String projectName) {
         String failMsg = null;
         try {
             String url;
-            if (SundryConstantName.GITEE_KEY.equals(SundryConstantName.OPEN_EULER_GIT_PLATFORM)) {
+            String accessToken;
+            if (SundryConstantName.GITEE_KEY.equals(updatePlatform)) {
                 url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
                         + "api/v5/repos/src-openeuler/issues/{number}/pull_requests?repo={repo}";
-            } else if (SundryConstantName.GITCODE_KEY.equals(SundryConstantName.OPEN_EULER_GIT_PLATFORM)) {
+                accessToken = SecurityUtil.decrypt(openlibingBotGiteeToken, part1);
+            } else if (SundryConstantName.GITCODE_KEY.equals(updatePlatform)) {
                 url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
                         + "api/v5/repos/src-openeuler/{repo}/issues/{number}/pull_requests";
+                accessToken = SecurityUtil.decrypt(openlibingCIGitCodeToken, part1);
             } else {
                 throw new BusinessException("Unsupported git platform", 400);
             }
 
             url = url.replace("{number}", issueId);
             url = url.replace("{repo}", repo);
-            String accessToken = GitPlatformUtil.getGitPlatformToken(null, projectName, SundryConstantName.OPEN_EULER_GIT_PLATFORM);
             url += "?access_token=" + accessToken;
             Response response = HttpRequestUtil.getResponse(url);
             if (response.body() == null) {

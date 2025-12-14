@@ -166,8 +166,39 @@ public class OpenEulerJenkinsOperation {
             PublishReviewCollectionName.CVE_AND_BUGFIXES);
     }
 
+    /**
+     * 根据issueId和reviewId查询单个cve/bugfix
+     *
+     * @param issueUrl  issueId
+     * @param reviewId reviewId
+     * @return CveAndBugfixModel
+     */
+    public CveAndBugfixModel queryCveOrBugfixGitcode(String issueUrl, String reviewId) {
+        Criteria criteria = new Criteria();
+        criteria.and("issueUrl").is(issueUrl);
+        criteria.and("reviewId").is(reviewId);
+        criteria.and("isDelete").is(0);
+        return mongoTemplate.findOne(new Query(criteria), CveAndBugfixModel.class,
+            PublishReviewCollectionName.CVE_AND_BUGFIXES);
+    }
+
     public void updateFailMsgByIssueId(String issueId, String reviewId, String failMsg) {
         Query query = new Query(Criteria.where("reviewId").is(reviewId).and("issueId").is(issueId));
+        Update update = new Update();
+        update.set("failMsg", failMsg);
+        mongoTemplate.updateMulti(query, update, PublishReviewCollectionName.CVE_AND_BUGFIXES);
+    }
+
+
+    /**
+     * 根据issueUrl和reviewId查询单个cve/bugfix
+     *
+     * @param issueUrl  issueUrl
+     * @param reviewId reviewId
+     * @return CveAndBugfixModel
+     */
+    public void updateFailMsgByIssueUrlGitcode(String issueUrl, String reviewId, String failMsg) {
+        Query query = new Query(Criteria.where("reviewId").is(reviewId).and("issueUrl").is(issueUrl));
         Update update = new Update();
         update.set("failMsg", failMsg);
         mongoTemplate.updateMulti(query, update, PublishReviewCollectionName.CVE_AND_BUGFIXES);
@@ -180,8 +211,37 @@ public class OpenEulerJenkinsOperation {
         mongoTemplate.updateMulti(query, update, PublishReviewCollectionName.CVE_AND_BUGFIXES);
     }
 
+    /**
+     * 根据issueUrl和reviewId查询单个cve/bugfix
+     *
+     * @param issueUrl  issueUrl
+     * @param reviewId reviewId
+     * @return CveAndBugfixModel
+     */
+    public void updateIsGenerateNoticeByIssueUrlGitcode(String issueUrl, String reviewId, String isGenerateNotice) {
+        Query query = new Query(Criteria.where("reviewId").is(reviewId).and("issueUrl").is(issueUrl));
+        Update update = new Update();
+        update.set("isGenerateNotice", isGenerateNotice);
+        mongoTemplate.updateMulti(query, update, PublishReviewCollectionName.CVE_AND_BUGFIXES);
+    }
+
+
     public void updateScoreByIssueId(String issueId, String reviewId, String score) {
         Query query = new Query(Criteria.where("reviewId").is(reviewId).and("issueId").is(issueId));
+        Update update = new Update();
+        update.set("score", score);
+        mongoTemplate.updateMulti(query, update, PublishReviewCollectionName.CVE_AND_BUGFIXES);
+    }
+
+    /**
+     * 根据issueUrl和reviewId查询单个cve/bugfix
+     *
+     * @param issueUrl  issueUrl
+     * @param reviewId reviewId
+     * @return CveAndBugfixModel
+     */
+    public void updateScoreByIssueUrlGitcode(String issueUrl, String reviewId, String score) {
+        Query query = new Query(Criteria.where("reviewId").is(reviewId).and("issueUrl").is(issueUrl));
         Update update = new Update();
         update.set("score", score);
         mongoTemplate.updateMulti(query, update, PublishReviewCollectionName.CVE_AND_BUGFIXES);
@@ -194,6 +254,20 @@ public class OpenEulerJenkinsOperation {
         mongoTemplate.updateMulti(query, update, PublishReviewCollectionName.CVE_AND_BUGFIXES);
     }
 
+    /**
+     * 根据issueUrl和reviewId查询单个cve/bugfix
+     *
+     * @param issueUrl  issueUrl
+     * @param reviewId reviewId
+     * @return CveAndBugfixModel
+     */
+    public void updateScoreNumberByIssueUrlGitcode(String issueUrl, String reviewId, double scoreNumber) {
+        Query query = new Query(Criteria.where("reviewId").is(reviewId).and("issueUrl").is(issueUrl));
+        Update update = new Update();
+        update.set("scoreNumber", scoreNumber);
+        mongoTemplate.updateMulti(query, update, PublishReviewCollectionName.CVE_AND_BUGFIXES);
+    }
+
     public void updateSigNameByIssueId(String issueId, String reviewId, String sigName) {
         Query query = new Query(Criteria.where("reviewId").is(reviewId).and("issueId").is(issueId));
         Update update = new Update();
@@ -201,8 +275,36 @@ public class OpenEulerJenkinsOperation {
         mongoTemplate.updateMulti(query, update, PublishReviewCollectionName.CVE_AND_BUGFIXES);
     }
 
+    /**
+     * 根据issueUrl和reviewId查询单个cve/bugfix
+     *
+     * @param issueUrl  issueUrl
+     * @param reviewId reviewId
+     * @return CveAndBugfixModel
+     */
+    public void updateSigNameByIssueUrlGitcode(String issueUrl, String reviewId, String sigName) {
+        Query query = new Query(Criteria.where("reviewId").is(reviewId).and("issueUrl").is(issueUrl));
+        Update update = new Update();
+        update.set("sigName", sigName);
+        mongoTemplate.updateMulti(query, update, PublishReviewCollectionName.CVE_AND_BUGFIXES);
+    }
+
     public void updateStatusByIssueId(String issueId, String reviewId, String status) {
         Query query = new Query(Criteria.where("reviewId").is(reviewId).and("issueId").is(issueId));
+        Update update = new Update();
+        update.set("status", status);
+        mongoTemplate.updateMulti(query, update, PublishReviewCollectionName.CVE_AND_BUGFIXES);
+    }
+
+    /**
+     * 根据issueUrl和reviewId查询单个cve/bugfix
+     *
+     * @param issueUrl  issueUrl
+     * @param reviewId reviewId
+     * @return CveAndBugfixModel
+     */
+    public void updateStatusByIssueUrlGitcode(String issueUrl, String reviewId, String status) {
+        Query query = new Query(Criteria.where("reviewId").is(reviewId).and("issueUrl").is(issueUrl));
         Update update = new Update();
         update.set("status", status);
         mongoTemplate.updateMulti(query, update, PublishReviewCollectionName.CVE_AND_BUGFIXES);

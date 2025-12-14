@@ -70,6 +70,21 @@ public class SundryConstantName {
     public static final Pattern PR_FORMAT = Pattern.compile("gitee\\.com/([^/]+)/([^/]+)/[^/]+/([^/]+)");
 
     /**
+     * GITCODE PR链接格式正则表达式
+     */
+    public static final Pattern GITCODE_PR_FORMAT = Pattern.compile("gitcode\\.com/([^/]+)/([^/]+)/[^/]+/([^/]+)");
+
+    /**
+     * GITCODE ISSUE链接格式正则表达式
+     */
+    public static final Pattern GITCODE_ISSUE_FORMAT = Pattern.compile("https://gitcode\\.com/([\\w.-]+)/([\\w.-]+)/issues/(\\d+)");
+
+    /**
+     * ATOMGIT ISSUE链接格式正则表达式
+     */
+    public static final Pattern ATOMGIT_ISSUE_FORMAT = Pattern.compile("https://atomgit\\.com/([\\w.-]+)/([\\w.-]+)/issues/(\\d+)");
+
+    /**
      * 提取issue样式一
      */
     public static final Pattern ISSUE_STYLE_ONE =  Pattern.compile("#[A-Z0-9]+:");
@@ -102,6 +117,9 @@ public class SundryConstantName {
      */
     public static final Pattern CVE_FORMAT = Pattern.compile("^CVE-\\d{4}-\\d+$");
 
+    /**
+     * 影响版本排查正则
+     */
     public static final Pattern VERSION_IMPACT = Pattern.compile("(?s)受影响版本排查(.*)(?=修复是否涉及abi变化)");
 
     /**
