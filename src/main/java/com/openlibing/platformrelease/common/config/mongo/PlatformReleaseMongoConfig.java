@@ -57,7 +57,6 @@ public class PlatformReleaseMongoConfig {
     @Bean("platformReleaseMongoClient")
     public MongoClient mongoClient() {
         String uri = SecurityUtil.decrypt(mongouri, part1);
-        String temp = SecurityUtil.decrypt("nIxpnuicAplIaZFVSwcvyigNDtTkbRuGWG/b6vLtfnVAmLFChTObA6eH2Da+BZa38ncZzAMtHy33eiUc", part1);
         // 对特殊字符进行转义
         uri = uri.replaceAll("%(?![0-9a-fA-F]{2})", "%25");
         uri = uri.replaceAll("\\+", "%2B");
