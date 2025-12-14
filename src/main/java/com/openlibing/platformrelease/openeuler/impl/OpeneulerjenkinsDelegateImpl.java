@@ -166,7 +166,7 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                     continue;
                 }
                 String issueUrlString = issueIdString;
-                String issueIdNew = cveAndBugfixModel.getIssueId();
+                String issueIdNew = issueId.split("//")[1].split("/")[3];
                 String issueUrlStringNew = issueUrlString;
                 issueUrlStringNew.replace("gitcode.com", "api.gitcode.com/api/v5/repos");
                 String accessToken = SecurityUtil.decrypt(openlibingCIGitCodeToken, part1);
