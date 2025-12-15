@@ -2485,7 +2485,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         }
         Map<String, List<CveAndBugfixModel>> productMap = bugfixModelList.stream()
             .collect(Collectors.groupingBy(CveAndBugfixModel::getReviewId));
-        Set<String> issueSet = bugfixModelList.stream().map(CveAndBugfixModel::getIssueId).collect(Collectors.toSet());
+        Set<String> issueSet = bugfixModelList.stream().map(CveAndBugfixModel::getIssueUrl).collect(Collectors.toSet());
         CompletableFuture.runAsync(() -> {
             try {
                 for (String reviewIdString : reviewIdList) {
