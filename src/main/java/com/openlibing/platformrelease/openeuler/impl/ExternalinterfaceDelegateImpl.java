@@ -21,6 +21,7 @@ import com.openlibing.platformrelease.openeuler.operation.ReleaseConfigurationOp
 import lombok.extern.log4j.Log4j2;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Component;
@@ -45,6 +46,18 @@ public class ExternalinterfaceDelegateImpl implements ExternalinterfaceDelegate 
     private PublishreviewDelegateImpl publishreviewDelegateImpl;
     @Autowired
     private PlatformreleaseDelegateImpl platformreleaseDelegateImpl;
+
+    @Value("${openeuler.release.update.platform}")
+    private String updatePlatform;
+
+    @Value("${openlibing.ci.gitcode.token}")
+    private String openlibingCIGitCodeToken;
+
+    @Value("${openlibing.bot.gitee.token}")
+    private String openlibingBotGiteeToken;
+
+    @Value("${security.part1}")
+    private String part1;
 
     @Override
     public MultiResponse queryReleaseVersion() {
@@ -107,8 +120,10 @@ public class ExternalinterfaceDelegateImpl implements ExternalinterfaceDelegate 
         String json = new Gson().toJson(data);
         JSONArray objects = JSON.parseArray(json);
 
+
         List<CveAndBugfixModel> list = new ArrayList<>();
-        String issueUrlFormat = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM) + "src-openeuler/{repo}/issues/{number}";
+        String issueUrlFormat = GitPlatformUtil.getGitPlatformAddress(updatePlatform) + "src-openeuler/{repo}/issues/{number}";
+        String issueUrlFormatReplace = issueUrlFormat.replace("api.", "");
         for (Object object : objects) {
             CveAndBugfixModel dataEntity = JSONObject.parseObject(object.toString(), CveAndBugfixModel.class);
             dataEntity.setReviewId(reviewId);
@@ -119,14 +134,14 @@ public class ExternalinterfaceDelegateImpl implements ExternalinterfaceDelegate 
             if (StringUtils.isNotBlank(dataEntity.getIssueId())) {
                 dataEntity.setIssueId(dataEntity.getIssueId());
                 dataEntity.setCve(dataEntity.getIssueId() + ":" + dataEntity.getIssueTitle());
-                String issueUrl = issueUrlFormat.replace("{repo}", dataEntity.getSoftware())
+                String issueUrl = issueUrlFormatReplace.replace("{repo}", dataEntity.getSoftware())
                         .replace("{number}", dataEntity.getIssueId());
                 dataEntity.setIssueUrl(issueUrl);
             }
             dataEntity.setSourceType("cve-manager");
             dataEntity.setIsGenerateNotice(YesOrNoEnum.YES.getCode());
             dataEntity.setNoticeStatus("未发布");
-            CveAndBugfixModel cveAndBugfixModel = openEulerJenkinsOperation.queryCveOrBugfix(dataEntity.getIssueId(), reviewId);
+            CveAndBugfixModel cveAndBugfixModel = openEulerJenkinsOperation.queryCveOrBugfixGitcode(dataEntity.getIssueUrl(), reviewId);
             if (ObjectUtils.isEmpty(cveAndBugfixModel)) {
                 list.add(dataEntity);
             }

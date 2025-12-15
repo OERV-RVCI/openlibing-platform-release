@@ -350,7 +350,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                             this.addCveOrBugfix(userId, reviewId, issueId.toString(), reviewInfo.getVersionNum(),
                                 kernelIssueId, accessToken);
                         }
-                    } else {
+                    } else if (SundryConstantName.GITCODE_KEY.equals(updatePlatform)) {
 
                         // gitcode场景
                         List<String> issueUrl = new ArrayList<>();
@@ -368,7 +368,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                             while (matcherIssueAtomGit.find()) {
                                 issueUrl.add(matcherIssueAtomGit.group());
                             }
-                            Pattern patternThree = SundryConstantName.ISSUE_STYLE_THREE;
+                            Pattern patternThree = SundryConstantName.ISSUE_STYLE_THREE_GITCODE;
                             Matcher matcherThree = patternThree.matcher(result);
                             while (matcherThree.find()) {
                                 String url = "https//gitcode.com/" + matcherThree.group();
@@ -498,7 +498,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             for (String issueUrlString : issueUrlSet) {
                 CveAndBugfixModel cveAndBugfixModel = openEulerJenkinsOperation.queryCveOrBugfixGitcode(issueUrlString,
                     reviewId);
-                String issueIdString = issueUrlString.split("//")[1].split("/")[3];
+                String issueIdString = issueUrlString.split("//")[1].split("/")[4];
                 String issueUrlStringNew = issueUrlString.replace("gitcode.com", "api.gitcode.com/api/v5/repos");
                 String url = issueUrlStringNew + "?access_token=" + accessToken;
                 Response response = HttpRequestUtil.getResponse(url);

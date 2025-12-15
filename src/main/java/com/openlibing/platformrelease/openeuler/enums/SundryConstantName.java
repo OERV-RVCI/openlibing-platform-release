@@ -96,6 +96,11 @@ public class SundryConstantName {
      * 提取issue样式三
      */
     public static final Pattern ISSUE_STYLE_THREE = Pattern.compile("src-openeuler/kernel/pulls/\\d+");
+
+    /**
+     * 提取issue样式三_gitcode
+     */
+    public static final Pattern ISSUE_STYLE_THREE_GITCODE = Pattern.compile("src-openeuler/kernel/pull/\\d+");
     /**
      * 提取issue样式四
      */
