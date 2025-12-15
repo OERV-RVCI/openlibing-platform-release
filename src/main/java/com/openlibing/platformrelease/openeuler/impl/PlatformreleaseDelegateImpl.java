@@ -578,6 +578,7 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             if (StringUtils.isBlank(data)) {
                 return;
             }
+            log.info("TriggerQueryBugfix result:" + LogInjection.commonEncodeForLog(data));
             List<TriggerQueryBugfixVo> bugfixVoList = JSON.parseArray(data, TriggerQueryBugfixVo.class);
             List<CveAndBugfixModel> bugfixModelList = new ArrayList<>();
             StringJoiner issueIdJoiner = new StringJoiner(",");
@@ -2993,11 +2994,11 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 String noticeStatus = openeulerjenkinsDelegateImpl.getCVEProductPackageList(reviewInfo.getVersionNum(),
                     cveModel.getIssueTitle(), cveModel.getSoftware());
                 if (StringUtils.isNotBlank(noticeStatus) && "已发布公告".equals(noticeStatus)) {
-                    issueIdList.add(cveModel.getIssueId());
+                    issueIdList.add(cveModel.getIssueUrl());
                 }
             }
             if (CollectionUtils.isNotEmpty(issueIdList)) {
-                openEulerJenkinsOperation.updateNoticeStatusByIssueId(issueIdList, reviewId, "已发布");
+                openEulerJenkinsOperation.updateNoticeStatusByIssueUrl(issueIdList, reviewId, "已发布");
             }
         });
         return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
