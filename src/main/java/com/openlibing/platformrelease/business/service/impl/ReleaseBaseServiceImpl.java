@@ -26,7 +26,7 @@ import com.openlibing.platformrelease.business.mapper.base.ReleaseFieldItemsRevi
 import com.openlibing.platformrelease.business.mapper.base.ReleaseFieldReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
-import com.openlibing.platformrelease.business.mapper.common.OpenLiBingUserInfoDao;
+import com.openlibing.platformrelease.business.mapper.common.UserBasicInfoDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseFieldDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseGroupDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseTemplateDao;
@@ -34,6 +34,7 @@ import com.openlibing.platformrelease.business.mapper.config.ReleaseTemplateRepo
 import com.openlibing.platformrelease.business.query.RepoPageQuery;
 import com.openlibing.platformrelease.business.query.ReviewPageQuery;
 import com.openlibing.platformrelease.business.query.TemplatePageQuery;
+import com.openlibing.platformrelease.business.service.CommonService;
 import com.openlibing.platformrelease.business.service.ReleaseBaseService;
 import com.openlibing.platformrelease.business.service.ReleaseSoftwareBuildDataService;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
@@ -41,6 +42,7 @@ import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVo;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseTemplateVo;
+import com.openlibing.platformrelease.common.aop.ratelimiter.RequestLimiter;
 import com.openlibing.platformrelease.common.page.PageData;
 import com.openlibing.platformrelease.common.utils.ConvertUtils;
 import com.openlibing.platformrelease.common.utils.EmailUtil;
@@ -108,7 +110,10 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     ReleaseSoftwareBuildDataService releaseSoftwareBuildDataService;
 
     @Resource
-    OpenLiBingUserInfoDao openLiBingUserInfoDao;
+    UserBasicInfoDao userBasicInfoDao;
+
+    @Resource
+    CommonService commonService;
 
     // openlibing系统域名
     @Value("${openlibing.domain}")
@@ -622,6 +627,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
      *
      * @param reviewId 评审单ID
      */
+    @RequestLimiter(timeRangeKey = "submitReviewTimeRange", limitKey = "submitReviewLimit")
     private void sendEmailToReviewer(Integer reviewId) {
         // 获取评审单信息
         ReleaseReviewEntity reviewEntity = releaseReviewDao.selectById(reviewId);
@@ -643,34 +649,32 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         if (CollectionUtils.isEmpty(reviewerIds)) {
             return;
         }
-        List<OpenLiBingUserInfoEntity> openLiBingUserInfoEntities = openLiBingUserInfoDao.selectList(
-            new LambdaQueryWrapper<OpenLiBingUserInfoEntity>().in(OpenLiBingUserInfoEntity::getUserId, reviewerIds));
+        List<OpenLiBingUserInfoEntity> openLiBingUserInfoEntities = userBasicInfoDao.queryByIds(reviewerIds);
         if (CollectionUtils.isEmpty(openLiBingUserInfoEntities)) {
             return;
         }
-        List<String> reviewerEmail = openLiBingUserInfoEntities.stream()
+        List<String> reviewerEmails = openLiBingUserInfoEntities.stream()
             .filter(item -> StringUtils.isNotBlank(item.getUserEmail()))
             .map(OpenLiBingUserInfoEntity::getUserEmail)   // no second stream()
             .distinct()
             .collect(Collectors.toList());
-        if (CollectionUtils.isEmpty(reviewerEmail)) {
+        if (CollectionUtils.isEmpty(reviewerEmails)) {
             return;
         }
         // 拼接邮件内容
         String emailContent = getEmailContent(reviewEntity);
         try {
             // 组装邮件验证码信息并发送
-            EmailBO accountBO = new EmailBO();
-            EmailBO emailBO = accountBO.getAccountInfo();
-            emailBO.setRecipientTo(reviewerEmail); // 设置主送人信息为用户提供的邮箱地址
+            EmailBO emailBO = commonService.getEmailAccount();
+            emailBO.setRecipientTo(reviewerEmails); // 设置主送人信息为用户提供的邮箱地址
             emailBO.setTitle("openLiBing-发布评审");
             // 设置邮件内容，包括登录账号、平台信息和验证码，通过html格式化
             emailBO.setContent(emailContent);
             emailBO.setSendDate(new Date()); // 设置发送日期为当前日期
-            EmailUtil.sendEmailCustomUser(emailBO); // 调用邮件工具类发送邮件
+            EmailUtil.sendEmail(emailBO); // 调用邮件工具类发送邮件
         } catch (Exception e) {
             // 记录异常日志
-            log.error("Failed to send email");
+            log.error("Failed to send email:{}", e.getMessage());
         }
     }
 
@@ -696,9 +700,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         String creatorName = reviewEntity.getCreatorName();
         String creatorEmail = "";
         if (StringUtils.isNotBlank(reviewEntity.getCreatorId())) {
-            OpenLiBingUserInfoEntity openLiBingUserInfoEntity = openLiBingUserInfoDao.selectOne(
-                new LambdaQueryWrapper<OpenLiBingUserInfoEntity>().eq(OpenLiBingUserInfoEntity::getUserId,
-                    reviewEntity.getCreatorId()));
+            OpenLiBingUserInfoEntity openLiBingUserInfoEntity = userBasicInfoDao.queryById(reviewEntity.getCreatorId());
             if (openLiBingUserInfoEntity != null) {
                 creatorName = openLiBingUserInfoEntity.getUserName();
                 creatorEmail = openLiBingUserInfoEntity.getUserEmail();
@@ -710,10 +712,11 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 + "<td>" + creatorName + "</td>"
                 + "<td>" + creatorEmail + "</td>"
                 + "<td>" + reviewEntity.getProductName() + "</td>"
-                + "<td>" + reviewEntity.getProductVersion() + "</td>"
-                + "<td>" + reviewEntity.getCreateTime() + "</td>"
+                + "<td>" + reviewEntity.getProductVersion()
+                + "</td>" + "<td>" + reviewEntity.getCreateTime() + "</td>"
                 + "<td><a href=\"" + openlibingDomain
-                + "/apps/publishReviewDetail?reviewId=" + reviewEntity.getId() + "\">查看数据详情</a></td>"
+                + "/apps/publishReviewDetail?reviewId=" + reviewEntity.getId() + "&projectId="
+                + reviewEntity.getProjectId() + "\">查看数据详情</a></td>"
                 + "</tr>");
         content.append("</table>");
         content.append("</body></html>");
