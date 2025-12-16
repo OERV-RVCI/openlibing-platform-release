@@ -478,7 +478,6 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         }
     }
 
-
     /**
      * 添加cve或者bugfix-gitcode
      *
@@ -525,14 +524,17 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 if (Objects.nonNull(cveAndBugfixModel)) {
                     if ("cve".equals(model.getType())) {
                         // 更新错误信息
-                        openEulerJenkinsOperation.updateFailMsgByIssueUrlGitcode(issueUrlString, reviewId, model.getFailMsg());
+                        openEulerJenkinsOperation.updateFailMsgByIssueUrlGitcode(issueUrlString, reviewId,
+                            model.getFailMsg());
                         // 更新是否生成安全公告
                         openEulerJenkinsOperation.updateIsGenerateNoticeByIssueUrlGitcode(issueUrlString, reviewId,
                             model.getIsGenerateNotice());
                         // 更新评分
-                        openEulerJenkinsOperation.updateScoreByIssueUrlGitcode(issueUrlString, reviewId, model.getScore());
+                        openEulerJenkinsOperation.updateScoreByIssueUrlGitcode(issueUrlString, reviewId,
+                            model.getScore());
                         // 更新状态
-                        openEulerJenkinsOperation.updateStatusByIssueUrlGitcode(issueUrlString, reviewId, model.getStatus());
+                        openEulerJenkinsOperation.updateStatusByIssueUrlGitcode(issueUrlString, reviewId,
+                            model.getStatus());
                     }
                     continue;
                 }
@@ -640,12 +642,12 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 StringJoiner result = new StringJoiner(",");
                 int page = 1;
                 while (true) {
-                    String urlTemplate = SundryConstantName.GITEE_KEY.equals(updatePlatform) ?
-                        GitPlatformUtil.getGitPlatformAddress(SundryConstantName.GITEE_KEY)
-                        + "api/v5/repos/%s/%s/pulls/%s/issues?access_token=%s" + "&page=" + page++
-                        + "&per_page=100" : GitPlatformUtil.getGitPlatformAddress(SundryConstantName.GITCODE_KEY)
-                        + "api/v5/repos/%s/%s/pulls/%s/issues?access_token=%s" + "&page=" + page++
-                        + "&per_page=100";
+                    String urlTemplate = SundryConstantName.GITEE_KEY.equals(updatePlatform)
+                        ? GitPlatformUtil.getGitPlatformAddress(SundryConstantName.GITEE_KEY)
+                        + "api/v5/repos/%s/%s/pulls/%s/issues?access_token=%s" + "&page=" + page++ + "&per_page=100"
+                        : GitPlatformUtil.getGitPlatformAddress(SundryConstantName.GITCODE_KEY)
+                            + "api/v5/repos/%s/%s/pulls/%s/issues?access_token=%s" + "&page=" + page++
+                            + "&per_page=100";
 
                     String url = String.format(urlTemplate, owner, repo, number, accessToken);
                     Response response = HttpRequestUtil.getResponse(url);
@@ -780,7 +782,6 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         return new MultiResponse().code(200).message("success").result(JobStatus.EXECUTING);
     }
 
-
     /**
      * 更新cve&bugfix列表数据
      *
@@ -884,19 +885,23 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                         resultMap, null, versionNum, null);
                     if ("cve".equals(cveAndBugfixModel.getType())) {
                         // 更新错误信息
-                        openEulerJenkinsOperation.updateFailMsgByIssueUrlGitcode(issueUrlString, reviewId, model.getFailMsg());
+                        openEulerJenkinsOperation.updateFailMsgByIssueUrlGitcode(issueUrlString, reviewId,
+                            model.getFailMsg());
                         // 更新是否生成安全公告
                         openEulerJenkinsOperation.updateIsGenerateNoticeByIssueUrlGitcode(issueUrlString, reviewId,
                             model.getIsGenerateNotice());
                         // 更新评分
-                        openEulerJenkinsOperation.updateScoreByIssueUrlGitcode(issueUrlString, reviewId, model.getScore());
+                        openEulerJenkinsOperation.updateScoreByIssueUrlGitcode(issueUrlString, reviewId,
+                            model.getScore());
                         openEulerJenkinsOperation.updateScoreNumberByIssueUrlGitcode(issueUrlString, reviewId,
                             parseScore(cveAndBugfixModel.getScore()));
                     }
                     // 更新状态
-                    openEulerJenkinsOperation.updateStatusByIssueUrlGitcode(issueUrlString, reviewId, model.getStatus());
+                    openEulerJenkinsOperation.updateStatusByIssueUrlGitcode(issueUrlString, reviewId,
+                        model.getStatus());
                     // 更新SIG
-                    openEulerJenkinsOperation.updateSigNameByIssueUrlGitcode(issueUrlString, reviewId, getSigName(resultMap));
+                    openEulerJenkinsOperation.updateSigNameByIssueUrlGitcode(issueUrlString, reviewId,
+                        getSigName(resultMap));
                 }
             }
         } catch (Exception e) {
@@ -2316,12 +2321,14 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName(
                 "execute-tag-jenkins-url");
 
+            String jenkinsNewUrl = jenkinsJobConfig.getJenkinsUrl()
+                .replace("openeulerjenkins.osinfra.cn", "ci.openeuler.openatom.cn");
+
             if (!"prod".equals(environment)) {
                 executeTagModel.setTagPackage("perl-Mojolicious");
             }
 
-            UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(
-                    jenkinsJobConfig.getJenkinsUrl() + "buildWithParameters")
+            UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(jenkinsNewUrl + "buildWithParameters")
                 .queryParam("token", SecurityManagerUtil.decrypt(jenkinsJobConfig.getTokenName()))
                 .queryParam("tag_manage_type", "add")
                 .queryParam("tag_name", tagName)
@@ -2867,8 +2874,11 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
     public void triggerExecuteFileArchiveCvrf() throws Exception {
         JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName(
             "execute-file-archive-cvrf");
-        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(
-                jenkinsJobConfig.getJenkinsUrl() + "buildWithParameters")
+
+        String jenkinsNewUrl = jenkinsJobConfig.getJenkinsUrl()
+            .replace("openeulerjenkins.osinfra.cn", "ci.openeuler.openatom.cn");
+
+        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(jenkinsNewUrl + "buildWithParameters")
             .queryParam("token", SecurityManagerUtil.decrypt(jenkinsJobConfig.getTokenName()))
             .queryParam("server", jenkinsJobConfig.getJenkinsMateUrl())
             .queryParam("bucketname", "openeuler-cve-cvrf")
@@ -2901,12 +2911,15 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         }
     }
 
-    // 触发执行文件归档-osv
+    /**
+     * 触发执行文件归档-osv-jenkins任务* @throws Exception
+     */
     public void triggerExecuteFileArchiveOsv() throws Exception {
         JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName(
             "execute-file-archive-osv");
-        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(
-                jenkinsJobConfig.getJenkinsUrl() + "buildWithParameters")
+        String jenkinsNewUrl = jenkinsJobConfig.getJenkinsUrl()
+            .replace("openeulerjenkins.osinfra.cn", "ci.openeuler.openatom.cn");
+        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(jenkinsNewUrl + "buildWithParameters")
             .queryParam("token", SecurityManagerUtil.decrypt(jenkinsJobConfig.getTokenName()))
             .queryParam("server", jenkinsJobConfig.getJenkinsMateUrl())
             .queryParam("bucketname", "openeuler-cve-cvrf")
