@@ -567,8 +567,10 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         try {
             JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName(
                 "trigger-query-bugfix");
+            String jenkinsNewUrl = jenkinsJobConfig.getJenkinsUrl()
+                .replace("robot-defect.openeuler.org", "robot-defect.openeuler.openatom.cn");
             String versionNumSub = versionNum.substring(0, versionNum.indexOf("_"));
-            String url = jenkinsJobConfig.getJenkinsUrl() + versionNumSub;
+            String url = jenkinsNewUrl + versionNumSub;
             Response response = HttpRequestUtil.getResponse(url);
             if (response.body() == null) {
                 throw new BusinessException("请求异常", 400);
@@ -2528,10 +2530,13 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
     public void triggerBugfixSecurityBulletin(Set<String> issueSet) throws BusinessException, IOException {
         JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName(
             "trigger-query-bugfix-security-bulletin");
+
+        String jenkinsNewUrl = jenkinsJobConfig.getJenkinsUrl()
+            .replace("robot-defect.openeuler.org", "robot-defect.openeuler.openatom.cn");
         Map<String, Object> requestBodyMap = new HashMap<>();
-        requestBodyMap.put("issue_number", issueSet);
+        requestBodyMap.put("issue_url", issueSet);
         String requestBodyString = JSON.toJSONString(requestBodyMap);
-        Response response = HttpRequestUtil.postResponse(jenkinsJobConfig.getJenkinsUrl(), requestBodyString);
+        Response response = HttpRequestUtil.postResponse(jenkinsNewUrl, requestBodyString);
         if (response.body() == null) {
             throw new BusinessException("请求异常", 400);
         }
