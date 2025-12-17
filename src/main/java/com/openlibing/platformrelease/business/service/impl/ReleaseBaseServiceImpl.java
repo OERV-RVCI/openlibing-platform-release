@@ -37,6 +37,7 @@ import com.openlibing.platformrelease.business.service.ReleaseSoftwareBuildDataS
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVo;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
+import com.openlibing.platformrelease.business.vo.config.HwProjectInfoVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseTemplateVo;
 import com.openlibing.platformrelease.common.page.PageData;
@@ -48,6 +49,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,6 +66,9 @@ import java.util.stream.Collectors;
 @Service
 public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, ReleaseGroupEntity>
     implements ReleaseBaseService {
+
+    @Value("${obs.endpoint}")
+    private String obsEndPoint;
 
     @Resource
     private ReleaseReviewDao releaseReviewDao;// 发布评审单
@@ -300,10 +305,19 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         if (reviewEntityOld != null) {
             return DataResult.failureMessage("该产品和版本已经创建有发布评审单");
         }
+
+        // 获取项目的obs_endpoint
+        HwProjectInfoVo hwProjectInfoVo = releaseReviewDao.queryHwProjectInfoVo(projectId);
+        String[] split = obsEndPoint.split("\\.");
+        String obsEndpoint = split[0] + "." + hwProjectInfoVo.getRegion() + "." + split[2] + "." + split[3];
+        if (!obsEndpoint.startsWith("https")) {
+            obsEndpoint = "https://" + obsEndpoint + "/";
+        }
         ReleaseReviewEntity reviewEntity = new ReleaseReviewEntity();
         reviewEntity.setProductName(dto.getProductName());
         reviewEntity.setProductVersion(dto.getProductVersion());
         reviewEntity.setProjectId(projectId);
+        reviewEntity.setObsEndpoint(obsEndpoint);
         reviewEntity.setCreatorId(userId);
         reviewEntity.setCreatorName(releaseReviewDao.queryUserName(userId));
         reviewEntity.setAutoReview(0);

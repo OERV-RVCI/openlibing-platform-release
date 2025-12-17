@@ -31,6 +31,7 @@ public interface ReleaseBaseService {
     DataResult<Integer> addReleaseReview(String userId, String projectId, ReleaseReviewDTO dto);
 
     DataResult<Integer> createReleaseReview(String userId, String projectId, ReleaseReviewDTO dto);
+
     DataResult<Integer> deleteReleaseReview(String userId, String projectId, Integer id);
 
     DataResult<PageData<ReleaseReviewVo>> queryReleaseReviewPage(String userId, String projectId, ReviewPageQuery query);
