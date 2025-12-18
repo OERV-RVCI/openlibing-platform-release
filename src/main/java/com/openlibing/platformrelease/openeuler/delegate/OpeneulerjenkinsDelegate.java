@@ -20,7 +20,7 @@ public interface OpeneulerjenkinsDelegate {
 
     MultiResponse scheduledQueryCheckVersionsResult(String reviewId);
 
-    MultiResponse updateVersionStatus(String issueId,String reviewId,String status,String userId);
+    MultiResponse updateVersionStatus(String issueUrl,String reviewId,String status,String userId);
 
     MultiResponse operateTestingRepo(JenkinsParamQuery jenkinsParamQuery,String userId);
 
