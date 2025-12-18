@@ -797,16 +797,16 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
      * @return MultiResponse
      */
     @Override
-    public MultiResponse updateVersionStatus(String issueId, String reviewId, String status, String userId) {
+    public MultiResponse updateVersionStatus(String issueUrl, String reviewId, String status, String userId) {
         try {
             ReviewInfoModel reviewInfo = publishReviewOperation.queryReviewInfoByReviewId(reviewId);
             if (!userId.equals(reviewInfo.getCreatorId())) {
                 return new MultiResponse().code(400).message("Modification failed, no permission");
             }
-            CveAndBugfixModel model = openEulerJenkinsOperation.queryCveOrBugfix(issueId, reviewId);
-            openEulerJenkinsOperation.updateVersionStatus(issueId, reviewId, status);
+            CveAndBugfixModel model = openEulerJenkinsOperation.queryCveOrBugfix(issueUrl, reviewId);
+            openEulerJenkinsOperation.updateVersionStatus(issueUrl, reviewId, status);
             // 保存记录
-            String content = "修改issue:" + issueId + "的版本状态,由\"" + model.getVersionStatus() + "\"变为\"" + status
+            String content = "修改issue:" + issueUrl + "的版本状态,由\"" + model.getVersionStatus() + "\"变为\"" + status
                     + "\"";
             publishreviewDelegateImpl.saveReviewHistory(reviewId, content, userId, JobStatus.EXECUTE_SUCCESS);
             return new MultiResponse().message("success").code(200);
