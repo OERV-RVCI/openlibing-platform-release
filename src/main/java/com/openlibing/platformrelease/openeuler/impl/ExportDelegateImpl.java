@@ -5,15 +5,18 @@ import com.openlibing.platformrelease.common.utils.CSVInjection;
 import com.openlibing.platformrelease.common.utils.FileFromRepoUtil;
 import com.openlibing.platformrelease.openeuler.entity.MultiResponse;
 import com.openlibing.platformrelease.openeuler.entity.model.*;
+import com.openlibing.platformrelease.openeuler.entity.model.lts.LtsIssueOwnerModel;
 import com.openlibing.platformrelease.openeuler.entity.model.lts.LtsReviewRoundMilestoneModel;
 import com.openlibing.platformrelease.openeuler.entity.model.lts.QueryProblemSolveModel;
 import com.openlibing.platformrelease.openeuler.entity.po.JenkinsJobConfig;
 import com.openlibing.platformrelease.openeuler.entity.vo.ProblemTableVo;
 import com.openlibing.platformrelease.openeuler.entity.vo.platformboard.BugFixesVo;
+import com.openlibing.platformrelease.openeuler.enums.YesOrNoEnum;
 import com.openlibing.platformrelease.openeuler.operation.*;
 import lombok.extern.log4j.Log4j2;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -54,6 +57,9 @@ public class ExportDelegateImpl {
     private PlatformboardDelegateImpl platformboardDelegate;
     @Autowired
     private PlatformBoardOperation platformBoardOperation;
+
+    @Autowired
+    private LtsConfigOperation ltsConfigOperation;
 
 
     /**
@@ -736,4 +742,48 @@ public class ExportDelegateImpl {
         }
     }
 
+    /**
+     * issue责任人管理导出
+     * @return Resource
+     */
+    public byte[] exportIssueOwnerManagerList() {
+        HSSFWorkbook workbook = new HSSFWorkbook();
+        // 创建工作表并命名
+        Sheet sheet = workbook.createSheet("issue责任人管理");
+        int rowIndex = 0;
+        // 表头
+        List<String> tableName = Arrays.asList("唯一标识", "用户名", "备注", "所属边界", "所属领域");
+        Row row = sheet.createRow(rowIndex++);
+        for (int i = 0; i < tableName.size(); i++) {
+            sheet.setColumnWidth(i, 28 * 256);
+            Cell cell = row.createCell(i);
+            cell.setCellValue(tableName.get(i));
+            setCellStyle(workbook, cell);
+        }
+        // 查询数据
+        Criteria criteria = Criteria.where("delFlag").is(YesOrNoEnum.NO.getCode());
+        Query query = new Query(criteria).with(Sort.by(Sort.Direction.DESC, "createTime"));
+        List<LtsIssueOwnerModel> ownerList = ltsConfigOperation.queryLtsIssueOwner(query);
+        if (CollectionUtils.isNotEmpty(ownerList)) {
+            for (LtsIssueOwnerModel ownerModel : ownerList) {
+                row = sheet.createRow(rowIndex++);
+                Cell cell = row.createCell(0);
+                cell.setCellValue(StringUtils.isNotBlank(ownerModel.getOwnerLogin()) ? ownerModel.getOwnerLogin() : "");
+                cell = row.createCell(1);
+                cell.setCellValue(StringUtils.isNotBlank(ownerModel.getOwnerName()) ? ownerModel.getOwnerName() : "");
+                cell = row.createCell(2);
+                cell.setCellValue(StringUtils.isNotBlank(ownerModel.getOwnerRemark()) ? ownerModel.getOwnerRemark() : "");
+                cell = row.createCell(3);
+                cell.setCellValue(StringUtils.isNotBlank(ownerModel.getDomain()) ? ownerModel.getDomain() : "");
+                cell = row.createCell(4);
+                cell.setCellValue(StringUtils.isNotBlank(ownerModel.getDepartment()) ? ownerModel.getDepartment() : "");
+            }
+        }
+        try (ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+            workbook.write(bos);
+            return bos.toByteArray();
+        } catch (IOException e) {
+            return new byte[0];
+        }
+    }
 }
