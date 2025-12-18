@@ -316,6 +316,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         reviewEntity.setProductVersion(dto.getProductVersion());
         reviewEntity.setProjectId(projectId);
         reviewEntity.setCreatorId(userId);
+        reviewEntity.setObsEndpoint(obsEndpoint);
         reviewEntity.setCreatorName(releaseReviewDao.queryUserName(userId));
         reviewEntity.setAutoReview(0);
         reviewEntity.setReviewStatus(ReleaseStatus.SAVE.code);
