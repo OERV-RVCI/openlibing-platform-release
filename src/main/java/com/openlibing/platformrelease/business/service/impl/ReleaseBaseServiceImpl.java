@@ -72,22 +72,16 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
     @Resource
     private ReleaseReviewDao releaseReviewDao;// 发布评审单
-
     @Resource
     private ReleaseGroupDao releaseGroupDao; // 发布分组
-
     @Resource
     private ReleaseTemplateDao releaseTemplateDao; // 发布模板
-
     @Resource
     private ReleaseTemplateRepoDao releaseTemplateRepoDao; // 发布模板仓库关联
-
     @Resource
     private ReleaseReviewVirusScanDao releaseReviewVirusScanDao; // 发布评审单病毒扫描详情
-
     @Resource
     private ReleaseFieldReviewDao releaseFieldReviewDao;// 评审单评审领域表
-
     @Resource
     private ReleaseFieldItemsReviewDao releaseFieldItemReviewDao;// 评审单评审项表
 
@@ -99,7 +93,6 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
     @Autowired
     private SafeScanServiceImpl safeScanServiceImpl;
-
     @Autowired
     private ReleaseFieldItemsReviewDao releaseFieldItemsReviewDao;
 
@@ -236,12 +229,6 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             if (dto.getHaveReview() != null && dto.getHaveReview() == 1 && dto.getFieldItemList() != null) {
                 // 非自动评审
                 this.insertReviewFiledItem(reviewEntity, dto.getFieldItemList());
-            }
-            if (ReleaseStatus.IN_REVIEW.value.equals(dto.getOperation())) {
-                if (dto.getHaveReview() != null && dto.getHaveReview() == 2) {
-                    // 提交评审的时候选择线下评审直接将状态设置为签发中
-                    reviewEntity.setReviewStatus(ReleaseStatus.IN_SIGNED.code);
-                }
             }
 
             // 处理软件包相关操作
@@ -417,8 +404,8 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     @Override
     public DataResult<ReleaseReviewVo> queryReleaseReviewDetail(String userId, String projectId, Integer reviewId, String cicdPipelineId, String cicdPipelineRunId) {
         // 查询发布评审单
-        LambdaQueryWrapper<ReleaseReviewEntity> queryWrapper = new LambdaQueryWrapper<ReleaseReviewEntity>().eq(
-            ReleaseReviewEntity::getProjectId, projectId).eq(ReleaseReviewEntity::getId, reviewId).last("LIMIT 1");
+        LambdaQueryWrapper<ReleaseReviewEntity> queryWrapper = new LambdaQueryWrapper<ReleaseReviewEntity>()
+                .eq(ReleaseReviewEntity::getProjectId, projectId);
 
         if (reviewId != null) {
             queryWrapper.eq(ReleaseReviewEntity::getId, reviewId);
@@ -434,32 +421,10 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         if (reviewEntity == null) {
             return DataResult.failureMessage("发布评审单不存在");
         }
-
-        if (Objects.equals(reviewEntity.getDelFlag(), DelFlagEnum.YES.getCode())) {
-            return DataResult.failureMessage("发布评审单已删除");
-        }
-        // 只有表单创建人、评审人员、项目管理员（签发发布人员）才能有权限查看
-        if (!userId.equals(reviewEntity.getCreatorId())) {
-            Boolean hasPermissions = releaseReviewDao.queryHasPermissions(userId, projectId, "project_manager");
-            if (!hasPermissions) {
-                List<ReleaseFieldItemsReviewEntity> fieldItemsReviewEntityList = releaseFieldItemReviewDao.selectList(
-                    new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>().eq(
-                            ReleaseFieldItemsReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
-                        .eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewEntity.getId()));
-                if (CollectionUtils.isEmpty(fieldItemsReviewEntityList)) {
-                    return DataResult.failureMessage("发布评审单只有申请,评审,签发人员可以查看");
-                }
-                boolean match = fieldItemsReviewEntityList.stream()
-                    .anyMatch(item -> userId.equals(item.getReviewerId()));
-                if (!match) {
-                    return DataResult.failureMessage("发布评审单只有申请,评审,签发人员可以查看");
-                }
-            }
-        }
-
+        
         // 查询更新发布流水线结果
         releaseDecisionServiceImpl.getPipelineRunDetail(projectId, reviewEntity);
-
+        
         ReleaseReviewVo reviewVo = ConvertUtils.sourceToTarget(reviewEntity, ReleaseReviewVo.class);
 
         // 设置发布流水线参数
