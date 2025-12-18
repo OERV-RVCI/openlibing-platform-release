@@ -1,3 +1,7 @@
+/*
+ * Copyright (c) Huawei Technologies Co., Ltd. 2012-2020. All rights reserved.
+ */
+
 package com.openlibing.platformrelease.business.entity.base;
 
 import com.baomidou.mybatisplus.annotation.TableName;
