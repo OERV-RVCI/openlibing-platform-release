@@ -47,7 +47,7 @@ public class ReleaseTemplateVo implements Serializable {
     // 是否执行多人评审（0：否，1：是）
     private Integer haveReview;
 
-    // 软件包下载途径（1：华为云OBS）
+    // 软件包下载途径（1：华为云OBS , 2：源码包）
     private Integer softwareDownloadType;
 
     // obs公钥

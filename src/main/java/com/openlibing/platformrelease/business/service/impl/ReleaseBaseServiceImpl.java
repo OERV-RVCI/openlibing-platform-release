@@ -37,6 +37,7 @@ import com.openlibing.platformrelease.business.service.ReleaseSoftwareBuildDataS
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVo;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
+import com.openlibing.platformrelease.business.vo.config.HwProjectInfoVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseTemplateVo;
 import com.openlibing.platformrelease.common.page.PageData;
@@ -48,6 +49,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,6 +66,9 @@ import java.util.stream.Collectors;
 @Service
 public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, ReleaseGroupEntity>
     implements ReleaseBaseService {
+
+    @Value("${obs.endpoint}")
+    private String obsEndPoint;
 
     @Resource
     private ReleaseReviewDao releaseReviewDao;// 发布评审单
@@ -215,6 +220,9 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                     reviewEntity.setReviewStatus(ReleaseStatus.IN_SIGNED.code);
                 }
             }
+
+            // 华为云obsendpoint保留创建时的初始数据
+            reviewEntity.setObsEndpoint(reviewEntityOld.getObsEndpoint());
             // 新增发布评审单
             externalInterfaceServiceImpl.insertReviewEntity(reviewEntity, templateEntity);
 
@@ -300,10 +308,22 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         if (reviewEntityOld != null) {
             return DataResult.failureMessage("该产品和版本已经创建有发布评审单");
         }
+
+        // 获取项目的obs_endpoint
+        HwProjectInfoVo hwProjectInfoVo = releaseReviewDao.queryHwProjectInfoVo(projectId);
+        if (hwProjectInfoVo == null) {
+            return DataResult.failureMessage("项目华为云账号信息为空，请录入账号信息");
+        }
+        String[] split = obsEndPoint.split("\\.");
+        String obsEndpoint = split[0] + "." + hwProjectInfoVo.getRegion() + "." + split[2] + "." + split[3];
+        if (!obsEndpoint.startsWith("https")) {
+            obsEndpoint = "https://" + obsEndpoint + "/";
+        }
         ReleaseReviewEntity reviewEntity = new ReleaseReviewEntity();
         reviewEntity.setProductName(dto.getProductName());
         reviewEntity.setProductVersion(dto.getProductVersion());
         reviewEntity.setProjectId(projectId);
+        reviewEntity.setObsEndpoint(obsEndpoint);
         reviewEntity.setCreatorId(userId);
         reviewEntity.setCreatorName(releaseReviewDao.queryUserName(userId));
         reviewEntity.setAutoReview(0);
@@ -402,9 +422,8 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     public DataResult<ReleaseReviewVo> queryReleaseReviewDetail(String userId, String projectId, Integer reviewId,
         String cicdPipelineId, String cicdPipelineRunId) {
         // 查询发布评审单
-        LambdaQueryWrapper<ReleaseReviewEntity> queryWrapper = new LambdaQueryWrapper<ReleaseReviewEntity>()
-                .eq(ReleaseReviewEntity::getProjectId, projectId)
-                .eq(ReleaseReviewEntity::getId, reviewId).last("LIMIT 1");
+        LambdaQueryWrapper<ReleaseReviewEntity> queryWrapper = new LambdaQueryWrapper<ReleaseReviewEntity>().eq(
+            ReleaseReviewEntity::getProjectId, projectId).eq(ReleaseReviewEntity::getId, reviewId).last("LIMIT 1");
 
         ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(queryWrapper);
         if (reviewEntity == null) {
@@ -419,15 +438,14 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             Boolean hasPermissions = releaseReviewDao.queryHasPermissions(userId, projectId, "project_manager");
             if (!hasPermissions) {
                 List<ReleaseFieldItemsReviewEntity> fieldItemsReviewEntityList = releaseFieldItemReviewDao.selectList(
-                    new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>()
-                        .eq(ReleaseFieldItemsReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
-                        .eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewEntity.getId())
-                );
+                    new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>().eq(
+                            ReleaseFieldItemsReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                        .eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewEntity.getId()));
                 if (CollectionUtils.isEmpty(fieldItemsReviewEntityList)) {
                     return DataResult.failureMessage("发布评审单只有申请,评审,签发人员可以查看");
                 }
-                boolean match = fieldItemsReviewEntityList.stream().anyMatch(
-                    item -> userId.equals(item.getReviewerId()));
+                boolean match = fieldItemsReviewEntityList.stream()
+                    .anyMatch(item -> userId.equals(item.getReviewerId()));
                 if (!match) {
                     return DataResult.failureMessage("发布评审单只有申请,评审,签发人员可以查看");
                 }
