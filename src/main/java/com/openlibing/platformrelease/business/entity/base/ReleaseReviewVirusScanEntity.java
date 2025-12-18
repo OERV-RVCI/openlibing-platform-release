@@ -38,4 +38,14 @@ public class ReleaseReviewVirusScanEntity extends BaseEntity {
      */
     private String filePath;
 
+    /**
+     * 下载软件包的一致性检查结果
+     */
+    private String integrityCheck;
+
+    /**
+     * 下载软件包的sha256值
+     */
+    private String sha256Sum;
+
 }

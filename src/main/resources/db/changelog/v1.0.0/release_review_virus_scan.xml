@@ -27,4 +27,29 @@
         </rollback>
     </changeSet>
 
+    <changeSet id="20251213_add_column_004" author="wangxing">
+        <!-- 前置条件：表存在且字段不存在 -->
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="release_review_virus_scan"/>
+            <not>
+                <columnExists tableName="release_review_virus_scan" columnName="integrity_check"/>
+                <columnExists tableName="release_review_virus_scan" columnName="sha256_sum"/>
+            </not>
+        </preConditions>
+
+        <addColumn tableName="release_review_virus_scan">
+            <column name="integrity_check" type="VARCHAR(64)" defaultValue="NotVerified" remarks="下载软件包的一致性检查结果">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sha256_sum" type="VARCHAR(64)" remarks="下载软件包的sha256值">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+
+        <!-- 回滚：删除新增的字段 -->
+        <rollback>
+            <dropColumn tableName="release_review_virus_scan" columnName="integrity_check"/>
+            <dropColumn tableName="release_review_virus_scan" columnName="sha256_sum"/>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>
