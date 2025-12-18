@@ -33,6 +33,7 @@ import com.openlibing.platformrelease.business.query.RepoPageQuery;
 import com.openlibing.platformrelease.business.query.ReviewPageQuery;
 import com.openlibing.platformrelease.business.query.TemplatePageQuery;
 import com.openlibing.platformrelease.business.service.ReleaseBaseService;
+import com.openlibing.platformrelease.business.service.ReleaseSoftwareBuildDataService;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVo;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
@@ -40,8 +41,10 @@ import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseTemplateVo;
 import com.openlibing.platformrelease.common.page.PageData;
 import com.openlibing.platformrelease.common.utils.ConvertUtils;
+
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,6 +92,9 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
     @Autowired
     private ReleaseFieldDao releaseFieldDao;
+
+    @Resource
+    ReleaseSoftwareBuildDataService releaseSoftwareBuildDataService;
 
     /**
      * 查询发布分组树
@@ -267,8 +273,8 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             if (0 == ReleaseStatus.getStatus(dto.getOperation()).code && 0 == savedReviewEntity.getVirusScanStatus()) {
                 safeScanServiceImpl.virusScan(userId, projectId, reviewId);
             }
-
-
+            // 解析json文件
+            releaseSoftwareBuildDataService.refreshReleaseSoftwareBuildData(reviewId);
             return DataResult.successData(reviewEntity.getId());
         } catch (Exception e) {
             log.error("Failed to add release review", e);

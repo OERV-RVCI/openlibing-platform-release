@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.openlibing.platformrelease.business.mapper.base.ReleaseSoftwareBuildDataDao">
+
+    <resultMap type="com.openlibing.platformrelease.business.entity.base.ReleaseSoftwareBuildDataEntity" id="ReleaseSoftwareBuildDataMap">
+        <result property="id" column="id" jdbcType="INTEGER"/>
+        <result property="reviewId" column="review_id" jdbcType="INTEGER"/>
+        <result property="fileName" column="file_name" jdbcType="VARCHAR"/>
+        <result property="filePath" column="file_path" jdbcType="VARCHAR"/>
+        <result property="sha256Sum" column="sha256_sum" jdbcType="VARCHAR"/>
+        <result property="repoUrl" column="repo_url" jdbcType="VARCHAR"/>
+        <result property="repoBranch" column="repo_branch" jdbcType="VARCHAR"/>
+        <result property="commitId" column="commit_id" jdbcType="VARCHAR"/>
+        <result property="buildTime" column="build_time" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <!-- 根据评审单ID查询构建信息 -->
+    <select id="queryByReviewId" resultMap="ReleaseSoftwareBuildDataMap">
+        select id,
+               review_id,
+               file_name,
+               file_path,
+               sha256_sum,
+               repo_url,
+               repo_branch,
+               commit_id,
+               build_time
+        from release_software_build_data
+        where review_id = #{reviewId}
+    </select>
+
+    <!--根据评审单ID查询总条数-->
+    <select id="countByReviewId" resultType="java.lang.Long">
+        select count(1)
+        from release_software_build_data
+        where review_id = #{reviewId}
+    </select>
+
+    <!-- 批量新增数据 -->
+    <insert id="insertBatch" keyProperty="id" useGeneratedKeys="true">
+        insert into release_software_build_data(review_id,file_name,file_path,sha256_sum,repo_url,repo_branch,commit_id,build_time)
+        values
+        <foreach collection="entities" item="entity" separator=",">
+            (#{entity.reviewId},#{entity.fileName},#{entity.filePath},#{entity.sha256Sum},#{entity.repoUrl},#{entity.repoBranch},#{entity.commitId},#{entity.buildTime})
+        </foreach>
+    </insert>
+
+    <!--根据评审单id删除解析的构建信息-->
+    <delete id="deleteByReviewId">
+        delete
+        from release_software_build_data
+        where review_id = #{reviewId}
+    </delete>
+</mapper>
