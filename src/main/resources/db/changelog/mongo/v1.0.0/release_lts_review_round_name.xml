@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xmlns:ext="http://www.liquibase.org/xml/ns/mongodb"
+        xsi:schemaLocation="
+            http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd
+            http://www.liquibase.org/xml/ns/mongodb
+            http://www.liquibase.org/xml/ns/mongodb/liquibase-mongodb-1.0.xsd">
+
+    <!-- 集合存在才执行 -->
+    <changeSet id="20251212_update_lts_review_round_name" author="zhaoyanzhen">
+        <!-- 1.1 前置：找不到 roundName 就抛异常 -->
+        <ext:runCommand>
+            <ext:command>{"find":"lts_review_round_name","filter":{"roundName":{"$exists":true}},"limit":1,"projection":{"_id":1}}</ext:command>
+        </ext:runCommand>
+        <!-- 1. alpha -> Alpha -->
+        <ext:runCommand>
+            <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"alpha"},"u":{"$set":{"roundName":"Alpha"}},"multi":true}]}</ext:command>
+        </ext:runCommand>
+        <!-- 2. rc* -> RC* -->
+        <ext:runCommand>
+            <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"rc1"},"u":{"$set":{"roundName":"RC1"}},"multi":true}]}</ext:command>
+        </ext:runCommand>
+        <ext:runCommand>
+            <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"rc2"},"u":{"$set":{"roundName":"RC2"}},"multi":true}]}</ext:command>
+        </ext:runCommand>
+        <ext:runCommand>
+            <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"rc3"},"u":{"$set":{"roundName":"RC3"}},"multi":true}]}</ext:command>
+        </ext:runCommand>
+        <ext:runCommand>
+            <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"rc4"},"u":{"$set":{"roundName":"RC4"}},"multi":true}]}</ext:command>
+        </ext:runCommand>
+        <ext:runCommand>
+            <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"rc5"},"u":{"$set":{"roundName":"RC5"}},"multi":true}]}</ext:command>
+        </ext:runCommand>
+        <ext:runCommand>
+            <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"rc6"},"u":{"$set":{"roundName":"RC6"}},"multi":true}]}</ext:command>
+        </ext:runCommand>
+        <ext:runCommand>
+            <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"rc7"},"u":{"$set":{"roundName":"RC7"}},"multi":true}]}</ext:command>
+        </ext:runCommand>
+        <ext:runCommand>
+            <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"rc8"},"u":{"$set":{"roundName":"RC8"}},"multi":true}]}</ext:command>
+        </ext:runCommand>
+        <ext:runCommand>
+            <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"rc9"},"u":{"$set":{"roundName":"RC9"}},"multi":true}]}</ext:command>
+        </ext:runCommand>
+        <ext:runCommand>
+            <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"rc10"},"u":{"$set":{"roundName":"RC10"}},"multi":true}]}</ext:command>
+        </ext:runCommand>
+        <rollback>
+            <!-- 3. Alpha -> alpha -->
+            <ext:runCommand>
+                <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"Alpha"},"u":{"$set":{"roundName":"alpha"}},"multi":true}]}</ext:command>
+            </ext:runCommand>
+            <!-- 4. RC* -> rc* -->
+            <ext:runCommand>
+                <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"RC1"},"u":{"$set":{"roundName":"rc1"}},"multi":true}]}</ext:command>
+            </ext:runCommand>
+            <ext:runCommand>
+                <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"RC2"},"u":{"$set":{"roundName":"rc2"}},"multi":true}]}</ext:command>
+            </ext:runCommand>
+            <ext:runCommand>
+                <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"RC3"},"u":{"$set":{"roundName":"rc3"}},"multi":true}]}</ext:command>
+            </ext:runCommand>
+            <ext:runCommand>
+                <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"RC4"},"u":{"$set":{"roundName":"rc4"}},"multi":true}]}</ext:command>
+            </ext:runCommand>
+            <ext:runCommand>
+                <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"RC5"},"u":{"$set":{"roundName":"rc5"}},"multi":true}]}</ext:command>
+            </ext:runCommand>
+            <ext:runCommand>
+                <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"RC6"},"u":{"$set":{"roundName":"rc6"}},"multi":true}]}</ext:command>
+            </ext:runCommand>
+            <ext:runCommand>
+                <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"RC7"},"u":{"$set":{"roundName":"rc7"}},"multi":true}]}</ext:command>
+            </ext:runCommand>
+            <ext:runCommand>
+                <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"RC8"},"u":{"$set":{"roundName":"rc8"}},"multi":true}]}</ext:command>
+            </ext:runCommand>
+            <ext:runCommand>
+                <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"RC9"},"u":{"$set":{"roundName":"rc9"}},"multi":true}]}</ext:command>
+            </ext:runCommand>
+            <ext:runCommand>
+                <ext:command>{"update":"lts_review_round_name","updates":[{"q":{"roundName":"RC10"},"u":{"$set":{"roundName":"rc10"}},"multi":true}]}</ext:command>
+            </ext:runCommand>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>
