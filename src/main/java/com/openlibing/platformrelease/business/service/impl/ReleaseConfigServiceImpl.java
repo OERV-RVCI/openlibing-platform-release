@@ -258,8 +258,7 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
         }
 
         // 2.验证软件包下载方式
-        if (dto.getSoftwareDownloadType() == null
-                || StringUtils.isBlank(dto.getObsEndpoint()) || StringUtils.isBlank(dto.getObsBucketName())) {
+        if (dto.getSoftwareDownloadType() == null || StringUtils.isBlank(dto.getObsBucketName())) {
             return DataResult.failureMessage("请填写软件包下载途径配置");
         }
 
