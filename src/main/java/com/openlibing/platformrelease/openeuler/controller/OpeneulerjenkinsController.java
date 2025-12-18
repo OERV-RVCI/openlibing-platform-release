@@ -116,9 +116,9 @@ public class OpeneulerjenkinsController {
      * @return MultiResponse
      */
     @RequestMapping(value = "/updateVersionStatus", method = RequestMethod.POST)
-    public MultiResponse updateVersionStatus( @RequestParam(value = "issueId", required = true) String issueId, @RequestParam(value = "reviewId", required = true) String reviewId, @RequestParam(value = "status", required = true) String status, @RequestParam(value = "userId", required = true) String userId){
+    public MultiResponse updateVersionStatus( @RequestParam(value = "issueUrl", required = true) String issueUrl, @RequestParam(value = "reviewId", required = true) String reviewId, @RequestParam(value = "status", required = true) String status, @RequestParam(value = "userId", required = true) String userId){
 
-        return userOpeneulerjenkinsDelegate.updateVersionStatus(issueId, reviewId, status, userId);
+        return userOpeneulerjenkinsDelegate.updateVersionStatus(issueUrl, reviewId, status, userId);
     }
 
     /**
