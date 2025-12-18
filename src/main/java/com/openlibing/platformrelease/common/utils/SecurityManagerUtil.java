@@ -31,7 +31,6 @@ public class SecurityManagerUtil {
         try {
             return SecurityUtil.decrypt(data, staticPart1);
         } catch (Exception e) {
-            log.error("decrypt error, data: {}", data, e);
             return null;
         }
     }
@@ -45,7 +44,6 @@ public class SecurityManagerUtil {
         try {
             return SecurityUtil.encrypt(data, staticPart1);
         } catch (Exception e) {
-            log.error("encrypt error, data: {}", data, e);
             return null;
         }
     }

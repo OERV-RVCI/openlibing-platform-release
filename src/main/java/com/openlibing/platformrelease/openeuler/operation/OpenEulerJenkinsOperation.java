@@ -338,14 +338,14 @@ public class OpenEulerJenkinsOperation {
     /**
      * 根据reviewId 和 issueId 管理员手动修改cve/bugfix版本状态
      *
-     * @param issueId  issueId
+     * @param issueUrl  issueUrl
      * @param reviewId reviewId
      * @param status   版本状态
      */
-    public void updateVersionStatus(String issueId, String reviewId, String status) {
+    public void updateVersionStatus(String issueUrl, String reviewId, String status) {
         Criteria criteria = new Criteria();
         criteria.and("reviewId").is(reviewId);
-        criteria.and("issueId").is(issueId);
+        criteria.and("issueUrl").is(issueUrl);
         Update update = new Update();
         update.set("versionStatus", status);
         mongoTemplate.updateFirst(new Query(criteria), update, PublishReviewCollectionName.CVE_AND_BUGFIXES);

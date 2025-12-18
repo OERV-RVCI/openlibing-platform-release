@@ -37,6 +37,7 @@ import com.openlibing.platformrelease.business.service.ReleaseSoftwareBuildDataS
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVo;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
+import com.openlibing.platformrelease.business.vo.config.HwProjectInfoVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseTemplateVo;
 import com.openlibing.platformrelease.common.page.PageData;
@@ -48,6 +49,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,7 +64,11 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Service
-public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, ReleaseGroupEntity> implements ReleaseBaseService {
+public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, ReleaseGroupEntity>
+    implements ReleaseBaseService {
+
+    @Value("${obs.endpoint}")
+    private String obsEndPoint;
 
     @Resource
     private ReleaseReviewDao releaseReviewDao;// 发布评审单
@@ -193,18 +199,18 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             }
             // 查询模板
             ReleaseTemplateEntity templateEntity = releaseTemplateDao.selectOne(
-                new LambdaQueryWrapper<ReleaseTemplateEntity>()
-                    .eq(ReleaseTemplateEntity::getId, dto.getTemplateId())
-                    .eq(ReleaseTemplateEntity::getProjectId, projectId)
-            );
+                new LambdaQueryWrapper<ReleaseTemplateEntity>().eq(ReleaseTemplateEntity::getId, dto.getTemplateId())
+                    .eq(ReleaseTemplateEntity::getProjectId, projectId));
 
+            // 提交评审的时候选择线下评审直接将状态设置为签发中
             if (ReleaseStatus.IN_REVIEW.value.equals(dto.getOperation())) {
                 if (dto.getHaveReview() != null && dto.getHaveReview() == 2) {
-                    // 提交评审的时候选择线下评审直接将状态设置为签发中
                     reviewEntity.setReviewStatus(ReleaseStatus.IN_SIGNED.code);
                 }
             }
 
+            // 华为云obsendpoint保留创建时的初始数据
+            reviewEntity.setObsEndpoint(reviewEntityOld.getObsEndpoint());
             // 新增发布评审单
             externalInterfaceServiceImpl.insertReviewEntity(reviewEntity, templateEntity);
 
@@ -293,6 +299,17 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 .last("LIMIT 1"));
         if (reviewEntityOld != null) {
             return DataResult.failureMessage("该产品和版本已经创建有发布评审单");
+        }
+
+        // 获取项目的obs_endpoint
+        HwProjectInfoVo hwProjectInfoVo = releaseReviewDao.queryHwProjectInfoVo(projectId);
+        if (hwProjectInfoVo == null) {
+            return DataResult.failureMessage("项目华为云账号信息为空，请录入账号信息");
+        }
+        String[] split = obsEndPoint.split("\\.");
+        String obsEndpoint = split[0] + "." + hwProjectInfoVo.getRegion() + "." + split[2] + "." + split[3];
+        if (!obsEndpoint.startsWith("https")) {
+            obsEndpoint = "https://" + obsEndpoint + "/";
         }
         ReleaseReviewEntity reviewEntity = new ReleaseReviewEntity();
         reviewEntity.setProductName(dto.getProductName());
