@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!-- 创建构建包json文件信息表：release_software_build_data -->
+    <changeSet id="202512_add_release_software_build_data" author="zhuangzhiting">
+        <!-- 前置条件：表不存在才执行 -->
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="add_release_software_build_data"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="release_software_build_data" remarks="发布包构建数据">
+            <column name="id" type="INT(32)" autoIncrement="true" remarks="主键Id">
+                <constraints primaryKey="true" primaryKeyName="pk_release_software_build_data"/>
+            </column>
+
+            <column name="review_id" type="INT(32)" remarks="评审单ID">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="file_name" type="VARCHAR(500)" remarks="软件包名"/>
+            <column name="file_path" type="VARCHAR(500)" remarks="软件包地址名"/>
+            <column name="sha256_sum" type="VARCHAR(500)" remarks="sha256的值"/>
+            <column name="repo_url" type="VARCHAR(500)" remarks="仓库地址"/>
+            <column name="repo_branch" type="VARCHAR(500)" remarks="仓库分支"/>
+            <column name="commit_id" type="VARCHAR(500)" remarks="commit Id"/>
+            <column name="build_time" type="VARCHAR(500)" remarks="构建时间"/>
+        </createTable>
+
+        <!-- 回滚：删除表 -->
+        <rollback>
+            <dropTable tableName="release_software_build_data" cascadeConstraints="true"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

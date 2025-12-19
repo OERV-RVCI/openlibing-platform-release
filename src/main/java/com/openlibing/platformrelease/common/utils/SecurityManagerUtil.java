@@ -45,7 +45,6 @@ public class SecurityManagerUtil {
         try {
             return SecurityUtil.encrypt(data, staticPart1);
         } catch (Exception e) {
-            log.error("encrypt error, data: {}", data, e);
             return null;
         }
     }
