@@ -465,11 +465,11 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
             String url;
             String accessToken;
             if (SundryConstantName.GITEE_KEY.equals(updatePlatform)) {
-                url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
+                url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.GITEE_KEY)
                     + "api/v5/repos/src-openeuler/issues/{number}/pull_requests?repo={repo}";
                 accessToken = SecurityUtil.decrypt(openlibingBotGiteeToken, part1);
             } else if (SundryConstantName.GITCODE_KEY.equals(updatePlatform)) {
-                url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
+                url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.GITCODE_KEY)
                     + "api/v5/repos/src-openeuler/{repo}/issues/{number}/pull_requests";
                 accessToken = SecurityUtil.decrypt(openlibingCIGitCodeToken, part1);
             } else {
