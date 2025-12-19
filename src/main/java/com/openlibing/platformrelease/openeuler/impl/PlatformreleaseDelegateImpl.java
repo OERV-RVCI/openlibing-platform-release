@@ -1327,7 +1327,8 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 }
                 if (CollectionUtils.isNotEmpty(problemTableVoList)) {
                     problemTable.append(
-                        "<table style=\"width: 100%; overflow-x: scroll; font-size: 14px;\" border=\"1\" cellspacing=\"0\">");
+                        "<table style=\"width: 100%; overflow-x: scroll; "
+                            + "font-size: 14px;\" border=\"1\" cellspacing=\"0\">");
                     problemTable.append(
                         "<tr bgcolor=\"#FFCA28\" align=\"center\">" + "<td><b>序号</b></td>" + "<td><b>里程碑</b></td>"
                             + "<td><b>任务ID</b></td>" + "<td><b>任务标题</b></td>" + "<td><b>优先级</b></td>"
@@ -3267,7 +3268,8 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             StringBuilder overdueCveTable = new StringBuilder();
             if (CollectionUtils.isNotEmpty(overdueCveVoList)) {
                 overdueCveTable.append(
-                    "<table style=\"width: 100%; overflow-x: scroll; font-size: 14px;\" border=\"1\" cellspacing=\"0\">");
+                    "<table style=\"width: 100%; overflow-x: scroll; "
+                        + "font-size: 14px;\" border=\"1\" cellspacing=\"0\">");
                 overdueCveTable.append(
                     "<tr bgcolor=\"#FFCA28\" align=\"center\">" + "<td><b>序号</b></td>" + "<td><b>漏洞编号</b></td>"
                         + "<td><b>Issue ID</b></td>" + "<td><b>剩余天数</b></td>" + "<td><b>cvss评分</b></td>"
@@ -3297,21 +3299,33 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         guidanceDocument.append("<h2>" + contentNum + "." + "openEuler社区指导文档及开放平台链接</h2>");
         guidanceDocument.append("<h3>openEuler版本分支维护规范：</h3>");
         String master = "<a href=" + giteeUrlPrefix
-            + "openeuler/release-management/blob/master/openEuler%E7%89%88%E6%9C%AC%E5%88%86%E6%94%AF%E7%BB%B4%E6%8A%A4%E8%A7%84%E8%8C%83.md>"
+            + "openeuler/release-management/blob/master/openEuler%E7%89%88%E6%9C"
+            + "%AC%E5%88%86%E6%94%AF%E7%BB%B4%E6%8A%A4%E8%A7%84%E8%8C%83.md>"
             + giteeUrlPrefix
-            + "openeuler/release-management/blob/master/openEuler%E7%89%88%E6%9C%AC%E5%88%86%E6%94%AF%E7%BB%B4%E6%8A%A4%E8%A7%84%E8%8C%83.md</a>";
+            + "openeuler/release-management/blob/master/openEuler%E7%89%88%E6%9"
+            + ""
+            + "C%AC%E5%88%86%E6%94%AF%E7%BB%B4%E6%8A%A4%E8%A7%84%E8%8C%83.md</a>";
         guidanceDocument.append("<p>" + master + "</p>");
         guidanceDocument.append("<h3>openEuler release-management版本分支PR指导：</h3>");
         String blob = "<a href=" + giteeUrlPrefix
-            + "openeuler/release-management/blob/master/openEuler%E5%BC%80%E5%8F%91%E8%80%85%E6%8F%90%E4%BA%A4PR%E6%8C%87%E5%AF%BC%E6%96%87%E6%A1%A3.md>"
+            + "openeuler/release-management/blob/master/openEuler%E5%BC%80%E5"
+            + "%8F%91%E8%80%85%E6%8F%90%E4%BA%A4PR%E6%8C%87%E5%AF%BC%E6%96%87%E6%A1%A3.md>"
             + giteeUrlPrefix
-            + "openeuler/release-management/blob/master/openEuler%E5%BC%80%E5%8F%91%E8%80%85%E6%8F%90%E4%BA%A4PR%E6%8C%87%E5%AF%BC%E6%96%87%E6%A1%A3.md</a>";
+            + "openeuler/release-management/blob/master/openEuler%E5%BC%80%"
+            + "E5%8F%91%E8%80%85%E6%8F%90%E4%BA%A4PR%E6%8C%87%E5%AF%BC%E6%96%87%E6%A1%A3.md</a>";
         guidanceDocument.append("<p>" + blob + "</p>");
         guidanceDocument.append("<h3>社区QA 版本测试提单规范：</h3>");
         String qa = "<a href=" + giteeUrlPrefix
-            + "openeuler/QA/blob/master/%E7%A4%BE%E5%8C%BA%E7%89%88%E6%9C%ACissue%E5%88%9B%E5%BB%BA%E5%A4%84%E7%90%86%E6%B5%81%E7%A8%8B%E4%B8%8E%E8%A7%84%E8%8C%83/%E7%A4%BE%E5%8C%BA%E7%89%88%E6%9C%ACissue%E5%88%9B%E5%BB%BA%E5%A4%84%E7%90%86%E6%B5%81%E7%A8%8B%E4%B8%8E%E8%A7%84%E8%8C%83.md>"
+            + "openeuler/QA/blob/master/"
+            + "%E7%A4%BE%E5%8C%BA%E7%89%88%E6%9C%AC"
+            + "issue%E5%88%9B%E5%BB%BA%E5%A4%84%E7%90%86%E6%B5%81%E7%A8%8"
+            + "B%E4%B8%8E%E8%A7%84%E8%8C%83/%E7%A4%BE%E5%8C%BA%E7%89%88%E6%9C%AC"
+            + "issue%E5%88%9B%E5%BB%BA%E5%A4%84%E7%90%86%E6%B5%81%E7%A8%8B%E4%B8%8E%E8%A7%84%E8%8C%83.md>"
             + giteeUrlPrefix
-            + "openeuler/QA/blob/master/%E7%A4%BE%E5%8C%BA%E7%89%88%E6%9C%ACissue%E5%88%9B%E5%BB%BA%E5%A4%84%E7%90%86%E6%B5%81%E7%A8%8B%E4%B8%8E%E8%A7%84%E8%8C%83/%E7%A4%BE%E5%8C%BA%E7%89%88%E6%9C%ACissue%E5%88%9B%E5%BB%BA%E5%A4%84%E7%90%86%E6%B5%81%E7%A8%8B%E4%B8%8E%E8%A7%84%E8%8C%83.md</a>";
+            + "openeuler/QA/blob/master/%E7%A4%BE%E5%8C%BA%E7%89%88%E6%9C%AC"
+            + "issue%E5%88%9B%E5%BB%BA%E5%A4%84%E7%90%86%E6%B5%81%E7%A8%8B%E4%B8%8E%E8%"
+            + "A7%84%E8%8C%83/%E7%A4%BE%E5%8C%BA%E7%89%88%E6%9C%AC"
+            + "issue%E5%88%9B%E5%BB%BA%E5%A4%84%E7%90%86%E6%B5%81%E7%A8%8B%E4%B8%8E%E8%A7%84%E8%8C%83.md</a>";
         guidanceDocument.append("<p>" + qa + "</p>");
         JenkinsJobConfig jenkinsJobConfig = openEulerJenkinsOperation.queryJobConfigByJobName("radiatest-openeule-url");
         guidanceDocument.append("<h3>社区QA 测试平台 radiates：</h3>");

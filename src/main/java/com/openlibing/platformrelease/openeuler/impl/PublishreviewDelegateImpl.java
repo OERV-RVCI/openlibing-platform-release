@@ -632,8 +632,8 @@ public class PublishreviewDelegateImpl implements PublishreviewDelegate {
                 .append("pr:pr所在仓库必须和包名称保持一致").append("<br/>")
                 .append("例如：").append("<br/>")
                 .append("gazelle").append("<br/>")
-                .append("issue:https://gitee.com/src-openeuler/gazelle/issues/xxx").append("<br/>")
-                .append("pr:https://gitee.com/src-openeuler/gazelle/pulls/xxx").append("<br/>");
+                .append("issue:https://gitcode.com/src-openeuler/gazelle/issues/xxxx").append("<br/>")
+                .append("pr:https://gitcode.com/src-openeuler/gazelle/pull/xxxx").append("<br/>");
         return versionTarget.toString();
     }
 
