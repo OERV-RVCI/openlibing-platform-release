@@ -92,9 +92,9 @@ public class ReleaseReviewVo implements Serializable {
     private String decisionUserName;
 
     /**
-     * 发布方式（1：华为云流水线，2：代码仓发行版）
+     * 发布方式（1：华为云流水线，2：代码仓发行版，3：pypi仓库）
      */
-    private Integer releaseMethod;
+    private String releaseMethod;
 
     // 发布流水线ID
     private String pipelineId;

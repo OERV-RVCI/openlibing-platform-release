@@ -35,7 +35,7 @@ public class ReleaseTemplateConfigDTO implements Serializable {
 
     // 发布路径（1：华为云流水线，2：代码仓发行版）
     @NotNull(message = "发布方式不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
-    private Integer releaseMethod;
+    private String releaseMethod;
 
     // 发布流水线ID - 对应发布路径为华为云流水线
     private String pipelineId;

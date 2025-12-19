@@ -182,7 +182,7 @@ public class SafeScanServiceImpl implements SafeScanService {
         HashMap<String, String> fileNameToSha256Sum = new HashMap<>();
         // 华为云桶下载和选择社区/Pypi发布进行校验sha256值
         if (reviewEntity.getSoftwareDownloadType() != null && reviewEntity.getSoftwareDownloadType() == 1
-            && reviewEntity.getReleaseMethod() != null && reviewEntity.getReleaseMethod() > 1) {
+            && StringUtils.isNotBlank(reviewEntity.getReleaseMethod()) && (reviewEntity.getReleaseMethod().contains("2") || reviewEntity.getReleaseMethod().contains("3"))) {
             List<ReleaseSoftwareBuildDataEntity> buildDataEntities
                 = releaseSoftwareBuildDataDao.queryByReviewId(reviewEntity.getId());
             if (!CollectionUtils.isEmpty(buildDataEntities)) {

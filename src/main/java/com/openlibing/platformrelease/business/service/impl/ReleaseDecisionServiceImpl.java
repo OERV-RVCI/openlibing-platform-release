@@ -148,7 +148,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      * @param reviewEntity
      */
     public DataResult<Integer> runRelease(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
-        if (Integer.valueOf(1).equals(reviewEntity.getReleaseMethod())) {
+        if (reviewEntity.getReleaseMethod().contains("1")) {
             if (StringUtils.isBlank(reviewEntity.getPipelineRunId())) {
                 List<Map<String, String>> releasePipelineParams = dto.getReleasePipelineParams();
                 if (CollectionUtils.isNotEmpty(releasePipelineParams)) {
@@ -171,7 +171,8 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                 );
             }
             return DataResult.successData(reviewEntity.getId());
-        } else if (Integer.valueOf(2).equals(reviewEntity.getReleaseMethod())) {
+        }
+        if (reviewEntity.getReleaseMethod().contains("2")) {
             // 触发代码仓发行版
             return this.runReleaseCodeRepo(projectId, reviewEntity, dto);
         } else {
@@ -485,7 +486,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                 .set(StringUtils.isNotBlank(dto.getDecisionContent()), ReleaseReviewEntity::getDecisionContent, dto.getDecisionContent())
                 .set(ReleaseReviewEntity::getDecisionStatus, YesOrNoEnum.YES.getCode());
         // 设置发布仓地址
-        if (Integer.valueOf(2).equals(reviewEntity.getReleaseMethod()) && StringUtils.isNotBlank(reviewEntity.getRepoUrl())) {
+        if (reviewEntity.getReleaseMethod().contains("1") && StringUtils.isNotBlank(reviewEntity.getRepoUrl())) {
             wrapper.set(ReleaseReviewEntity::getReleaseUrl, reviewEntity.getRepoUrl().replace(".git", "/releases"));
         }
         releaseReviewDao.update(null, wrapper);
@@ -752,7 +753,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                 return;
             }
             // 判断发布方式
-            if (!Integer.valueOf(1).equals(reviewEntity.getReleaseMethod())) {
+            if (!reviewEntity.getReleaseMethod().contains("1")) {
                 return;
             }
             // 2.查询项目信息

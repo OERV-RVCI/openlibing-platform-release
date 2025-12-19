@@ -69,5 +69,5 @@ public class ReleaseReviewDTO implements Serializable {
 
     private String obsEndpoint;
 
-    private Integer releaseMethod;
+    private String releaseMethod;
 }

@@ -24,6 +24,7 @@ import lombok.SneakyThrows;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -82,12 +83,12 @@ public class ReleaseSoftwareBuildDataServiceImpl implements ReleaseSoftwareBuild
             return;
         }
         // 发布方式非代码仓发行版或pypi仓库
-        if (Objects.isNull(reviewEntity.getReleaseMethod())) {
+        if (StringUtils.isBlank(reviewEntity.getReleaseMethod())) {
             return;
         }
         // 2-代码仓发行版  3-pypi仓库
-        if (!NumberConstant.INTEGER_TWO.equals(reviewEntity.getReleaseMethod())
-            && !NumberConstant.INTEGER_THREE.equals(reviewEntity.getReleaseMethod())) {
+        if (!reviewEntity.getReleaseMethod().contains("2")
+            && !reviewEntity.getReleaseMethod().contains("3")) {
             return;
         }
         // 查询发布评审病毒扫描详情表
