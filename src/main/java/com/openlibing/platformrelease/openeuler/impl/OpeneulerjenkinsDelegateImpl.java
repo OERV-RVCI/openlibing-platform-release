@@ -173,11 +173,6 @@ public class OpeneulerjenkinsDelegateImpl implements OpeneulerjenkinsDelegate {
                 String issueUrlStringNew = issueUrlString.replace("gitcode.com", "api.gitcode.com/api/v5/repos");
                 String accessToken = SecurityUtil.decrypt(openlibingCIGitCodeToken, part1);
                 String url = issueUrlStringNew + "?access_token=" + accessToken;
-                // String url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
-                //         + "api/v5/enterprises/open_euler/issues/{number}";
-                // url = url.replace("{number}", issueIdString);
-                // String accessToken = GitPlatformUtil.getGitPlatformToken(null, reviewInfo.getProjectId(), SundryConstantName.OPEN_EULER_GIT_PLATFORM);
-                // url += "?access_token=" + accessToken;
                 Response response = HttpRequestUtil.getResponse(url);
                 switch (response.code()) {
                     case (404):

@@ -38,7 +38,6 @@ public class SundryConstantName {
      */
     public static final String REVIEW_ITEMS_NOT_INVOLVED = "03";
 
-
     /**
      * build openeuler地址
      */
@@ -77,21 +76,25 @@ public class SundryConstantName {
     /**
      * GITCODE ISSUE链接格式正则表达式
      */
-    public static final Pattern GITCODE_ISSUE_FORMAT = Pattern.compile("https://gitcode\\.com/([\\w.-]+)/([\\w.-]+)/issues/(\\d+)");
+    public static final Pattern GITCODE_ISSUE_FORMAT = Pattern.compile(
+        "https://gitcode\\.com/([\\w.-]+)/([\\w.-]+)/issues/(\\d+)");
 
     /**
      * ATOMGIT ISSUE链接格式正则表达式
      */
-    public static final Pattern ATOMGIT_ISSUE_FORMAT = Pattern.compile("https://atomgit\\.com/([\\w.-]+)/([\\w.-]+)/issues/(\\d+)");
+    public static final Pattern ATOMGIT_ISSUE_FORMAT = Pattern.compile(
+        "https://atomgit\\.com/([\\w.-]+)/([\\w.-]+)/issues/(\\d+)");
 
     /**
      * 提取issue样式一
      */
-    public static final Pattern ISSUE_STYLE_ONE =  Pattern.compile("#[A-Z0-9]+:");
+    public static final Pattern ISSUE_STYLE_ONE = Pattern.compile("#[A-Z0-9]+:");
+
     /**
      * 提取issue样式二
      */
     public static final Pattern ISSUE_STYLE_TWO = Pattern.compile("/issues/([A-Z0-9]+)");
+
     /**
      * 提取issue样式三
      */
@@ -101,10 +104,12 @@ public class SundryConstantName {
      * 提取issue样式三_gitcode
      */
     public static final Pattern ISSUE_STYLE_THREE_GITCODE = Pattern.compile("src-openeuler/kernel/pull/\\d+");
+
     /**
      * 提取issue样式四
      */
     public static final Pattern ISSUE_STYLE_FOUR = Pattern.compile("issue:\\s*#([A-Z0-9]+)");
+
     /**
      * 提取issue样式五
      */
@@ -146,7 +151,6 @@ public class SundryConstantName {
      * 正则表达式匹配 CVSS 向量字符串，支持 CVSS 2.0 或 CVSS 3.0
      */
     public static final Pattern VECTOR_SCORE_REGEX = Pattern.compile("Vector：CVSS：(2\\.0|3\\.0)/([A-Za-z0-9:/-]+)");
-
 
     public static final Pattern REPO_URL_REGEX = Pattern.compile("repo.openeuler.org(/.*)");
 

@@ -50,8 +50,6 @@ import org.springframework.util.ObjectUtils;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
-import java.net.MalformedURLException;
-import java.net.URL;
 import java.text.SimpleDateFormat;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -295,19 +293,22 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                         StringJoiner issueId = new StringJoiner(",");
                         Set<String> kernelIssueId = new HashSet<>();
                         for (String result : resultList) {
-                            //匹配样式一:issue：#I91IBE:[20.03-LTS-SP4]avahi-autoipd安装时显示安装的包为avahi
+                            // 匹配样式一:issue：#I91IBE:[20.03-LTS-SP4]avahi-autoipd安装时显示安装的包为avahi
+
                             Pattern patternOne = SundryConstantName.ISSUE_STYLE_ONE;
                             Matcher matcherOne = patternOne.matcher(result);
                             while (matcherOne.find()) {
                                 issueId.add(matcherOne.group().substring(1, matcherOne.group().length() - 1));
                             }
-                            //匹配样式二:/issues/I91IBE
+                            // 匹配样式二:/issues/I91IBE
+
                             Pattern patternTwo = SundryConstantName.ISSUE_STYLE_TWO;
                             Matcher matcherTwo = patternTwo.matcher(result);
                             while (matcherTwo.find()) {
                                 issueId.add(matcherTwo.group(1));
                             }
-                            //匹配样式三:/src-openeuler/kernel/pulls/1447
+                            // 匹配样式三:/src-openeuler/kernel/pulls/1447
+
                             Pattern patternThree = SundryConstantName.ISSUE_STYLE_THREE;
                             Matcher matcherThree = patternThree.matcher(result);
                             JenkinsJobConfig jenkinsJobConfigGitee = openEulerJenkinsOperation.queryJobConfigByJobName(
@@ -327,19 +328,22 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                                         .collect(Collectors.toCollection(HashSet::new)));
                                 }
                             }
-                            //匹配样式四:issue:#I9HCQ7
+                            // 匹配样式四:issue:#I9HCQ7
+
                             Pattern patternFour = SundryConstantName.ISSUE_STYLE_FOUR;
                             Matcher matcherFour = patternFour.matcher(result);
                             while (matcherFour.find()) {
                                 issueId.add(matcherFour.group(1));
                             }
-                            //匹配样式五:issue：#I9HCQ7
+                            // 匹配样式五:issue：#I9HCQ7
+
                             Pattern patternFive = SundryConstantName.ISSUE_STYLE_FIVE;
                             Matcher matcherFive = patternFive.matcher(result);
                             while (matcherFive.find()) {
                                 issueId.add(matcherFive.group(1));
                             }
-                            //匹配样式六:issue=IA8HJQ
+                            // 匹配样式六:issue=IA8HJQ
+
                             Pattern patternSix = SundryConstantName.ISSUE_STYLE_SIX;
                             Matcher matcherSix = patternSix.matcher(result);
                             while (matcherSix.find()) {
@@ -717,10 +721,12 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             try {
                 // 更新cve&bugfix列表数据
                 if (SundryConstantName.GITEE_KEY.equals(updatePlatform)) {
-                    //GITEE
+                    // GITEE
+
                     updateCveAndBugfixData(reviewId, reviewInfo.getVersionNum(), reviewInfo.getProjectId());
                 } else {
-                    //GITCODE
+                    // GITCODE
+
                     updateCveAndBugfixDataGitcode(reviewId, reviewInfo.getVersionNum(), reviewInfo.getProjectId());
                 }
 
@@ -753,13 +759,17 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 body.append(publishreviewDelegateImpl.getVersionTarget(reviewInfo.getVersionNum()))
                     .append("<br/>")
                     .append(publishreviewDelegateImpl.getResponsiblePerson())
-                    //1.发布范围
+                    // 1.发布范围
+
                     .append(this.getReleaseRange(reviewId))
-                    //2.测试repo源
+                    // 2.测试repo源
+
                     .append(this.getTestRepo(reviewId))
-                    //3.安装、自编译问题
+                    // 3.安装、自编译问题
+
                     .append(this.getInstallProblem())
-                    //4.遗留问题
+                    // 4.遗留问题
+
                     .append(this.getLegacyProblem());
                 requestBodyMap.put("body", body.toString());
                 String requestBodyString = JSON.toJSONString(requestBodyMap);
