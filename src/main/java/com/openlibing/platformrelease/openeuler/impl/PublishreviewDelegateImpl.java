@@ -3,6 +3,7 @@ package com.openlibing.platformrelease.openeuler.impl;
 import com.alibaba.fastjson2.JSON;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
+import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.utils.*;
 import com.openlibing.platformrelease.openeuler.delegate.PublishreviewDelegate;
@@ -27,6 +28,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.jsoup.safety.Safelist;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -71,6 +73,18 @@ public class PublishreviewDelegateImpl implements PublishreviewDelegate {
 
     @Autowired
     private PlatformreleaseDelegateImpl platformreleaseDelegateImpl;
+
+    @Value("${openeuler.release.update.platform}")
+    private String updatePlatform;
+
+    @Value("${openlibing.ci.gitcode.token}")
+    private String openlibingCIGitCodeToken;
+
+    @Value("${openlibing.bot.gitee.token}")
+    private String openlibingBotGiteeToken;
+
+    @Value("${security.part1}")
+    private String part1;
 
     /**
      * 评审领域-查询
@@ -537,19 +551,34 @@ public class PublishreviewDelegateImpl implements PublishreviewDelegate {
         publishReviewOperation.saveReviewHistory(reviewHistoryModel);
     }
 
-    //创建公示issue链接
+    /**
+     * 创建发布issue
+     *
+     * @param reviewId       评审单id
+     * @param projectName    项目名
+     * @param versionNum     版本号
+     */
     public void creatIssue(String reviewId, String projectName, String versionNum) {
         try {
             PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId(projectName);
             String publicityIssueOwner = publishConfig.getPublicityIssueOwner();
             String publicityIssueRepo = publishConfig.getPublicityIssueRepo();
-            String accessToken = GitPlatformUtil.getGitPlatformToken(null, projectName, SundryConstantName.OPEN_EULER_GIT_PLATFORM);
-            String url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.OPEN_EULER_GIT_PLATFORM)
-                    + "api/v5/repos/" + publicityIssueOwner + "/issues";
+            String accessToken = null;
+            String url = null;
             Map<String, Object> requestBodyMap = new HashMap<>();
-            requestBodyMap.put("access_token", accessToken);
+            if (SundryConstantName.GITEE_KEY.equals(updatePlatform)) {
+                accessToken = SecurityUtil.decrypt(openlibingBotGiteeToken, part1);
+                requestBodyMap.put("access_token", accessToken);
+                requestBodyMap.put("labels", "sig/sig-release-mana");
+                url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.GITEE_KEY)
+                    + "api/v5/repos/" + publicityIssueOwner + "/issues";
+            } else {
+                accessToken = SecurityUtil.decrypt(openlibingCIGitCodeToken, part1);
+                url = GitPlatformUtil.getGitPlatformAddress(SundryConstantName.GITCODE_KEY)
+                    + "api/v5/repos/" + publicityIssueOwner + "/issues" + "?access_token=" + accessToken;
+            }
+
             requestBodyMap.put("repo", publicityIssueRepo);
-            requestBodyMap.put("labels", "sig/sig-release-mana");
             String title = versionNum + " release";
             requestBodyMap.put("title", title);
             StringBuilder body = new StringBuilder();
@@ -603,8 +632,8 @@ public class PublishreviewDelegateImpl implements PublishreviewDelegate {
                 .append("pr:pr所在仓库必须和包名称保持一致").append("<br/>")
                 .append("例如：").append("<br/>")
                 .append("gazelle").append("<br/>")
-                .append("issue:https://gitee.com/src-openeuler/gazelle/issues/xxx").append("<br/>")
-                .append("pr:https://gitee.com/src-openeuler/gazelle/pulls/xxx").append("<br/>");
+                .append("issue:https://gitcode.com/src-openeuler/gazelle/issues/xxxx").append("<br/>")
+                .append("pr:https://gitcode.com/src-openeuler/gazelle/pull/xxxx").append("<br/>");
         return versionTarget.toString();
     }
 

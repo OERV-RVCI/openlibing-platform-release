@@ -1,8 +1,9 @@
 package com.openlibing.platformrelease.common.utils;
 
-
 import com.openlibing.common.security.security.SecurityUtil;
+
 import jakarta.annotation.PostConstruct;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
