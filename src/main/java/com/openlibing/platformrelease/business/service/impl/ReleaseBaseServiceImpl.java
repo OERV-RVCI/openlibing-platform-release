@@ -644,6 +644,27 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     }
 
     /**
+     * 查询评审历史记录
+     *
+     * @param userId 用户id
+     * @param projectId 项目id
+     * @param reviewId 评审单id
+     * @return 评审历史
+     */
+    @Override
+    public DataResult<List<ReleaseFieldItemsReviewEntity>> queryReviewHistory(String userId, String projectId,
+        Integer reviewId) {
+        // 按照评审时间降序
+        List<ReleaseFieldItemsReviewEntity> fieldItemsReviewEntityList =
+            releaseFieldItemReviewDao.selectList(
+                new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>()
+                    .eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewId)
+                    .orderByDesc(ReleaseFieldItemsReviewEntity::getUpdateTime) // 降序
+            );
+        return DataResult.successData(fieldItemsReviewEntityList);
+    }
+
+    /**
      * 评审单发起评审时，通知评审人员
      *
      * @param reviewId 评审单ID
