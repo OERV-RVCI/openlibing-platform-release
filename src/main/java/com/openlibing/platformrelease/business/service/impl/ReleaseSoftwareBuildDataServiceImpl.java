@@ -32,6 +32,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -87,8 +88,8 @@ public class ReleaseSoftwareBuildDataServiceImpl implements ReleaseSoftwareBuild
             return;
         }
         // 2-代码仓发行版  3-pypi仓库
-        if (!reviewEntity.getReleaseMethod().contains("2")
-            && !reviewEntity.getReleaseMethod().contains("3")) {
+        List<String> releaseMethods = Arrays.asList(reviewEntity.getReleaseMethod().split(","));
+        if (!releaseMethods.contains("2") && !releaseMethods.contains("3")) {
             return;
         }
         // 查询发布评审病毒扫描详情表
