@@ -147,6 +147,11 @@ public class ReleaseReviewEntity extends BaseEntity {
      * tag名称
      */
     private String tagName;
+
+    /**
+     * tag描述
+     */
+    private String tagMessage;
     /**
      * Release名称
      */
