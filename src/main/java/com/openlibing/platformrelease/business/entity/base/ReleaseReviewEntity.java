@@ -83,7 +83,7 @@ public class ReleaseReviewEntity extends BaseEntity {
      */
 	private String decisionUserName;
     /**
-     * 发布方式（1：华为云流水线，2：代码仓发行版）
+     * 发布方式（1：华为云流水线，2：代码仓发行版，3：pypi仓库）
      */
     private String releaseMethod;
     /**
@@ -111,7 +111,7 @@ public class ReleaseReviewEntity extends BaseEntity {
      */
 	private Integer haveReview;
     /**
-     * 软件包下载途径（1：华为云OBS）
+     * 软件包下载途径（1：制品包，2：源码包）
      */
     private Integer softwareDownloadType;
 
@@ -165,4 +165,19 @@ public class ReleaseReviewEntity extends BaseEntity {
      * 发布流水线自定义参数
      */
     private String releasePipelineParams;
+
+    /**
+     * tag描述
+     */
+    private String tagMessage;
+
+    /**
+     * 0-分支，1-commitId
+     */
+    private Integer tagSource;
+
+    /**
+     * 分支或commitid信息
+     */
+    private String tagSourceData;
 }
