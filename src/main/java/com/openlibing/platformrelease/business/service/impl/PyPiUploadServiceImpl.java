@@ -1,0 +1,157 @@
+/*
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
+
+package com.openlibing.platformrelease.business.service.impl;
+
+import com.openlibing.common.security.security.SecurityUtil;
+import com.openlibing.platformrelease.business.service.PyPiUploadService;
+
+import lombok.Data;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import java.io.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * PyPI包上传工具类
+ * 通过调用Python的twine工具实现Java环境下的PyPI包上传
+ */
+@Service
+public class PyPiUploadServiceImpl implements PyPiUploadService {
+    
+    // 默认twine命令名
+    private static final String DEFAULT_TWINE_COMMAND = "twine";
+    
+    // PyPI仓库URL
+    @Value("${release.pypi.repository.url}")
+    public String pypiRepositoryUrl;
+
+    @Value("${release.pypi.username}")
+    private String username;
+
+    @Value("${release.pypi.password}")
+    private String password;
+
+    @Value("${security.part1}")
+    private String part1;
+
+    /**
+     * 上传结果类
+     */
+    @Data
+    public static class UploadResult {
+        private final int exitCode;        // 命令退出码
+        private final String output;       // 命令输出
+        private final String error;        // 命令错误
+        private final boolean success;     // 是否成功
+        
+        public UploadResult(int exitCode, String output, String error) {
+            this.exitCode = exitCode;
+            this.output = output;
+            this.error = error;
+            this.success = exitCode == 0;
+        }
+
+        @Override
+        public String toString() {
+            return String.format("UploadResult{success=%b, exitCode=%d, output='%s', error='%s'}",
+                    success, exitCode, output, error);
+        }
+    }
+    
+    /**
+     * 上传多个Python包到PyPI
+     * @param packagePaths 包文件路径列表
+     * @return 上传结果
+     * @throws IOException 如果执行命令时发生错误
+     */
+    public UploadResult upload(List<String> packagePaths) throws IOException {
+        Objects.requireNonNull(packagePaths, "包路径列表不能为空");
+        if (packagePaths.isEmpty()) {
+            throw new IllegalArgumentException("包路径列表不能为空");
+        }
+        
+        List<String> command = buildUploadCommand(String.join(" ", packagePaths));
+        return executeCommand(command);
+    }
+    
+    /**
+     * 构建上传命令
+     * @param packagePath 包文件路径
+     * @return 命令列表
+     */
+    private List<String> buildUploadCommand(String packagePath) {
+        List<String> command = new ArrayList<>();
+        
+        // 添加twine命令
+        command.add(DEFAULT_TWINE_COMMAND);
+        command.add("upload");
+        
+        // 添加仓库URL
+        command.add("--repository-url");
+        command.add(pypiRepositoryUrl);
+        
+        // 添加认证信息
+        // 使用用户名密码认证
+        command.add("--username");
+        command.add(username);
+        command.add("--password");
+        String decrypted = SecurityUtil.decrypt(password, part1);
+        command.add(decrypted);
+
+        // 添加其他选项
+        command.add("--verbose");
+        
+        // 添加包路径
+        command.add(packagePath);
+        
+        return command;
+    }
+    
+    /**
+     * 执行命令
+     * @param command 命令列表
+     * @return 执行结果
+     * @throws IOException 如果执行命令时发生错误
+     */
+    private UploadResult executeCommand(List<String> command) throws IOException {
+        ProcessBuilder processBuilder = new ProcessBuilder(command);
+        processBuilder.redirectErrorStream(false);
+        
+        Process process = processBuilder.start();
+        
+        // 读取输出
+        String output = readStream(process.getInputStream());
+        String error = readStream(process.getErrorStream());
+        
+        try {
+            int exitCode = process.waitFor();
+            return new UploadResult(exitCode, output, error);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("命令执行被中断: " + e.getMessage(), e);
+        }
+    }
+    
+    /**
+     * 读取流内容
+     * @param inputStream 输入流
+     * @return 流内容
+     * @throws IOException 如果读取流时发生错误
+     */
+    private String readStream(InputStream inputStream) throws IOException {
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line).append(System.lineSeparator());
+            }
+        }
+        return sb.toString().trim();
+    }
+}
