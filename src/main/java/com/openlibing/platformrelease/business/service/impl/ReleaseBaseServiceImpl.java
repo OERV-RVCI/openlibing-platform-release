@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.openlibing.common.pojo.entity.OpenLiBingUserInfoEntity;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.platformrelease.business.dto.base.ReleaseFieldItemsReviewDTO;
 import com.openlibing.platformrelease.business.dto.base.ReleaseFieldReviewDTO;
@@ -25,6 +26,7 @@ import com.openlibing.platformrelease.business.mapper.base.ReleaseFieldItemsRevi
 import com.openlibing.platformrelease.business.mapper.base.ReleaseFieldReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
+import com.openlibing.platformrelease.business.mapper.common.UserBasicInfoDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseFieldDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseGroupDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseTemplateDao;
@@ -32,6 +34,7 @@ import com.openlibing.platformrelease.business.mapper.config.ReleaseTemplateRepo
 import com.openlibing.platformrelease.business.query.RepoPageQuery;
 import com.openlibing.platformrelease.business.query.ReviewPageQuery;
 import com.openlibing.platformrelease.business.query.TemplatePageQuery;
+import com.openlibing.platformrelease.business.service.CommonService;
 import com.openlibing.platformrelease.business.service.ReleaseBaseService;
 import com.openlibing.platformrelease.business.service.ReleaseSoftwareBuildDataService;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
@@ -40,8 +43,11 @@ import com.openlibing.platformrelease.business.vo.base.RepoVo;
 import com.openlibing.platformrelease.business.vo.config.HwProjectInfoVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseTemplateVo;
+import com.openlibing.platformrelease.common.aop.ratelimiter.RequestLimiter;
 import com.openlibing.platformrelease.common.page.PageData;
 import com.openlibing.platformrelease.common.utils.ConvertUtils;
+import com.openlibing.platformrelease.common.utils.EmailUtil;
+import com.openlibing.platformrelease.openeuler.entity.bo.EmailBO;
 
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -54,6 +60,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 /**
@@ -94,13 +101,20 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     @Autowired
     private SafeScanServiceImpl safeScanServiceImpl;
     @Autowired
-    private ReleaseFieldItemsReviewDao releaseFieldItemsReviewDao;
-
-    @Autowired
     private ReleaseFieldDao releaseFieldDao;
 
     @Resource
     ReleaseSoftwareBuildDataService releaseSoftwareBuildDataService;
+
+    @Resource
+    UserBasicInfoDao userBasicInfoDao;
+
+    @Resource
+    CommonService commonService;
+
+    // openlibing系统域名
+    @Value("${openlibing.domain}")
+    private String openlibingDomain;
 
     /**
      * 查询发布分组树
@@ -283,6 +297,12 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             }
             // 解析json文件
             releaseSoftwareBuildDataService.refreshReleaseSoftwareBuildData(reviewId);
+            // 如果是提交评审，则需要给评审人发邮件通知
+            if (ReleaseStatus.IN_REVIEW.value.equals(dto.getOperation())) {
+                CompletableFuture.runAsync(() -> {
+                    sendEmailToReviewer(reviewId);
+                });
+            }
             return DataResult.successData(reviewEntity.getId());
         } catch (Exception e) {
             log.error("Failed to add release review", e);
@@ -623,4 +643,128 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         return DataResult.successData(reviewId);
     }
 
+    /**
+     * 查询评审历史记录
+     *
+     * @param userId 用户id
+     * @param projectId 项目id
+     * @param reviewId 评审单id
+     * @return 评审历史
+     */
+    @Override
+    public DataResult<List<ReleaseFieldItemsReviewEntity>> queryReviewHistory(String userId, String projectId,
+        Integer reviewId) {
+        // 按照评审时间降序
+        List<ReleaseFieldItemsReviewEntity> fieldItemsReviewEntityList =
+            releaseFieldItemReviewDao.selectList(
+                new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>()
+                    .eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewId)
+                    .orderByDesc(ReleaseFieldItemsReviewEntity::getUpdateTime) // 降序
+            );
+        return DataResult.successData(fieldItemsReviewEntityList);
+    }
+
+    /**
+     * 评审单发起评审时，通知评审人员
+     *
+     * @param reviewId 评审单ID
+     */
+    @RequestLimiter(timeRangeKey = "submitReviewTimeRange", limitKey = "submitReviewLimit")
+    private void sendEmailToReviewer(Integer reviewId) {
+        // 获取评审单信息
+        ReleaseReviewEntity reviewEntity = releaseReviewDao.selectById(reviewId);
+        if (reviewEntity == null) {
+            return;
+        }
+        // 获取评审人信息
+        List<ReleaseFieldItemsReviewEntity> fieldItemsReviewEntityList = releaseFieldItemReviewDao.selectList(
+            new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>().eq(ReleaseFieldItemsReviewEntity::getDelFlag,
+                DelFlagEnum.NO.getCode()).eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewEntity.getId()));
+        if (CollectionUtils.isEmpty(fieldItemsReviewEntityList)) {
+            return;
+        }
+        // 获取评审人邮箱信息
+        List<String> reviewerIds = fieldItemsReviewEntityList.stream()
+            .map(ReleaseFieldItemsReviewEntity::getReviewerId)
+            .distinct()
+            .collect(Collectors.toList());
+        if (CollectionUtils.isEmpty(reviewerIds)) {
+            return;
+        }
+        List<OpenLiBingUserInfoEntity> openLiBingUserInfoEntities = userBasicInfoDao.queryByIds(reviewerIds);
+        if (CollectionUtils.isEmpty(openLiBingUserInfoEntities)) {
+            return;
+        }
+        List<String> reviewerEmails = openLiBingUserInfoEntities.stream()
+            .filter(item -> StringUtils.isNotBlank(item.getUserEmail()))
+            .map(OpenLiBingUserInfoEntity::getUserEmail)   // no second stream()
+            .distinct()
+            .collect(Collectors.toList());
+        if (CollectionUtils.isEmpty(reviewerEmails)) {
+            return;
+        }
+        // 拼接邮件内容
+        String emailContent = getEmailContent(reviewEntity);
+        try {
+            // 组装邮件验证码信息并发送
+            EmailBO emailBO = commonService.getEmailAccount();
+            emailBO.setRecipientTo(reviewerEmails); // 设置主送人信息为用户提供的邮箱地址
+            emailBO.setTitle("openLiBing-发布评审");
+            // 设置邮件内容，包括登录账号、平台信息和验证码，通过html格式化
+            emailBO.setContent(emailContent);
+            emailBO.setSendDate(new Date()); // 设置发送日期为当前日期
+            EmailUtil.sendEmail(emailBO); // 调用邮件工具类发送邮件
+        } catch (Exception e) {
+            // 记录异常日志
+            log.error("Failed to send email:{}", e.getMessage());
+        }
+    }
+
+    /**
+     * 组装邮件内容详情
+     *
+     * @param reviewEntity 评审单信息
+     * @return 邮件内容
+     */
+    private String getEmailContent(ReleaseReviewEntity reviewEntity) {
+        StringBuilder content = new StringBuilder("<html><head></head><body>");
+        content.append("<h3>尊敬的评审人你好！你有1条发布信息待评审，请查收。</h3>");
+        content.append("<table style=\"width: 80%;overflow-x: scroll;font-size=14px;\">");
+        content.append(
+            "<tr bgcolor=\"#CCEEFF\" align=\"center\">"
+                + "<td><b>申请人</b></td>"
+                + "<td><b>申请人联系方式</b></td>"
+                + "<td><b>产品名称</b></td>"
+                + "<td><b>版本号</b></td>"
+                + "<td><b>申请时间</b></td>"
+                + "<td><b>查看</b></td>"
+                + "</tr>");
+        String creatorName = reviewEntity.getCreatorName();
+        String creatorEmail = "";
+        if (StringUtils.isNotBlank(reviewEntity.getCreatorId())) {
+            OpenLiBingUserInfoEntity openLiBingUserInfoEntity = userBasicInfoDao.queryById(reviewEntity.getCreatorId());
+            if (openLiBingUserInfoEntity != null) {
+                creatorName = openLiBingUserInfoEntity.getUserName();
+                creatorEmail = openLiBingUserInfoEntity.getUserEmail();
+            }
+        }
+
+        content.append(
+            "<tr bgcolor=\"#F2F4FC\" align=\"center\">"
+                + "<td>" + creatorName + "</td>"
+                + "<td>" + creatorEmail + "</td>"
+                + "<td>" + reviewEntity.getProductName() + "</td>"
+                + "<td>" + reviewEntity.getProductVersion()
+                + "</td>" + "<td>" + reviewEntity.getCreateTime() + "</td>"
+                + "<td><a href=\"" + openlibingDomain
+                + "/apps/publishReviewDetail?reviewId=" + reviewEntity.getId() + "&projectId="
+                + reviewEntity.getProjectId() + "\">查看数据详情</a></td>"
+                + "</tr>");
+        content.append("</table>");
+        content.append("</body></html>");
+        content.append("跳转目的：便于直接定位到页面，展示数据详情");
+        content.append(
+            "安全声明：此链接跳转至openLiBing系统，跳转前请确认域名是否为：[" + openlibingDomain + "]请确认后进行跳转");
+        return content.toString();
+    }
 }

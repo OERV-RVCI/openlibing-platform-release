@@ -1,10 +1,10 @@
 package com.openlibing.platformrelease.business.controller;
 
-
 import com.openlibing.common.aspect.logapi.LogApi;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.platformrelease.business.dto.base.ReleaseFieldItemsReviewDTO;
 import com.openlibing.platformrelease.business.dto.base.ReleaseReviewDTO;
+import com.openlibing.platformrelease.business.entity.base.ReleaseFieldItemsReviewEntity;
 import com.openlibing.platformrelease.business.enums.ReleaseStatus;
 import com.openlibing.platformrelease.business.query.RepoPageQuery;
 import com.openlibing.platformrelease.business.query.ReviewPageQuery;
@@ -17,6 +17,7 @@ import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseTemplateVo;
 import com.openlibing.platformrelease.common.aop.permissions.RequiresPermissions;
 import com.openlibing.platformrelease.common.page.PageData;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -206,4 +207,19 @@ public class ReleaseBaseController {
         return releaseBaseService.updateReviewTag(userId, projectId, reviewId, reviewTag);
     }
 
+    /**
+     * 查询评审历史记录
+     *
+     * @param userId 用户id
+     * @param projectId 项目id
+     * @param reviewId 评审单id
+     * @return 评审历史
+     */
+    @RequiresPermissions
+    @GetMapping("/queryReviewHistory")
+    public DataResult<List<ReleaseFieldItemsReviewEntity>> queryReviewHistory(
+        @RequestParam(value = "userId") String userId, @RequestParam(value = "projectId") String projectId,
+        @RequestParam(value = "reviewId") Integer reviewId) {
+        return releaseBaseService.queryReviewHistory(userId, projectId, reviewId);
+    }
 }
