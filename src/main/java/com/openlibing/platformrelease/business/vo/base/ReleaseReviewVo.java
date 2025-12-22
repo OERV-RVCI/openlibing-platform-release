@@ -152,4 +152,19 @@ public class ReleaseReviewVo implements Serializable {
     private String obsBucketName;
 
     private String obsEndpoint;
+
+    /**
+     * 分支
+     */
+    private String branch;
+
+    /**
+     * commitId
+     */
+    private String commitId;
+
+    /**
+     * tag描述
+     */
+    private String tagMessage;
 }

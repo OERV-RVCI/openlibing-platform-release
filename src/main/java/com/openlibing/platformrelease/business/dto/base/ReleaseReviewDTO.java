@@ -70,4 +70,19 @@ public class ReleaseReviewDTO implements Serializable {
     private String obsEndpoint;
 
     private String releaseMethod;
+
+    /**
+     * 分支
+     */
+    private String branch;
+
+    /**
+     * commitId
+     */
+    private String commitId;
+
+    /**
+     * tag描述
+     */
+    private String tagMessage;
 }
