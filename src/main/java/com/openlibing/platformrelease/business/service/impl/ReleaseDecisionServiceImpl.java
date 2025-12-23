@@ -22,16 +22,18 @@ import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.decision.HwProjectInfoEntity;
 import com.openlibing.platformrelease.business.entity.decision.ProjectCommonAccountInfoEntity;
 import com.openlibing.platformrelease.business.enums.ReleaseStatus;
+import com.openlibing.platformrelease.business.enums.SoftwareDownloadTypeEnum;
 import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.platformrelease.business.mapper.decision.HwProjectInfoDao;
 import com.openlibing.platformrelease.business.service.ReleaseDecisionService;
-import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
+import com.openlibing.platformrelease.business.service.SoftwareDownloadService;
 import com.openlibing.platformrelease.common.constants.GlobalConstant;
 import com.openlibing.platformrelease.common.constants.pipeline.PipelineConstant;
 import com.openlibing.platformrelease.common.constants.pipeline.SSLCipherSuiteUtil;
 import com.openlibing.platformrelease.common.exception.BusinessException;
+import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
 import com.openlibing.platformrelease.common.job.AutoReviewJobs;
 import com.openlibing.platformrelease.common.utils.FileUtil;
 import com.openlibing.platformrelease.common.utils.HttpRequestUtil;
@@ -55,7 +57,6 @@ import java.io.File;
 import java.io.InputStream;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 /**
  * @Title: ReleaseDecisionServiceImpl
@@ -105,6 +106,8 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     private static final String HW_CLOUD_URL_SUFFIX = ".myhuaweicloud.com/v5/";
 
     public static final String LOCAL_FOLDER = "/opt/app/openlibing/scan/";
+
+    private SoftwareObsDownloadServiceImpl softwareObsDownloadServiceImpl;
 
     @Override
     public DataResult<Integer> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto) {
@@ -203,11 +206,11 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             if (!safeScanServiceImpl.validatePathDir(localFolder, LOCAL_FOLDER)) {
                 throw new BusinessException("dir check fail", 400);
             }
-            List<ReleaseReviewVirusScanVo> releaseReviewVirusScanVos
-                = releaseReviewVirusScanDao.querySoftwareListByReviewId(reviewEntity.getId());
-            List<String> downloadUrlList = releaseReviewVirusScanVos.stream()
-                .map(virusScanVo -> localFolder + File.separator + virusScanVo.getFileName())
-                .collect(Collectors.toList());
+
+            SoftwareDownloadService downloadService = SoftwareDownloadFactory
+                .getDownloadType(SoftwareDownloadTypeEnum.ONE.getCode());
+            List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
+
             String repoUrl = reviewEntity.getRepoUrl();
             String owner = repoUrl.split("/")[3];
             String repo = repoUrl.split("/")[4].replace(".git", "");
