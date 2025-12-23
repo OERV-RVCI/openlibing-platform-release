@@ -22,19 +22,16 @@ import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.decision.HwProjectInfoEntity;
 import com.openlibing.platformrelease.business.entity.decision.ProjectCommonAccountInfoEntity;
 import com.openlibing.platformrelease.business.enums.ReleaseStatus;
-import com.openlibing.platformrelease.business.enums.SoftwareDownloadTypeEnum;
 import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.platformrelease.business.mapper.decision.HwProjectInfoDao;
 import com.openlibing.platformrelease.business.service.ReleaseDecisionService;
-import com.openlibing.platformrelease.business.service.SoftwareDownloadService;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
 import com.openlibing.platformrelease.common.constants.GlobalConstant;
 import com.openlibing.platformrelease.common.constants.pipeline.PipelineConstant;
 import com.openlibing.platformrelease.common.constants.pipeline.SSLCipherSuiteUtil;
 import com.openlibing.platformrelease.common.exception.BusinessException;
-import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
 import com.openlibing.platformrelease.common.job.AutoReviewJobs;
 import com.openlibing.platformrelease.common.utils.FileUtil;
 import com.openlibing.platformrelease.common.utils.HttpRequestUtil;
@@ -55,7 +52,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
-import java.io.IOException;
 import java.io.InputStream;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -196,7 +192,8 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      * @param dto
      * @return
      */
-    public DataResult<Integer> runReleaseCodeRepo(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto){
+    public DataResult<Integer> runReleaseCodeRepo(String projectId, ReleaseReviewEntity reviewEntity,
+        ReleaseDecisionDTO dto) {
         this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 1);
         String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
             + File.separator + reviewEntity.getProductVersion();
@@ -208,7 +205,9 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             }
             List<ReleaseReviewVirusScanVo> releaseReviewVirusScanVos
                 = releaseReviewVirusScanDao.querySoftwareListByReviewId(reviewEntity.getId());
-            List<String> downloadUrlList = releaseReviewVirusScanVos.stream().map(virusScanVo -> localFolder + File.separator + virusScanVo.getFileName()).collect(Collectors.toList());
+            List<String> downloadUrlList = releaseReviewVirusScanVos.stream()
+                .map(virusScanVo -> localFolder + File.separator + virusScanVo.getFileName())
+                .collect(Collectors.toList());
             String repoUrl = reviewEntity.getRepoUrl();
             String owner = repoUrl.split("/")[3];
             String repo = repoUrl.split("/")[4].replace(".git", "");
