@@ -165,7 +165,7 @@ public class ReleaseBaseController {
     @PostMapping("/queryReleaseReviewDetail")
     public DataResult<ReleaseReviewVo> queryReleaseReviewDetail(@RequestParam(value = "userId") String userId,
                                                @RequestParam(value = "projectId") String projectId,
-                                               @RequestParam(value = "reviewId", required = false) Integer reviewId,
+                                               @RequestParam(value = "reviewId") Integer reviewId,
                                                @RequestParam(value = "cicdPipelineId", required = false) String cicdPipelineId,
                                                @RequestParam(value = "cicdPipelineRunId", required = false) String cicdPipelineRunId) {
         return releaseBaseService.queryReleaseReviewDetail(userId, projectId, reviewId, cicdPipelineId, cicdPipelineRunId);
