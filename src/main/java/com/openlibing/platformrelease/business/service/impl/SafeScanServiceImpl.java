@@ -172,8 +172,6 @@ public class SafeScanServiceImpl implements SafeScanService {
                             .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.FAIL.getCode())
             );
             return false;
-        } finally {
-            cleanUpTempFiles(localFolder);
         }
     }
 
