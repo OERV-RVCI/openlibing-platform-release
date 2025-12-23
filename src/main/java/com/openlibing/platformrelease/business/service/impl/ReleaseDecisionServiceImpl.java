@@ -29,7 +29,6 @@ import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusSca
 import com.openlibing.platformrelease.business.mapper.decision.HwProjectInfoDao;
 import com.openlibing.platformrelease.business.service.ReleaseDecisionService;
 import com.openlibing.platformrelease.business.service.SoftwareDownloadService;
-import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
 import com.openlibing.platformrelease.common.constants.GlobalConstant;
 import com.openlibing.platformrelease.common.constants.pipeline.PipelineConstant;
 import com.openlibing.platformrelease.common.constants.pipeline.SSLCipherSuiteUtil;
@@ -58,7 +57,6 @@ import java.io.File;
 import java.io.InputStream;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 /**
  * @Title: ReleaseDecisionServiceImpl
