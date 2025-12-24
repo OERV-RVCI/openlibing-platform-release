@@ -34,7 +34,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.File;
 import java.io.IOException;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -81,7 +83,7 @@ public class SafeScanServiceImpl implements SafeScanService {
      */
     @Transactional(rollbackFor = Exception.class)
     @Override
-    public DataResult<Integer> virusScan(String userId, String projectId, Integer reviewId) {
+    public DataResult<Integer> virusScan(String userId, String projectId, Integer reviewId, ReleaseReviewEntity reviewEntityOld, Boolean promiseVirusScan) {
         ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(
                 new LambdaQueryWrapper<ReleaseReviewEntity>()
                         .eq(ReleaseReviewEntity::getId, reviewId)
@@ -95,7 +97,7 @@ public class SafeScanServiceImpl implements SafeScanService {
             return DataResult.failureMessage("病毒扫描正在执行中");
         }
 
-        CompletableFuture.runAsync(() -> performVirusScan(projectId, reviewEntity));
+        CompletableFuture.runAsync(() -> performVirusScan(projectId, reviewEntity, reviewEntityOld, promiseVirusScan));
 
         return DataResult.successData(reviewEntity.getId());
     }
@@ -108,7 +110,7 @@ public class SafeScanServiceImpl implements SafeScanService {
      * @return
      */
     @Transactional(rollbackFor = Exception.class)
-    public boolean performVirusScan(String projectId, ReleaseReviewEntity reviewEntity) {
+    public boolean performVirusScan(String projectId, ReleaseReviewEntity reviewEntity, ReleaseReviewEntity reviewEntityOld, Boolean promiseVirusScan) {
         Integer reviewId = reviewEntity.getId();
         // 更新病毒扫描状态为执行中
         releaseReviewDao.update(
@@ -129,58 +131,61 @@ public class SafeScanServiceImpl implements SafeScanService {
 
             // 如果为源码包发布，执行打tag
             if (NumberConstant.INTEGER_TWO.equals(reviewEntity.getSoftwareDownloadType())){
-                releaseRepoTagHandleService.createAndSubmitTags(reviewEntity);
+                releaseRepoTagHandleService.createAndSubmitTags(reviewEntity, reviewEntityOld);
             }
 
             // 防止路径穿越校验
             if (!validatePathDir(localFolder, LOCAL_FOLDER)) {
                 throw new BusinessException("dir check fail", 400);
             }
-            // 下载软件包
-            int downloadType = reviewEntity.getSoftwareDownloadType() == null ? 1 : reviewEntity.getSoftwareDownloadType();
-            SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(downloadType);
-            List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
 
-            if (CollectionUtils.isEmpty(downloadUrlList)) {
-                throw new BusinessException("没有可扫描的文件", 400);
-            }
-            Map<String, ReleaseReviewVirusScanVo> releaseReviewVirusScanVosMapOld = releaseReviewVirusScanDao
-                .querySoftwareListByReviewId(reviewEntity.getId())
-                .stream().collect(Collectors.toMap(ReleaseReviewVirusScanVo::getFileName, Function.identity()));
+            if (promiseVirusScan) {
+                // 下载软件包
+                int downloadType = reviewEntity.getSoftwareDownloadType() == null ? 1 : reviewEntity.getSoftwareDownloadType();
+                SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(downloadType);
+                List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
 
-            // 提前查出列表，防止在循环中频繁请求数据
-            HashMap<String, String> fileNameToSha256Sum = getFileSha256SumFromBuildInfo(reviewEntity);
-
-            for (String downloadUrl : downloadUrlList) {
-                // Linux命令注入校验
-                if (!LinuxCommandInjectCheck.checkCommand(downloadUrl)) {
-                    throw new BusinessException("command check fail", 400);
+                if (CollectionUtils.isEmpty(downloadUrlList)) {
+                    throw new BusinessException("没有可扫描的文件", 400);
                 }
-                // 验证完整性,将完整性结果存入表
-                File file = new File(downloadUrl);
-                sha256Verify result = getSha256Verify(file, fileNameToSha256Sum);
+                Map<String, ReleaseReviewVirusScanVo> releaseReviewVirusScanVosMapOld = releaseReviewVirusScanDao
+                    .querySoftwareListByReviewId(reviewEntity.getId())
+                    .stream().collect(Collectors.toMap(ReleaseReviewVirusScanVo::getFileName, Function.identity()));
 
-                String scanDetails = ExecCmdUtil.executeCmd("clamscan -r " + downloadUrl);
-                String scanResult = (StringUtils.isBlank(scanDetails) || !scanDetails.contains(": OK")) ? "fail" : "success";
-                String cleanedScanDetails = (scanDetails != null) ? scanDetails.replace(localFolder, "") : "";
+                // 提前查出列表，防止在循环中频繁请求数据
+                HashMap<String, String> fileNameToSha256Sum = getFileSha256SumFromBuildInfo(reviewEntity);
 
-                Integer releaseReviewVirusScanId = releaseReviewVirusScanVosMapOld.get(file.getName()) != null
-                    ? releaseReviewVirusScanVosMapOld.get(file.getName()).getId() : null;
+                for (String downloadUrl : downloadUrlList) {
+                    // Linux命令注入校验
+                    if (!LinuxCommandInjectCheck.checkCommand(downloadUrl)) {
+                        throw new BusinessException("command check fail", 400);
+                    }
+                    // 验证完整性,将完整性结果存入表
+                    File file = new File(downloadUrl);
+                    sha256Verify result = getSha256Verify(file, fileNameToSha256Sum);
 
-                releaseReviewVirusScanDao.update(new LambdaUpdateWrapper<ReleaseReviewVirusScanEntity>()
+                    String scanDetails = ExecCmdUtil.executeCmd("clamscan -r " + downloadUrl);
+                    String scanResult = (StringUtils.isBlank(scanDetails) || !scanDetails.contains(": OK")) ? "fail" : "success";
+                    String cleanedScanDetails = (scanDetails != null) ? scanDetails.replace(localFolder, "") : "";
+
+                    Integer releaseReviewVirusScanId = releaseReviewVirusScanVosMapOld.get(file.getName()) != null
+                        ? releaseReviewVirusScanVosMapOld.get(file.getName()).getId() : null;
+
+                    releaseReviewVirusScanDao.update(new LambdaUpdateWrapper<ReleaseReviewVirusScanEntity>()
                         .eq(ReleaseReviewVirusScanEntity::getId, releaseReviewVirusScanId)
                         .set(ReleaseReviewVirusScanEntity::getScanDetails, cleanedScanDetails)
                         .set(ReleaseReviewVirusScanEntity::getScanResult, scanResult)
                         .set(ReleaseReviewVirusScanEntity::getIntegrityCheck, result.integrityCheck())
                         .set(ReleaseReviewVirusScanEntity::getSha256Sum, result.fileSha256()));
-            }
-            // 更新病毒扫描状态为执行成功
-            releaseReviewDao.update(
+                }
+                // 更新病毒扫描状态为执行成功
+                releaseReviewDao.update(
                     null,
                     new LambdaUpdateWrapper<ReleaseReviewEntity>()
-                            .eq(ReleaseReviewEntity::getId, reviewId)
-                            .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.SUCCESS.getCode())
-            );
+                        .eq(ReleaseReviewEntity::getId, reviewId)
+                        .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.SUCCESS.getCode())
+                );
+            }
             return true;
         } catch (Exception e) {
             log.error("Virus scan failed", e);
