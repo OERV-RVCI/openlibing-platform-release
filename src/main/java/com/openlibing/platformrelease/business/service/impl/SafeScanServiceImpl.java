@@ -221,23 +221,19 @@ public class SafeScanServiceImpl implements SafeScanService {
     }
 
     @NotNull
-    private static sha256Verify getSha256Verify(File file,
-        HashMap<String, String> fileNameToSha256Sum) {
+    private static sha256Verify getSha256Verify(File file, HashMap<String, String> fileNameToSha256Sum) {
+        if ("true".equals(fileNameToSha256Sum.get("sha256Verify"))) {
+            return new sha256Verify("", "NotVerified");
+        }
         String fileSha256 = "";
         try {
             fileSha256 = Sha256Utils.generateFileSha256(file);
         } catch (NoSuchAlgorithmException | IOException e) {
             log.error("文件{} sha256 sum失败", file.getPath());
         }
-        sha256Verify result = null;
-        if ("true".equals(fileNameToSha256Sum.get("sha256Verify"))) {
-            String expectedSha256 = fileNameToSha256Sum.get(file.getName());
-            boolean integrityCheck = fileSha256.equalsIgnoreCase(expectedSha256);
-            result = new sha256Verify(fileSha256, integrityCheck ? "Success" : "Failed");
-        } else {
-            result = new sha256Verify(fileSha256, "NotVerified");
-        }
-        return result;
+        String expectedSha256 = fileNameToSha256Sum.get(file.getName());
+        boolean integrityCheck = fileSha256.equalsIgnoreCase(expectedSha256);
+        return new sha256Verify(fileSha256, integrityCheck ? "success" : "failed");
     }
 
     private record sha256Verify(String fileSha256, String integrityCheck) { }
