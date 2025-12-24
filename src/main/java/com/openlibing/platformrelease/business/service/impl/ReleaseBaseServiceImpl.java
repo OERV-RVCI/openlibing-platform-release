@@ -272,7 +272,6 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 softwarePackageSet = new LinkedHashSet<>(softwarePackageList);
             }
 
-            safeScanServiceImpl.saveSoftwarePackageList(softwarePackageSet, reviewEntity, reviewEntityOld);
 
             Integer reviewId = reviewEntity.getId();
 
@@ -294,8 +293,9 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 if (filePathList.equals(existingFilePathList)) {
                     promiseVirusScan = false;
                 }
-            }
 
+            }
+            safeScanServiceImpl.saveSoftwarePackageList(softwarePackageSet, reviewEntity, reviewEntityOld);
             // 当发布内容为源码包时，先创建Tag，再执行病毒扫描
             safeScanServiceImpl.virusScan(userId, projectId, reviewId, reviewEntityOld, promiseVirusScan);
 
