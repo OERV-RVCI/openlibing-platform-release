@@ -267,8 +267,10 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
             // 新增发布评审单
             externalInterfaceServiceImpl.insertReviewEntity(reviewEntity, templateEntity);
-
-            LinkedHashSet<ReleaseReviewVirusScanVo> softwarePackageSet = new LinkedHashSet<>(softwarePackageList);
+            LinkedHashSet<ReleaseReviewVirusScanVo> softwarePackageSet = new LinkedHashSet<>();
+            if (!CollectionUtils.isEmpty(softwarePackageList)) {
+                softwarePackageSet = new LinkedHashSet<>(softwarePackageList);
+            }
 
             safeScanServiceImpl.saveSoftwarePackageList(softwarePackageSet, reviewEntity, reviewEntityOld);
 
