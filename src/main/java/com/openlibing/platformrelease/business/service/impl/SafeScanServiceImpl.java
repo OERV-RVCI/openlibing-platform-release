@@ -222,7 +222,7 @@ public class SafeScanServiceImpl implements SafeScanService {
 
     @NotNull
     private static sha256Verify getSha256Verify(File file, HashMap<String, String> fileNameToSha256Sum) {
-        if ("true".equals(fileNameToSha256Sum.get("sha256Verify"))) {
+        if (!"true".equals(fileNameToSha256Sum.get("sha256Verify"))) {
             return new sha256Verify("", "NotVerified");
         }
         String fileSha256 = "";
