@@ -4,6 +4,8 @@
 
 package com.openlibing.platformrelease.common.utils;
 
+import com.google.protobuf.compiler.PluginProtos;
+
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
@@ -33,25 +35,7 @@ public class GitUtil {
 
     public static String gitCloneRepository(String localPath, GitInfo gitInfo) throws IOException {
         Path path = Paths.get(localPath);
-        if (path.toFile().exists()) {
-            if (path.toFile().isDirectory()) {
-                // 目录的话先删除目录下所有文件
-                try (Stream<Path> pathStream = Files.walk(path)) {
-                    Stream<File> fileStream = pathStream.sorted(Comparator.reverseOrder()).map(Path::toFile);
-                    fileStream.forEach(file -> {
-                        boolean delete = file.delete();
-                        if (!delete) {
-                            log.info("name {} delete failed", file.getName());
-                        }
-                    });
-                } catch (IOException e) {
-                    log.error("git clone delete file {} failed:{}", localPath, e.getMessage());
-                    throw new IOException(e);
-                }
-            }
-            // 删除自身目录
-            path.toFile().delete();
-        }
+        FileUtil.deleteFile(localPath);
         String name = getRepoName(gitInfo.gitUrl);
         Path clonePath = Paths.get(path.toFile().getAbsolutePath(), name);
         CloneCommand cloneCommand = Git.cloneRepository()

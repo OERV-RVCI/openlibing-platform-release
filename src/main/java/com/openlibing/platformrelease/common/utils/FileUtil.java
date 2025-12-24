@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Comparator;
 import java.util.stream.Stream;
 
 /**
@@ -23,21 +24,27 @@ import java.util.stream.Stream;
  */
 @Slf4j
 public class FileUtil {
-    public static  void deleteFile(String filePath) throws IOException {
+    public static void deleteFile(String filePath) throws IOException {
         Path path = Paths.get(filePath);
-        if (path.toFile().exists()) {
-            if (path.toFile().isDirectory()) {
-                // 目录的话先删除目录下所有文件
-                try (Stream<Path> pathStream = Files.walk(path)) {
-                    Stream<File> fileStream = pathStream.sorted().map(Path::toFile);
-                    fileStream.forEach(File::delete);
-                } catch (IOException e) {
-                    log.error("delete file {} failed:{}", filePath, e.getMessage());
-                    throw new IOException(e);
-                }
-            }
-            // 删除自身目录
-            path.toFile().delete();
+        if (!path.toFile().exists()) {
+            return;
         }
+        if (path.toFile().isDirectory()) {
+            // 目录的话先删除目录下所有文件
+            try (Stream<Path> pathStream = Files.walk(path)) {
+                Stream<File> fileStream = pathStream.sorted(Comparator.reverseOrder()).map(Path::toFile);
+                fileStream.forEach(file -> {
+                    boolean delete = file.delete();
+                    if (!delete) {
+                        log.warn("file {} delete failed", file.getAbsolutePath());
+                    }
+                });
+            } catch (IOException e) {
+                log.error("delete file {} failed:{}", filePath, e.getMessage());
+                throw new IOException(e);
+            }
+        }
+        // 删除自身目录
+        path.toFile().delete();
     }
 }
