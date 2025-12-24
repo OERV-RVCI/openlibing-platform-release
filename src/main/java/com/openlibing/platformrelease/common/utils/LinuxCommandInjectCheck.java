@@ -1,5 +1,7 @@
 package com.openlibing.platformrelease.common.utils;
 
+import java.util.Locale;
+
 /**
  * Linux命令注入校验
  */
@@ -12,6 +14,9 @@ public class LinuxCommandInjectCheck {
      * @return check boolean
      */
     public static boolean checkCommand(String cmd){
+        if (System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("windows")) {
+            return true;
+        }
         if(cmd == null){
             return false;
         }

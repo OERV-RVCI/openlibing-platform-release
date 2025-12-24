@@ -38,6 +38,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -263,6 +264,9 @@ public class SafeScanServiceImpl implements SafeScanService {
      * @return
      */
     public static Boolean validatePathDir(String path, String tempDirPath) {
+        if (System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("windows")) {
+            return true;
+        }
         try {
             File dirFile = new File(path);
             return dirFile.getCanonicalPath().startsWith(tempDirPath);

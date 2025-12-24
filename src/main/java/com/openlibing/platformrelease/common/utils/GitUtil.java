@@ -31,7 +31,7 @@ public class GitUtil {
         private String gitTagName;
     }
 
-    public static void gitCloneRepository(String localPath, GitInfo gitInfo) throws IOException {
+    public static String gitCloneRepository(String localPath, GitInfo gitInfo) throws IOException {
         Path path = Paths.get(localPath);
         if (path.toFile().exists()) {
             if (path.toFile().isDirectory()) {
@@ -50,11 +50,12 @@ public class GitUtil {
             // 删除自身目录
             path.toFile().delete();
         }
-
+        String name = getRepoName(gitInfo.gitUrl);
+        Path clonePath = Paths.get(path.toFile().getAbsolutePath(), name);
         CloneCommand cloneCommand = Git.cloneRepository()
             .setURI(gitInfo.gitUrl)
             .setBranch(gitInfo.getGitTagName())
-            .setDirectory(path.toFile());
+            .setDirectory(clonePath.toFile());
         UsernamePasswordCredentialsProvider usernamePasswordCredentialsProvider
             = new UsernamePasswordCredentialsProvider(gitInfo.getGitUserName(), gitInfo.gitToken);
         cloneCommand.setCredentialsProvider(usernamePasswordCredentialsProvider);
@@ -64,5 +65,17 @@ public class GitUtil {
         } catch (GitAPIException e) {
             log.info("clone repo {}/{} to {} failed.", gitInfo.getGitUrl(), gitInfo.getGitTagName(), localPath);
         }
+        return clonePath.toFile().getAbsolutePath();
+    }
+
+    private static String getRepoName(String gitUrl) {
+        if (gitUrl.endsWith(".git")) {
+            gitUrl = gitUrl.substring(0, gitUrl.length() - 4);
+        }
+        String[] parts = gitUrl.split("/");
+        if (parts.length == 0) {
+            return gitUrl;
+        }
+        return parts[parts.length -1];
     }
 }
