@@ -103,6 +103,10 @@
         <if test="query != null and query.templateId != null">
             and template_id = #{query.templateId}
         </if>
+        <if test="query != null and query.userId != null">
+            and (creator_id = #{query.userId} or id in
+            (select distinct review_id from release_field_items_review where del_flag = 0 and reviewer_id = #{query.userId}))
+        </if>
 
         order by create_time desc
     </select>

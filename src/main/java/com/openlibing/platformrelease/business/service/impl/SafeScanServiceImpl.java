@@ -137,7 +137,8 @@ public class SafeScanServiceImpl implements SafeScanService {
                 throw new BusinessException("dir check fail", 400);
             }
             // 下载软件包
-            SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(1);
+            int downloadType = reviewEntity.getSoftwareDownloadType() == null ? 1 : reviewEntity.getSoftwareDownloadType();
+            SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(downloadType);
             List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
 
             if (CollectionUtils.isEmpty(downloadUrlList)) {
@@ -159,7 +160,7 @@ public class SafeScanServiceImpl implements SafeScanService {
                 File file = new File(downloadUrl);
                 sha256Verify result = getSha256Verify(file, fileNameToSha256Sum);
 
-                String scanDetails = ExecCmdUtil.executeCmd("clamscan " + downloadUrl);
+                String scanDetails = ExecCmdUtil.executeCmd("clamscan -r " + downloadUrl);
                 String scanResult = (StringUtils.isBlank(scanDetails) || !scanDetails.contains(": OK")) ? "fail" : "success";
                 String cleanedScanDetails = (scanDetails != null) ? scanDetails.replace(localFolder, "") : "";
 

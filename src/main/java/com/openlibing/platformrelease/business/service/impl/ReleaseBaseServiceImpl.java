@@ -448,6 +448,11 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     public DataResult<PageData<ReleaseReviewVo>> queryReleaseReviewPage(String userId, String projectId, ReviewPageQuery query) {
         Page<Object> page = query.toPageRequest();
         query.addOneDayToCreateTimeEnd();
+        Boolean hasPermissions = releaseReviewDao.queryHasPermissions(userId, projectId, "project_manager");
+        if (!hasPermissions) {
+            // 没有项目管理员权限需要进行用户过滤,包含评审人员也可以查看
+            query.setUserId(userId);
+        }
         List<ReleaseReviewVo> repoList = releaseReviewDao.queryReleaseReviewPage(page, query, projectId);
         return DataResult.successData(new PageData<>(repoList, page.getTotal()));
     }
@@ -463,26 +468,40 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     public DataResult<ReleaseReviewVo> queryReleaseReviewDetail(String userId, String projectId, Integer reviewId, String cicdPipelineId, String cicdPipelineRunId) {
         // 查询发布评审单
         LambdaQueryWrapper<ReleaseReviewEntity> queryWrapper = new LambdaQueryWrapper<ReleaseReviewEntity>()
-                .eq(ReleaseReviewEntity::getProjectId, projectId);
+                .eq(ReleaseReviewEntity::getProjectId, projectId)
+                .eq(ReleaseReviewEntity::getId, reviewId).last("LIMIT 1");
 
-        if (reviewId != null) {
-            queryWrapper.eq(ReleaseReviewEntity::getId, reviewId);
-        } else if (StringUtils.isNotBlank(cicdPipelineId) && StringUtils.isNotBlank(cicdPipelineRunId)) {
-            queryWrapper.eq(ReleaseReviewEntity::getCicdPipelineId, cicdPipelineId)
-                    .eq(ReleaseReviewEntity::getCicdPipelineRunId, cicdPipelineRunId);
-        } else {
-            return DataResult.failureMessage("发布评审单不存在");
-        }
-
-        queryWrapper.last("LIMIT 1");
         ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(queryWrapper);
         if (reviewEntity == null) {
             return DataResult.failureMessage("发布评审单不存在");
         }
-        
+
+        if (Objects.equals(reviewEntity.getDelFlag(), DelFlagEnum.YES.getCode())) {
+            return DataResult.failureMessage("发布评审单已删除");
+        }
+        // 只有表单创建人、评审人员、项目管理员（签发发布人员）才能有权限查看
+        if (!userId.equals(reviewEntity.getCreatorId())) {
+            Boolean hasPermissions = releaseReviewDao.queryHasPermissions(userId, projectId, "project_manager");
+            if (!hasPermissions) {
+                List<ReleaseFieldItemsReviewEntity> fieldItemsReviewEntityList = releaseFieldItemReviewDao.selectList(
+                    new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>()
+                        .eq(ReleaseFieldItemsReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                        .eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewEntity.getId())
+                );
+                if (CollectionUtils.isEmpty(fieldItemsReviewEntityList)) {
+                    return DataResult.failureMessage("发布评审单只有申请,评审,签发人员可以查看");
+                }
+                boolean match = fieldItemsReviewEntityList.stream().anyMatch(
+                    item -> userId.equals(item.getReviewerId()));
+                if (!match) {
+                    return DataResult.failureMessage("发布评审单只有申请,评审,签发人员可以查看");
+                }
+            }
+        }
+
         // 查询更新发布流水线结果
         releaseDecisionServiceImpl.getPipelineRunDetail(projectId, reviewEntity);
-        
+
         ReleaseReviewVo reviewVo = ConvertUtils.sourceToTarget(reviewEntity, ReleaseReviewVo.class);
 
         // 设置发布流水线参数
