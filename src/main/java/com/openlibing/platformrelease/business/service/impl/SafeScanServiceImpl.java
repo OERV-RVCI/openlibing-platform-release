@@ -313,6 +313,10 @@ public class SafeScanServiceImpl implements SafeScanService {
                 }
             }
         }
+        if (!CollectionUtils.isEmpty(softwarePackageList)) {
+            releaseReviewVirusScanDao.delete(new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
+                .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewEntity.getId()));
+        }
         for (ReleaseReviewVirusScanVo softwarePackage : softwarePackageList) {
             String filePath = softwarePackage.getFilePath();
             String fileName = filePath.substring(filePath.lastIndexOf('/') + 1);
