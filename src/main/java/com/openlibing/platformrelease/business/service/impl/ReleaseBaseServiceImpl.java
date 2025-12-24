@@ -524,7 +524,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 HashSet<Object> fieldIds = new HashSet<>();
                 for (ReleaseFieldItemsReviewEntity releaseFieldItemsReviewEntity : fieldItemsReviewEntityList) {
                     if (!fieldIds.add(releaseFieldItemsReviewEntity.getFieldId())) {
-                        break;
+                        continue;
                     }
                     ReleaseFieldEntity releaseFieldEntity = releaseFieldDao
                         .selectById(releaseFieldItemsReviewEntity.getFieldId());
