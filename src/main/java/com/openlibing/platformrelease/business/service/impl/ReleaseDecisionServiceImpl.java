@@ -371,10 +371,10 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         // 1.创建仓库Release
         String createReleaseUrl = GITEE_URL_PREFIX + "repos/" + owner + "/" + repo + "/releases" + "?access_token=" + accessToken;
         Map<String, String> requestMap = new HashMap<>();
-        requestMap.put("tag_name", StringUtils.defaultString(dto.getTagName()));
-        requestMap.put("name", StringUtils.defaultString(dto.getReleaseName()));
+        requestMap.put("tag_name", StringUtils.defaultString(reviewEntity.getTagName()));
+        requestMap.put("name", StringUtils.defaultString(reviewEntity.getReleaseName()));
         requestMap.put("body", StringUtils.defaultString(dto.getReleaseDescription()));
-        requestMap.put("target_commitish", StringUtils.defaultString(reviewEntity.getTargetBranch()));
+        requestMap.put("target_commitish", StringUtils.defaultString(reviewEntity.getTagSourceData()));
 
         try (Response createReleaseResponse = HttpRequestUtil.postResponse(createReleaseUrl, requestMap)) {
             if (createReleaseResponse.body() == null) {
@@ -493,10 +493,10 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         // 2.创建仓库Release
         String createReleaseUrl = GITCODE_URL_PREFIX + "repos/" + owner + "/" + repo + "/releases" + "?access_token=" + accessToken;
         Map<String, String> requestMap = new HashMap<>();
-        requestMap.put("tag_name", StringUtils.defaultString(dto.getTagName()));
-        requestMap.put("name", StringUtils.defaultString(dto.getReleaseName()));
+        requestMap.put("tag_name", StringUtils.defaultString(reviewEntity.getTagName()));
+        requestMap.put("name", StringUtils.defaultString(reviewEntity.getReleaseName()));
         requestMap.put("body", StringUtils.defaultString(dto.getReleaseDescription()));
-        requestMap.put("target_commitish", StringUtils.defaultString(reviewEntity.getTargetBranch()));
+        requestMap.put("target_commitish", StringUtils.defaultString(reviewEntity.getTagSourceData()));
         String requestMapString = JSON.toJSONString(requestMap);
 
         try (Response createReleaseResponse = HttpRequestUtil.postResponse(createReleaseUrl, requestMapString)) {
