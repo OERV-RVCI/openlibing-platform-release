@@ -128,9 +128,11 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
                 }
                 String fileName = fileNamePath.toString();
                 Path localFilePath = Paths.get(localFolder, fileName);
+                log.info("localFilePath:{}", localFilePath);
 
                 try {
                     Files.createDirectories(localFilePath.getParent()); // 确保目录存在
+                    // 如果文件已存在，则删除
                     if (Files.exists(localFilePath)) {
                         Files.delete(localFilePath);
                         log.warn("File already exists: {}", localFilePath);

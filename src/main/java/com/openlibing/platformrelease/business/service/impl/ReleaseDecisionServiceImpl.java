@@ -28,6 +28,7 @@ import com.openlibing.platformrelease.business.enums.SoftwareDownloadTypeEnum;
 import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseResultDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
+import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.platformrelease.business.mapper.decision.HwProjectInfoDao;
 import com.openlibing.platformrelease.business.service.PyPiUploadService;
 import com.openlibing.platformrelease.business.service.ReleaseDecisionService;
@@ -39,6 +40,7 @@ import com.openlibing.platformrelease.common.constants.pipeline.SSLCipherSuiteUt
 import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
 import com.openlibing.platformrelease.common.job.AutoReviewJobs;
+import com.openlibing.platformrelease.common.utils.FileUtil;
 import com.openlibing.platformrelease.common.utils.HttpRequestUtil;
 import com.openlibing.platformrelease.common.utils.StringUtil;
 
@@ -88,6 +90,9 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     @Resource
     private HwProjectInfoDao hwProjectInfoDao;
 
+    @Resource
+    private ReleaseReviewVirusScanDao releaseReviewVirusScanDao;
+
     @Autowired
     private SafeScanServiceImpl safeScanServiceImpl;
 
@@ -125,6 +130,8 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
 
     @Autowired
     private PyPiUploadService pyPiUploadService;
+
+    private SoftwareObsDownloadServiceImpl softwareObsDownloadServiceImpl;
 
     @Override
     public DataResult<Integer> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto) {
@@ -317,9 +324,15 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             LOGGER.error("触发代码仓发行版", e);
             return false;
         } finally {
-            safeScanServiceImpl.cleanUpTempFiles(localFolder);
+            try {
+                FileUtil.deleteFile(localFolder);
+            } catch (Exception e) {
+                LOGGER.error("删除软件包下载目录失败", e);
+            }
         }
     }
+
+
 
     /**
      * 处理Gitee仓库发行版创建和文件上传
