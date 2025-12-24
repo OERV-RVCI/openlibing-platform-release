@@ -152,11 +152,13 @@ public class ReleaseSoftwareBuildDataServiceImpl implements ReleaseSoftwareBuild
                 String fileName = reviewVirusScanVo.getFileName();
                 String filePath = reviewVirusScanVo.getFilePath();
                 String jsonFilePath = filePath + ".json";
+                logger.info("json file {} start download ", jsonFilePath);
                 try (InputStream input = obsClient.getObject(bucketName, jsonFilePath).getObjectContent()) {
                     ObjectMapper objectMapper = new ObjectMapper();
                     Map<String, Object> raw = objectMapper.readValue(input,
                         new TypeReference<Map<String, Object>>() { });
                     if (MapUtils.isEmpty(raw)) {
+                        logger.warn("file {} json is null", jsonFilePath);
                         continue;
                     }
                     // 解析json文件
