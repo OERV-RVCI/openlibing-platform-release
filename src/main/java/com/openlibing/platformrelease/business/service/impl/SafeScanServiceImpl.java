@@ -36,6 +36,7 @@ import java.io.IOException;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -275,16 +276,44 @@ public class SafeScanServiceImpl implements SafeScanService {
     /**
      * 保存软件包列表
      *
-     * @param reviewId
-     * @param softwarePackageList
+     * @param softwarePackageSet
+     * @param reviewEntity
+     *
      */
     @Transactional(rollbackFor = Exception.class)
-    public void saveSoftwarePackageList(Integer reviewId, Set<ReleaseReviewVirusScanVo> softwarePackageList) {
+    public void saveSoftwarePackageList(LinkedHashSet<ReleaseReviewVirusScanVo> softwarePackageSet, ReleaseReviewEntity reviewEntity, ReleaseReviewEntity reviewEntityOld) {
+        List<ReleaseReviewVirusScanVo> softwarePackageList = new ArrayList<>();
+        if (NumberConstant.INTEGER_TWO.equals(reviewEntity.getSoftwareDownloadType())) {
+            String repoUrl = reviewEntity.getRepoUrl();
+            String repo = repoUrl.replace(".git", "");
+            ReleaseReviewVirusScanVo softwarePackage = new ReleaseReviewVirusScanVo();
+            softwarePackage.setFilePath(repo);
+            softwarePackageList.add(softwarePackage);
+        } else {
+            softwarePackageList = softwarePackageSet.stream().toList();
+            if (ExecuteStatusEnum.SUCCESS.equals(reviewEntityOld.getVirusScanStatus()) ) {
+                List<ReleaseReviewVirusScanEntity> existingRecords = releaseReviewVirusScanDao.selectList(
+                    new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
+                        .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewEntity.getId())
+                );
+                List<String> filePathList = softwarePackageSet.stream()
+                    .map(ReleaseReviewVirusScanVo::getFilePath)
+                    .toList();
+                LinkedHashSet<ReleaseReviewVirusScanEntity> existingRecordsSet =  new LinkedHashSet<>(existingRecords);
+                List<String> existingFilePathList = existingRecordsSet.stream()
+                    .map(ReleaseReviewVirusScanEntity::getFilePath)
+                    .toList();
+                // 2.1 软件包前后一致，则删除所有记录，重新保存软件包并执行病毒扫描
+                if (filePathList.equals(existingFilePathList)) {
+                    return;
+                }
+            }
+        }
         for (ReleaseReviewVirusScanVo softwarePackage : softwarePackageList) {
             String filePath = softwarePackage.getFilePath();
             String fileName = filePath.substring(filePath.lastIndexOf('/') + 1);
             ReleaseReviewVirusScanEntity releaseReviewVirusScanEntity = new ReleaseReviewVirusScanEntity();
-            releaseReviewVirusScanEntity.setReviewId(reviewId);
+            releaseReviewVirusScanEntity.setReviewId(reviewEntity.getId());
             releaseReviewVirusScanEntity.setFileName(fileName);
             releaseReviewVirusScanEntity.setFilePath(filePath);
             releaseReviewVirusScanEntity.setContentLength(softwarePackage.getContentLength());

@@ -268,8 +268,11 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             // 新增发布评审单
             externalInterfaceServiceImpl.insertReviewEntity(reviewEntity, templateEntity);
 
+            LinkedHashSet<ReleaseReviewVirusScanVo> softwarePackageSet = new LinkedHashSet<>(softwarePackageList);
+
+            safeScanServiceImpl.saveSoftwarePackageList(softwarePackageSet, reviewEntity, reviewEntityOld);
+
             Integer reviewId = reviewEntity.getId();
-            // 当发布内容为源码包时，先创建Tag，再执行病毒扫描
 
             Boolean promiseVirusScan = true;
 
@@ -278,7 +281,6 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                     new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
                         .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId)
                 );
-                LinkedHashSet<ReleaseReviewVirusScanVo> softwarePackageSet = new LinkedHashSet<>(softwarePackageList);
                 List<String> filePathList = softwarePackageSet.stream()
                     .map(ReleaseReviewVirusScanVo::getFilePath)
                     .toList();
@@ -286,12 +288,13 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 List<String> existingFilePathList = existingRecordsSet.stream()
                     .map(ReleaseReviewVirusScanEntity::getFilePath)
                     .toList();
-                // 2.1 软件包前后致，则删除所有记录，重新保存软件包并执行病毒扫描
+                // 2.1 软件包前后一致，则删除所有记录，重新保存软件包并执行病毒扫描
                 if (filePathList.equals(existingFilePathList)) {
                     promiseVirusScan = false;
                 }
             }
 
+            // 当发布内容为源码包时，先创建Tag，再执行病毒扫描
             safeScanServiceImpl.virusScan(userId, projectId, reviewId, reviewEntityOld, promiseVirusScan);
 
             // 如果是提交评审，则需要给评审人发邮件通知
