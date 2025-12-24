@@ -17,6 +17,7 @@ import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
 import com.openlibing.platformrelease.common.job.AutoReviewJobs;
 import com.openlibing.platformrelease.common.utils.ExecCmdUtil;
+import com.openlibing.platformrelease.common.utils.FileUtil;
 import com.openlibing.platformrelease.common.utils.LinuxCommandInjectCheck;
 import com.openlibing.platformrelease.common.utils.Sha256Utils;
 
@@ -173,7 +174,11 @@ public class SafeScanServiceImpl implements SafeScanService {
             );
             return false;
         } finally {
-            cleanUpTempFiles(localFolder);
+            try {
+                FileUtil.deleteFile(localFolder);
+            } catch (Exception e) {
+                log.error("删除病毒扫描临时文件夹失败", e);
+            }
         }
     }
 

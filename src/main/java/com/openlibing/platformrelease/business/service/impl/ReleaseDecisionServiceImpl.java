@@ -25,6 +25,7 @@ import com.openlibing.platformrelease.business.enums.ReleaseStatus;
 import com.openlibing.platformrelease.business.enums.SoftwareDownloadTypeEnum;
 import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
+import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.platformrelease.business.mapper.decision.HwProjectInfoDao;
 import com.openlibing.platformrelease.business.service.ReleaseDecisionService;
 import com.openlibing.platformrelease.business.service.SoftwareDownloadService;
@@ -34,6 +35,7 @@ import com.openlibing.platformrelease.common.constants.pipeline.SSLCipherSuiteUt
 import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
 import com.openlibing.platformrelease.common.job.AutoReviewJobs;
+import com.openlibing.platformrelease.common.utils.FileUtil;
 import com.openlibing.platformrelease.common.utils.HttpRequestUtil;
 import jakarta.annotation.Resource;
 import jakarta.ws.rs.HttpMethod;
@@ -77,6 +79,9 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     @Resource
     private HwProjectInfoDao hwProjectInfoDao;
 
+    @Resource
+    private ReleaseReviewVirusScanDao releaseReviewVirusScanDao;
+
     @Autowired
     private SafeScanServiceImpl safeScanServiceImpl;
 
@@ -101,6 +106,8 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     private static final String HW_CLOUD_URL_SUFFIX = ".myhuaweicloud.com/v5/";
 
     public static final String LOCAL_FOLDER = "/opt/app/openlibing/scan/";
+
+    private SoftwareObsDownloadServiceImpl softwareObsDownloadServiceImpl;
 
     @Override
     public DataResult<Integer> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto) {
@@ -188,7 +195,8 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      * @param dto
      * @return
      */
-    public DataResult<Integer> runReleaseCodeRepo(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
+    public DataResult<Integer> runReleaseCodeRepo(String projectId, ReleaseReviewEntity reviewEntity,
+        ReleaseDecisionDTO dto) {
         this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 1);
         String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
             + File.separator + reviewEntity.getProductVersion();
@@ -198,10 +206,11 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             if (!safeScanServiceImpl.validatePathDir(localFolder, LOCAL_FOLDER)) {
                 throw new BusinessException("dir check fail", 400);
             }
-            // 下载软件包
+
             SoftwareDownloadService downloadService = SoftwareDownloadFactory
                 .getDownloadType(SoftwareDownloadTypeEnum.ONE.getCode());
             List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
+
             String repoUrl = reviewEntity.getRepoUrl();
             String owner = repoUrl.split("/")[3];
             String repo = repoUrl.split("/")[4].replace(".git", "");
@@ -223,9 +232,15 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             LOGGER.error("触发代码仓发行版", e);
             return DataResult.failureMessage("触发代码仓发行版失败：" + e.getMessage());
         } finally {
-            safeScanServiceImpl.cleanUpTempFiles(localFolder);
+            try {
+                FileUtil.deleteFile(localFolder);
+            } catch (Exception e) {
+                LOGGER.error("删除软件包下载目录失败", e);
+            }
         }
     }
+
+
 
     /**
      * 处理Gitee仓库发行版创建和文件上传

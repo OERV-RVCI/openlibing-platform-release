@@ -128,9 +128,15 @@ public class SoftwareObsDownloadServiceImpl implements SoftwareDownloadService, 
                 }
                 String fileName = fileNamePath.toString();
                 Path localFilePath = Paths.get(localFolder, fileName);
+                log.info("localFilePath:{}", localFilePath);
 
                 try {
                     Files.createDirectories(localFilePath.getParent()); // 确保目录存在
+                    // 如果文件已存在，则删除
+                    if (Files.exists(localFilePath)) {
+                        Files.delete(localFilePath);
+                        log.warn("File already exists: {}", localFilePath);
+                    }
                     try (InputStream input = obsClient.getObject(bucketName, objectKey).getObjectContent();
                          OutputStream output = Files.newOutputStream(localFilePath, StandardOpenOption.CREATE_NEW)) {
                         byte[] buffer = new byte[8192]; // 调整缓冲区大小以提高性能
