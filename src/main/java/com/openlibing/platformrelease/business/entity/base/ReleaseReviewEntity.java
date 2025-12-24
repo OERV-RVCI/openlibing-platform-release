@@ -149,10 +149,6 @@ public class ReleaseReviewEntity extends BaseEntity {
     private String tagName;
 
     /**
-     * tag描述
-     */
-    private String tagMessage;
-    /**
      * Release名称
      */
     private String releaseName;
@@ -177,7 +173,7 @@ public class ReleaseReviewEntity extends BaseEntity {
     private String tagMessage;
 
     /**
-     * 0-分支，1-commitId
+     * 1-分支，2-commitId
      */
     private Integer tagSource;
 
@@ -185,4 +181,10 @@ public class ReleaseReviewEntity extends BaseEntity {
      * 分支或commitid信息
      */
     private String tagSourceData;
+
+    /**
+     * 创建tag执行状态（0：待执行，1：执行中，2：执行成功，3：执行失败）
+     */
+    private Integer releaseTagStatus;
+
 }

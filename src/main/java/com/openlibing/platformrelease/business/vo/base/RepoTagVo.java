@@ -4,7 +4,9 @@
 
 package com.openlibing.platformrelease.business.vo.base;
 
+import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
@@ -18,9 +20,15 @@ import java.io.Serializable;
  */
 
 @Data
+@AllArgsConstructor
+@NoArgsConstructor
 public class RepoTagVo implements Serializable {
 
     private String repoUrl;
 
     private String refs;
+
+    private String tagName;
+
+    private String tagMessage;
 }

@@ -2,6 +2,8 @@ package com.openlibing.platformrelease.business.dto.base;
 
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldDTO;
 import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
+import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
+
 import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
 
@@ -85,4 +87,19 @@ public class ReleaseReviewDTO implements Serializable {
      * 分支或commitid信息
      */
     private String tagSourceData;
+
+    /**
+     * 软件包下载途径（1：制品包，2：源码包）
+     */
+    private Integer softwareDownloadType;
+
+    /**
+     * tag名称
+     */
+    private String tagName;
+
+    /**
+     * 病毒扫描包信息列表
+     */
+    private List<ReleaseReviewVirusScanVo> scanVirusScanVoList;
 }

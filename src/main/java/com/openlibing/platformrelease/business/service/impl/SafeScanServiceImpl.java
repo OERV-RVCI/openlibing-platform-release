@@ -10,9 +10,11 @@ import com.openlibing.platformrelease.business.enums.ExecuteStatusEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseSoftwareBuildDataDao;
+import com.openlibing.platformrelease.business.service.ReleaseSoftwareBuildDataService;
 import com.openlibing.platformrelease.business.service.SafeScanService;
 import com.openlibing.platformrelease.business.service.SoftwareDownloadService;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
+import com.openlibing.platformrelease.common.constants.NumberConstant;
 import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
 import com.openlibing.platformrelease.common.job.AutoReviewJobs;
@@ -36,6 +38,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -59,6 +62,12 @@ public class SafeScanServiceImpl implements SafeScanService {
     private AutoReviewJobs autoReviewJobs;
     @Autowired
     private ReleaseSoftwareBuildDataDao releaseSoftwareBuildDataDao;
+
+    @Resource
+    ReleaseSoftwareBuildDataService releaseSoftwareBuildDataService;
+
+    @Resource
+    ReleaseRepoTagHandleServiceImpl releaseRepoTagHandleService;
 
     public static final String LOCAL_FOLDER = "/opt/app/openlibing/scan/";
 
@@ -101,6 +110,16 @@ public class SafeScanServiceImpl implements SafeScanService {
     @Transactional(rollbackFor = Exception.class)
     public boolean performVirusScan(String projectId, ReleaseReviewEntity reviewEntity) {
         Integer reviewId = reviewEntity.getId();
+
+        // 如果为制品包发布，执行获取软件包构建信息
+        if(NumberConstant.INTEGER_ONE.equals(reviewEntity.getSoftwareDownloadType())){
+            releaseSoftwareBuildDataService.refreshReleaseSoftwareBuildData(reviewId);
+        }
+
+        // 如果为源码包发布，执行打tag
+        if (NumberConstant.INTEGER_TWO.equals(reviewEntity.getSoftwareDownloadType())){
+            releaseRepoTagHandleService.createAndSubmitTags(reviewEntity);
+        }
         // 更新病毒扫描状态为执行中
         releaseReviewDao.update(
                 null,
@@ -258,13 +277,16 @@ public class SafeScanServiceImpl implements SafeScanService {
      * @param softwarePackageList
      */
     @Transactional(rollbackFor = Exception.class)
-    public void saveSoftwarePackageList(Integer reviewId, List<String> softwarePackageList) {
-        for (String softwarePackage : softwarePackageList) {
-            String packageName = softwarePackage.substring(softwarePackage.lastIndexOf('/') + 1);
+    public void saveSoftwarePackageList(Integer reviewId, Set<ReleaseReviewVirusScanVo> softwarePackageList) {
+        for (ReleaseReviewVirusScanVo softwarePackage : softwarePackageList) {
+            String filePath = softwarePackage.getFilePath();
+            String fileName = filePath.substring(filePath.lastIndexOf('/') + 1);
             ReleaseReviewVirusScanEntity releaseReviewVirusScanEntity = new ReleaseReviewVirusScanEntity();
             releaseReviewVirusScanEntity.setReviewId(reviewId);
-            releaseReviewVirusScanEntity.setFileName(packageName);
-            releaseReviewVirusScanEntity.setFilePath(softwarePackage);
+            releaseReviewVirusScanEntity.setFileName(fileName);
+            releaseReviewVirusScanEntity.setFilePath(filePath);
+            releaseReviewVirusScanEntity.setContentLength(softwarePackage.getContentLength());
+            releaseReviewVirusScanEntity.setLastModified(softwarePackage.getLastModified());
             releaseReviewVirusScanDao.insert(releaseReviewVirusScanEntity);
         }
 

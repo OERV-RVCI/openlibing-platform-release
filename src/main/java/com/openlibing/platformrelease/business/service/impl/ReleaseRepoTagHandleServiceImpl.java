@@ -8,10 +8,13 @@ import com.alibaba.fastjson2.JSON;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
+import com.openlibing.platformrelease.business.entity.base.ReleaseSoftwareBuildDataEntity;
 import com.openlibing.platformrelease.business.entity.decision.ProjectCommonAccountInfoEntity;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
-import com.openlibing.platformrelease.business.service.ReleaseRepoHandleService;
+import com.openlibing.platformrelease.business.mapper.base.ReleaseSoftwareBuildDataDao;
+import com.openlibing.platformrelease.business.service.ReleaseRepoTagHandleService;
 import com.openlibing.platformrelease.business.vo.base.RepoTagVo;
+import com.openlibing.platformrelease.common.constants.NumberConstant;
 import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.utils.HttpRequestUtil;
 import com.openlibing.platformrelease.common.utils.SecurityManagerUtil;
@@ -22,6 +25,7 @@ import okhttp3.Response;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -37,12 +41,17 @@ import java.util.Map;
  * @Date: 2025/12/21 14:34
  * @Version: 1.0
  */
-public class ReleaseRepoHandleServiceImpl implements ReleaseRepoHandleService {
+
+@Service
+public class ReleaseRepoTagHandleServiceImpl implements ReleaseRepoTagHandleService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SafeScanServiceImpl.class);
 
     @Resource
     private ReleaseReviewDao releaseReviewDao;// 发布评审单
+
+    @Resource
+    ReleaseSoftwareBuildDataDao releaseSoftwareBuildDataDao;
 
     @Value("${gitcode.url.prefix}")
     private String GITCODE_URL_PREFIX;
@@ -50,16 +59,16 @@ public class ReleaseRepoHandleServiceImpl implements ReleaseRepoHandleService {
     /**
      * 查询仓库的tag列表
      *
-     * @param reviewEntity
+     * @param projectId
+     * @param repoUrl
      * @return
      * @throws Exception
      */
-    public List<String> queryRepoTagList(ReleaseReviewEntity reviewEntity) throws Exception {
+    public List<String> queryRepoTagList(String projectId, String repoUrl) throws Exception {
         // 获取项目的gitcode账号信息
         ProjectCommonAccountInfoEntity projectCommonAccountInfoEntity
-            = releaseReviewDao.queryProjectCommonAccountInfoEntity(reviewEntity.getProjectId());
+            = releaseReviewDao.queryProjectCommonAccountInfoEntity(projectId);
         String accessToken = SecurityManagerUtil.decrypt(projectCommonAccountInfoEntity.getGitcodeToken());
-        String repoUrl = reviewEntity.getRepoUrl();
         String[] split = repoUrl.split("//")[1].split("/");
         String owner = split[1];
         String repo = split[2].replace(".git", "");
@@ -103,27 +112,41 @@ public class ReleaseRepoHandleServiceImpl implements ReleaseRepoHandleService {
     }
 
     /**
-     * 批量创建gitcode标签
+     * 创建tag并提交
      *
-     * @param reviewEntity
-     * @param repoTagVos
-     * @throws Exception
+     * @param releaseReviewEntity
      */
-    public void createGitcodeTags(ReleaseReviewEntity reviewEntity, List<RepoTagVo> repoTagVos) throws Exception {
+    public void createAndSubmitTags(ReleaseReviewEntity releaseReviewEntity) {
+        String projectId = releaseReviewEntity.getProjectId();
+        String tagName = releaseReviewEntity.getTagName();
+        String tagMessage = releaseReviewEntity.getTagMessage();
+        List<RepoTagVo> repoTagVos = new ArrayList<>();
+        if (NumberConstant.INTEGER_ONE.equals(releaseReviewEntity.getSoftwareDownloadType())) {
+            List<ReleaseSoftwareBuildDataEntity> releaseSoftwareBuildDataEntities
+                = releaseSoftwareBuildDataDao.queryByReviewId(releaseReviewEntity.getId());
+            for (ReleaseSoftwareBuildDataEntity releaseSoftwareBuildDataEntity : releaseSoftwareBuildDataEntities) {
+                RepoTagVo repoTagVo = new RepoTagVo();
+                repoTagVo.setRepoUrl(releaseSoftwareBuildDataEntity.getRepoUrl());
+                repoTagVo.setRefs(releaseSoftwareBuildDataEntity.getCommitId());
+                repoTagVos.add(repoTagVo);
+            }
+        } else if (NumberConstant.INTEGER_TWO.equals(releaseReviewEntity.getSoftwareDownloadType())) {
+            RepoTagVo repoTagVo = new RepoTagVo();
+            repoTagVo.setRepoUrl(releaseReviewEntity.getRepoUrl());
+            repoTagVo.setRefs(releaseReviewEntity.getTagSourceData());
+            repoTagVos.add(repoTagVo);
+        }
         // 获取项目的gitcode账号信息
         ProjectCommonAccountInfoEntity projectCommonAccountInfoEntity
-            = releaseReviewDao.queryProjectCommonAccountInfoEntity(reviewEntity.getProjectId());
+            = releaseReviewDao.queryProjectCommonAccountInfoEntity(projectId);
         String accessToken = SecurityManagerUtil.decrypt(projectCommonAccountInfoEntity.getGitcodeToken());
-        String tagName = reviewEntity.getTagName();
-        String tagMessage = reviewEntity.getTagMessage();
         repoTagVos.forEach(repoTagVo -> {
             try {
-                this.createGitcodeSingleTag(repoTagVo, accessToken, tagName, tagMessage);
+                this.createSingleTag(repoTagVo, accessToken, tagName, tagMessage);
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
         });
-
     }
 
     /**
@@ -135,7 +158,7 @@ public class ReleaseRepoHandleServiceImpl implements ReleaseRepoHandleService {
      * @param tagMessage
      * @throws Exception
      */
-    public void createGitcodeSingleTag(RepoTagVo repoTagVo, String accessToken, String tagName, String tagMessage)
+    public void createSingleTag(RepoTagVo repoTagVo, String accessToken, String tagName, String tagMessage)
         throws Exception {
 
         String repoUrl = repoTagVo.getRepoUrl();

@@ -12,4 +12,4 @@ package com.openlibing.platformrelease.business.service;
  * @Date: 2025/12/21 14:38
  * @Version: 1.0
  */
-public interface ReleaseRepoHandleService { }
+public interface ReleaseRepoTagHandleService { }

@@ -71,7 +71,8 @@
         select
             repo_id,
             repo_name,
-            repo_url
+            repo_url,
+            project_id
         from repo_info
         where repo_id = #{repoId}
     </select>
