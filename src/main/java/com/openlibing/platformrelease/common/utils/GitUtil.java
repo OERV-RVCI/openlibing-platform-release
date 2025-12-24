@@ -40,7 +40,9 @@ public class GitUtil {
                     Stream<File> fileStream = pathStream.sorted(Comparator.reverseOrder()).map(Path::toFile);
                     fileStream.forEach(file -> {
                         boolean delete = file.delete();
-                        log.info("name {} delete {}", file.getName(), delete);
+                        if (!delete) {
+                            log.info("name {} delete failed", file.getName());
+                        }
                     });
                 } catch (IOException e) {
                     log.error("git clone delete file {} failed:{}", localPath, e.getMessage());
