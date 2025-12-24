@@ -227,7 +227,7 @@ public class SafeScanServiceImpl implements SafeScanService {
         sha256Verify result = null;
         if ("true".equals(fileNameToSha256Sum.get("sha256Verify"))) {
             String expectedSha256 = fileNameToSha256Sum.get(file.getName());
-            boolean integrityCheck = expectedSha256.equalsIgnoreCase(fileSha256);
+            boolean integrityCheck = fileSha256.equalsIgnoreCase(expectedSha256);
             result = new sha256Verify(fileSha256, integrityCheck ? "Success" : "Failed");
         } else {
             result = new sha256Verify(fileSha256, "NotVerified");
