@@ -39,17 +39,16 @@ public class RepoTagDownloadServiceImpl implements SoftwareDownloadService, Init
         // todo 创建tag
         ProjectCommonAccountInfoEntity projectCommonAccountInfoEntity = releaseReviewDao.queryProjectCommonAccountInfoEntity(projectId);
         GitUtil.GitInfo gitInfo = new GitUtil.GitInfo();
-        gitInfo.setGitUrl(reviewEntity.getReleaseUrl());
+        gitInfo.setGitUrl(reviewEntity.getRepoUrl());
         gitInfo.setGitTagName(reviewEntity.getTagName());
         String gitToken = "";
         String gitUserName = "";
-        if (reviewEntity.getReleaseUrl().contains(GlobalConstant.GITEE)) {
+        if (reviewEntity.getRepoUrl().contains(GlobalConstant.GITEE)) {
             gitToken = SecurityUtil.decrypt(projectCommonAccountInfoEntity.getGiteeToken(), part1);
             gitUserName = projectCommonAccountInfoEntity.getGiteeLogin();
-        } else if (reviewEntity.getReleaseUrl().contains(GlobalConstant.GITCODE)) {
+        } else if (reviewEntity.getRepoUrl().contains(GlobalConstant.GITCODE)) {
             gitToken = SecurityUtil.decrypt(projectCommonAccountInfoEntity.getGitcodeToken(), part1);
             gitUserName = projectCommonAccountInfoEntity.getGitcodeLogin();
-
         }
         gitInfo.setGitToken(gitToken);
         gitInfo.setGitUserName(gitUserName);

@@ -35,7 +35,7 @@ RUN yum -y update \
     && yum clean all
 
 # 安装twine
-RUN pip3 install --no-cache-dir twine
+RUN pip3 install twine
 
 # 配置 clamav
 RUN touch /etc/clamd.d/scan.conf \
