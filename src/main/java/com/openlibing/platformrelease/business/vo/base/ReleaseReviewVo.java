@@ -172,4 +172,9 @@ public class ReleaseReviewVo implements Serializable {
      * 发布到pypi的仓库地址
      */
     private String pypiRepositoryUrl;
+
+    /**
+     * 软件包下载途径（1：制品包，2：源码包）
+     */
+    private Integer softwareDownloadType;
 }
