@@ -5,11 +5,15 @@
 package com.openlibing.platformrelease.business.service.impl;
 
 import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseSoftwareBuildDataEntity;
 import com.openlibing.platformrelease.business.entity.decision.ProjectCommonAccountInfoEntity;
+import com.openlibing.platformrelease.business.enums.ExecuteStatusEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseSoftwareBuildDataDao;
 import com.openlibing.platformrelease.business.service.ReleaseRepoTagHandleService;
@@ -74,32 +78,32 @@ public class ReleaseRepoTagHandleServiceImpl implements ReleaseRepoTagHandleServ
         String repo = split[2].replace(".git", "");
         String queryTagUrl = GITCODE_URL_PREFIX + "repos/" + owner + "/" + repo + "/tags" + "?access_token="
             + accessToken;
-
         try (Response queryTagResponse = HttpRequestUtil.getResponse(queryTagUrl)) {
             if (queryTagResponse.body() == null) {
                 throw new BusinessException("获取Tags失败：响应体为空", 400);
             }
 
             String queryTagResponseString = queryTagResponse.body().string();
-            JsonObject queryTagResponseJson = new Gson().fromJson(queryTagResponseString, JsonObject.class);
-
-            // 根据HTTP状态码判断请求是否成功
-            if (queryTagResponse.code() != 200) {
+            JSONArray queryTagResponseJson;
+            JsonObject queryTagErrorResponseJson;
+            if (queryTagResponse.code() == 200 || queryTagResponse.code() == 201) {
+                queryTagResponseJson = JSON.parseArray(queryTagResponseString);
+            } else {
+                queryTagErrorResponseJson = new Gson().fromJson(queryTagResponseString, JsonObject.class);
                 String errorMessage = "未知错误";
-                if (queryTagResponseJson.has("error_message") && !queryTagResponseJson.get("error_message")
+                if (queryTagErrorResponseJson.has("error_message") && !queryTagErrorResponseJson.get("error_message")
                     .isJsonNull()) {
-                    errorMessage = queryTagResponseJson.get("error_message").getAsString();
+                    errorMessage = queryTagErrorResponseJson.get("error_message").getAsString();
                 }
                 throw new BusinessException("获取tag失败: " + errorMessage, queryTagResponse.code());
             }
-
             List<String> tagNames = new ArrayList<>();
-            queryTagResponseJson.getAsJsonArray("tags").forEach(tagJson -> {
-                String tagName = tagJson.getAsJsonObject().get("name").getAsString();
+            for (Object tagObj : queryTagResponseJson) {
+                JSONObject tagJson = (JSONObject) tagObj;
+                String tagName = tagJson.getString("name");
                 tagNames.add(tagName);
-            });
+            }
             return tagNames;
-
         } catch (Exception e) {
             LOGGER.error("获取Gitcode Tag时发生错误", e);
             if (e instanceof BusinessException) {
@@ -116,7 +120,7 @@ public class ReleaseRepoTagHandleServiceImpl implements ReleaseRepoTagHandleServ
      *
      * @param releaseReviewEntity
      */
-    public void createAndSubmitTags(ReleaseReviewEntity releaseReviewEntity) {
+    public void createAndSubmitTags(ReleaseReviewEntity releaseReviewEntity, ReleaseReviewEntity reviewEntityOld) {
         String projectId = releaseReviewEntity.getProjectId();
         String tagName = releaseReviewEntity.getTagName();
         String tagMessage = releaseReviewEntity.getTagMessage();
@@ -140,10 +144,40 @@ public class ReleaseRepoTagHandleServiceImpl implements ReleaseRepoTagHandleServ
         ProjectCommonAccountInfoEntity projectCommonAccountInfoEntity
             = releaseReviewDao.queryProjectCommonAccountInfoEntity(projectId);
         String accessToken = SecurityManagerUtil.decrypt(projectCommonAccountInfoEntity.getGitcodeToken());
+        if (NumberConstant.INTEGER_ONE.equals(reviewEntityOld.getReleaseTagStatus())) {
+            return;
+        }
+        if (NumberConstant.INTEGER_TWO.equals(reviewEntityOld.getReleaseTagStatus()) &&
+            releaseReviewEntity.getTagName().equals(reviewEntityOld.getTagName()) &&
+            releaseReviewEntity.getTagSourceData().equals(reviewEntityOld.getTagSourceData()) &&
+            releaseReviewEntity.getTagMessage().equals(reviewEntityOld.getTagMessage())) {
+            return;
+        }
+        // 将tag执行状态改为执行中
+        releaseReviewDao.update(
+            null,
+            new LambdaUpdateWrapper<ReleaseReviewEntity>()
+                .eq(ReleaseReviewEntity::getId, releaseReviewEntity.getId())
+                .set(ReleaseReviewEntity::getReleaseTagStatus, ExecuteStatusEnum.EXECUTING.getCode())
+        );
         repoTagVos.forEach(repoTagVo -> {
             try {
                 this.createSingleTag(repoTagVo, accessToken, tagName, tagMessage);
+                // 将tag执行状态改为成功
+                releaseReviewDao.update(
+                    null,
+                    new LambdaUpdateWrapper<ReleaseReviewEntity>()
+                        .eq(ReleaseReviewEntity::getId, releaseReviewEntity.getId())
+                        .set(ReleaseReviewEntity::getReleaseTagStatus, ExecuteStatusEnum.SUCCESS.getCode())
+                );
             } catch (Exception e) {
+                // 将tag执行状态改为失败
+                releaseReviewDao.update(
+                    null,
+                    new LambdaUpdateWrapper<ReleaseReviewEntity>()
+                        .eq(ReleaseReviewEntity::getId, releaseReviewEntity.getId())
+                        .set(ReleaseReviewEntity::getReleaseTagStatus, ExecuteStatusEnum.FAIL.getCode())
+                );
                 throw new RuntimeException(e);
             }
         });
@@ -185,7 +219,7 @@ public class ReleaseRepoTagHandleServiceImpl implements ReleaseRepoTagHandleServ
             JsonObject createTagResponseJson = new Gson().fromJson(createTagResponseString, JsonObject.class);
 
             // 根据HTTP状态码判断请求是否成功
-            if (createTagResponse.code() != 200) {
+            if (createTagResponse.code() != 200 && createTagResponse.code() != 201) {
                 String errorMessage = "未知错误";
                 if (createTagResponseJson.has("error_message") && !createTagResponseJson.get("error_message")
                     .isJsonNull()) {
