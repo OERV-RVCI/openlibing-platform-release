@@ -33,6 +33,7 @@ import com.openlibing.platformrelease.business.service.PyPiUploadService;
 import com.openlibing.platformrelease.business.service.ReleaseDecisionService;
 import com.openlibing.platformrelease.business.service.SoftwareDownloadService;
 import com.openlibing.platformrelease.common.constants.GlobalConstant;
+import com.openlibing.platformrelease.common.constants.NumberConstant;
 import com.openlibing.platformrelease.common.constants.pipeline.PipelineConstant;
 import com.openlibing.platformrelease.common.constants.pipeline.SSLCipherSuiteUtil;
 import com.openlibing.platformrelease.common.exception.BusinessException;
@@ -337,15 +338,18 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         if (StringUtils.isBlank(accessToken)) {
             throw new BusinessException("Gitee访问令牌获取失败", 400);
         }
-        try {
-            // 1.创建仓库TAG
-            releaseRepoTagHandleService.createAndSubmitTags(reviewEntity, null);
-        } catch (Exception e) {
-            LOGGER.error("处理Gitee Tag时发生错误", e);
-            if (e instanceof BusinessException) {
-                throw e;
-            } else {
-                throw new BusinessException("处理Gitee Tag时发生未知错误: " + e.getMessage(), 500);
+
+        // 1.如果是制品包发布，创建仓库tag
+        if (NumberConstant.INTEGER_ONE.equals(reviewEntity.getSoftwareDownloadType())) {
+            try {
+                releaseRepoTagHandleService.createAndSubmitTags(reviewEntity, null);
+            } catch (Exception e) {
+                LOGGER.error("处理Gitcode Tag时发生错误", e);
+                if (e instanceof BusinessException) {
+                    throw e;
+                } else {
+                    throw new BusinessException("处理Gitcode Tag时发生未知错误: " + e.getMessage(), 500);
+                }
             }
         }
 
@@ -455,17 +459,21 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         if (StringUtils.isBlank(accessToken)) {
             throw new BusinessException("Gitcode访问令牌获取失败", 400);
         }
-        try {
-            // 1.创建仓库TAG
-            releaseRepoTagHandleService.createAndSubmitTags(reviewEntity, null);
-        } catch (Exception e) {
-            LOGGER.error("处理Gitcode Tag时发生错误", e);
-            if (e instanceof BusinessException) {
-                throw e;
-            } else {
-                throw new BusinessException("处理Gitcode Tag时发生未知错误: " + e.getMessage(), 500);
+
+            // 1.如果是制品包发布，创建仓库tag
+            if (NumberConstant.INTEGER_ONE.equals(reviewEntity.getSoftwareDownloadType())) {
+                try {
+                    releaseRepoTagHandleService.createAndSubmitTags(reviewEntity, null);
+                } catch (Exception e) {
+                    LOGGER.error("处理Gitcode Tag时发生错误", e);
+                    if (e instanceof BusinessException) {
+                        throw e;
+                    } else {
+                        throw new BusinessException("处理Gitcode Tag时发生未知错误: " + e.getMessage(), 500);
+                    }
+                }
             }
-        }
+
 
         // 2.创建仓库Release
         String createReleaseUrl = GITCODE_URL_PREFIX + "repos/" + owner + "/" + repo + "/releases" + "?access_token=" + accessToken;
