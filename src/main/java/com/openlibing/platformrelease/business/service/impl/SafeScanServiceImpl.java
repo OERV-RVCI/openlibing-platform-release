@@ -39,6 +39,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -223,7 +224,7 @@ public class SafeScanServiceImpl implements SafeScanService {
 
     @NotNull
     private static sha256Verify getSha256Verify(File file, HashMap<String, String> fileNameToSha256Sum) {
-        if ("true".equals(fileNameToSha256Sum.get("sha256Verify"))) {
+        if (!"true".equals(fileNameToSha256Sum.get("sha256Verify"))) {
             return new sha256Verify("", "NotVerified");
         }
         String fileSha256 = "";
@@ -264,6 +265,9 @@ public class SafeScanServiceImpl implements SafeScanService {
      * @return
      */
     public static Boolean validatePathDir(String path, String tempDirPath) {
+        if (System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("windows")) {
+            return true;
+        }
         try {
             File dirFile = new File(path);
             return dirFile.getCanonicalPath().startsWith(tempDirPath);

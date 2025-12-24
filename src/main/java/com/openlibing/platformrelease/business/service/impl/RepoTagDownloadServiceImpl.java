@@ -54,8 +54,8 @@ public class RepoTagDownloadServiceImpl implements SoftwareDownloadService, Init
         gitInfo.setGitUserName(gitUserName);
 
         try {
-            GitUtil.gitCloneRepository(localFolder, gitInfo);
-            return List.of(localFolder);
+            String clonePath = GitUtil.gitCloneRepository(localFolder, gitInfo);
+            return List.of(clonePath);
         } catch (IOException e) {
             log.error("download {}/{} failed", gitInfo.getGitUrl(), gitInfo.getGitTagName());
         }
