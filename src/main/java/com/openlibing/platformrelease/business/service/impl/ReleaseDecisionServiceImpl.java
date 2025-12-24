@@ -39,6 +39,8 @@ import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
 import com.openlibing.platformrelease.common.job.AutoReviewJobs;
 import com.openlibing.platformrelease.common.utils.HttpRequestUtil;
+import com.openlibing.platformrelease.common.utils.StringUtil;
+
 import jakarta.annotation.Resource;
 import jakarta.ws.rs.HttpMethod;
 import lombok.extern.slf4j.Slf4j;
@@ -818,48 +820,8 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         releaseResultEntity.setReviewId(reviewId);
         releaseResultEntity.setReleaseMethod(releaseMethod);
         releaseResultEntity.setSoftwareReleaseUrl(softwareReleaseUrl);
-        releaseResultEntity.setReleaseFailedMessage(truncateByBytesOfUTF8(errorMsg, 512));
+        releaseResultEntity.setReleaseFailedMessage(StringUtil.truncateByBytesOfUTF8(errorMsg, 512));
         releaseResultDao.insert(releaseResultEntity);
-    }
-
-    /**
-     * 对超大字符串按照utf-8的编码方式进行字节截断，防止外部输入内容过大导致数据库insert日志表失败
-     *
-     * @param raw 原始字符串
-     * @param maxByteLength 最大字节长度
-     * @return 截断后的字符串
-     */
-    private String truncateByBytesOfUTF8(String raw, int maxByteLength) {
-        if (!org.springframework.util.StringUtils.hasText(raw)) {
-            return "";
-        }
-        byte[] bytes = raw.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length <= maxByteLength) {
-            return raw;
-        }
-
-        if (raw.length() > maxByteLength) {
-            // 提前判断长度进行截断，保证二分查找迭代次数不超过log2maxByteLength
-            raw = raw.substring(0, maxByteLength);
-        }
-
-        // 二分查找最大可接受字节长度
-        int start = 0;
-        int end = raw.length();
-        while (start < end) {
-            int mid = (start + end + 1) / 2;
-            String substring = raw.substring(0, mid);
-            int byteLength = substring.getBytes(StandardCharsets.UTF_8).length;
-
-            if (byteLength <= maxByteLength) {
-                // 小于最大字节长度，start进行右移
-                start = mid;
-            } else {
-                // 大于最大长度，end进行左移
-                end = mid - 1;
-            }
-        }
-        return raw.substring(0, start);
     }
 
     /**

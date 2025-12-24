@@ -21,6 +21,7 @@ import com.openlibing.platformrelease.common.job.AutoReviewJobs;
 import com.openlibing.platformrelease.common.utils.ExecCmdUtil;
 import com.openlibing.platformrelease.common.utils.LinuxCommandInjectCheck;
 import com.openlibing.platformrelease.common.utils.Sha256Utils;
+import com.openlibing.platformrelease.common.utils.StringUtil;
 
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -36,13 +37,11 @@ import java.io.IOException;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -169,6 +168,8 @@ public class SafeScanServiceImpl implements SafeScanService {
                     String scanDetails = ExecCmdUtil.executeCmd("clamscan -r " + downloadUrl);
                     String scanResult = (StringUtils.isBlank(scanDetails) || !scanDetails.contains(": OK")) ? "fail" : "success";
                     String cleanedScanDetails = (scanDetails != null) ? scanDetails.replace(localFolder, "") : "";
+                    // 防止超长存入数据库
+                    cleanedScanDetails = StringUtil.truncateByBytesOfUTF8(cleanedScanDetails, 500);
 
                     Integer releaseReviewVirusScanId = releaseReviewVirusScanVosMapOld.get(file.getName()) != null
                         ? releaseReviewVirusScanVosMapOld.get(file.getName()).getId() : null;
