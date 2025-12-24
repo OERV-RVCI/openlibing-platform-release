@@ -167,4 +167,9 @@ public class ReleaseReviewVo implements Serializable {
      * 分支或commitid信息
      */
     private String tagSourceData;
+
+    /**
+     * 发布到pypi的仓库地址
+     */
+    private String pypiRepositoryUrl;
 }
