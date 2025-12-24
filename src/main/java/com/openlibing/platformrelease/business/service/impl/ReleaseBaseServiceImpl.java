@@ -39,7 +39,6 @@ import com.openlibing.platformrelease.business.service.ReleaseBaseService;
 import com.openlibing.platformrelease.business.service.ReleaseSoftwareBuildDataService;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVo;
-import com.openlibing.platformrelease.business.vo.base.RepoTagVo;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
 import com.openlibing.platformrelease.business.vo.config.HwProjectInfoVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
@@ -78,6 +77,10 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
     @Value("${obs.endpoint}")
     private String obsEndPoint;
+
+    // PyPI仓库URL
+    @Value("${release.pypi.repository.url}")
+    public String pypiRepositoryUrl;
 
     @Resource
     private ReleaseReviewDao releaseReviewDao;// 发布评审单
@@ -578,7 +581,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 reviewVo.setFieldItemList(fieldReviewDTOList);
             }
         }
-
+        reviewVo.setPypiRepositoryUrl(pypiRepositoryUrl);
         return DataResult.successData(reviewVo);
     }
 

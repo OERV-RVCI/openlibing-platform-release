@@ -109,7 +109,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     private PyPiUploadService pyPiUploadService;
 
     @Override
-    public DataResult<Integer> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto) {
+    public DataResult<String> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto) {
         // 1.查询发布评审单
         ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(
                 new LambdaQueryWrapper<ReleaseReviewEntity>()
@@ -153,7 +153,12 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      * @param projectId
      * @param reviewEntity
      */
-    public DataResult<Integer> runRelease(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
+    public DataResult<String> runRelease(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
+        if (reviewEntity.getReleaseMethod() == null) {
+            log.info("releaseMethod is null");
+            return DataResult.failureMessage("发布方式不能为空");
+        }
+        String message = "";
         if (reviewEntity.getReleaseMethod().contains("1")) {
             if (StringUtils.isBlank(reviewEntity.getPipelineRunId())) {
                 List<Map<String, String>> releasePipelineParams = dto.getReleasePipelineParams();
@@ -166,27 +171,40 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                                     .set(ReleaseReviewEntity::getReleasePipelineParams, releasePipelineParamsStr)
                     );
                 }
+                log.info("开始重新触发流水线");
                 // 重新触发流水线
                 CompletableFuture.runAsync(
                         () -> this.runReleasePipeline(projectId, reviewEntity, dto)
                 );
             } else {
                 // 重新运行流水线运行实例
+                log.info("开始重新运行流水线运行实例");
                 CompletableFuture.runAsync(
                         () -> this.retryPipeline(projectId, reviewEntity)
                 );
             }
-            return DataResult.successData(reviewEntity.getId());
+            message += "流水线发布触发成功;";
         }
         if (reviewEntity.getReleaseMethod().contains("2")) {
+            log.info("开始发布社区仓库");
             // 触发代码仓发行版
-            return this.runReleaseCodeRepo(projectId, reviewEntity, dto);
-        } else if (Integer.valueOf(3).equals(reviewEntity.getReleaseMethod())) {
-            // todo改成contains
-            return runReleasePypi(projectId, reviewEntity);
-        } else {
-            return DataResult.failureMessage("发布方式错误");
+            DataResult<Integer> releaseRepoResult = this.runReleaseCodeRepo(projectId, reviewEntity, dto);
+            if (releaseRepoResult.ok()) {
+                message += "社区仓库发布成功;";
+            } else {
+                message += "社区仓库发布失败:" + releaseRepoResult.getMsg() + ";";
+            }
         }
+        if (reviewEntity.getReleaseMethod().contains("3")) {
+            log.info("开始发布pypi仓库");
+            DataResult<Integer> releasePypiResult = runReleasePypi(projectId, reviewEntity);
+            if (releasePypiResult.ok()) {
+                message += "Pypi仓库发布成功;";
+            } else {
+                message += "Pypi仓库发布失败:" + releasePypiResult.getMsg() + ";";
+            }
+        }
+        return DataResult.successData(message);
     }
 
     @NotNull
