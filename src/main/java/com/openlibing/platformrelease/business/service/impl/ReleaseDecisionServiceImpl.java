@@ -86,6 +86,9 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     @Autowired
     private AutoReviewJobs autoReviewJobs;
 
+    @Autowired
+    ReleaseRepoTagHandleServiceImpl releaseRepoTagHandleService;
+
     @Value("${hwcloud.url_prefix}")
     private String HW_CLOUD_URL_PREFIX;
 
@@ -310,6 +313,17 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         if (StringUtils.isBlank(accessToken)) {
             throw new BusinessException("Gitee访问令牌获取失败", 400);
         }
+        try {
+            // 1.创建仓库TAG
+            releaseRepoTagHandleService.createAndSubmitTags(reviewEntity, null);
+        } catch (Exception e) {
+            LOGGER.error("处理Gitee Tag时发生错误", e);
+            if (e instanceof BusinessException) {
+                throw e;
+            } else {
+                throw new BusinessException("处理Gitee Tag时发生未知错误: " + e.getMessage(), 500);
+            }
+        }
 
         // 1.创建仓库Release
         String createReleaseUrl = GITEE_URL_PREFIX + "repos/" + owner + "/" + repo + "/releases" + "?access_token=" + accessToken;
@@ -417,8 +431,19 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         if (StringUtils.isBlank(accessToken)) {
             throw new BusinessException("Gitcode访问令牌获取失败", 400);
         }
+        try {
+            // 1.创建仓库TAG
+            releaseRepoTagHandleService.createAndSubmitTags(reviewEntity, null);
+        } catch (Exception e) {
+            LOGGER.error("处理Gitcode Tag时发生错误", e);
+            if (e instanceof BusinessException) {
+                throw e;
+            } else {
+                throw new BusinessException("处理Gitcode Tag时发生未知错误: " + e.getMessage(), 500);
+            }
+        }
 
-        // 1.创建仓库Release
+        // 2.创建仓库Release
         String createReleaseUrl = GITCODE_URL_PREFIX + "repos/" + owner + "/" + repo + "/releases" + "?access_token=" + accessToken;
         Map<String, String> requestMap = new HashMap<>();
         requestMap.put("tag_name", StringUtils.defaultString(dto.getTagName()));
@@ -455,7 +480,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                     throw new BusinessException("获取tag名称失败", 400);
                 }
 
-                // 2.批量上传附件
+                // 3.批量上传附件
                 for (String downloadUrl : downloadUrlList) {
                     // 2.1获取Release附件上传地址
                     File file = new File(downloadUrl);

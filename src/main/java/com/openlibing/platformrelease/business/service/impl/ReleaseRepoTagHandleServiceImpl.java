@@ -26,6 +26,7 @@ import com.openlibing.platformrelease.common.utils.SecurityManagerUtil;
 import jakarta.annotation.Resource;
 import okhttp3.Response;
 
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -59,6 +60,9 @@ public class ReleaseRepoTagHandleServiceImpl implements ReleaseRepoTagHandleServ
 
     @Value("${gitcode.url.prefix}")
     private String GITCODE_URL_PREFIX;
+
+    @Value("${gitee.url.prefix}")
+    private String GITEE_URL_PREFIX;
 
     /**
      * 查询仓库的tag列表
@@ -139,48 +143,84 @@ public class ReleaseRepoTagHandleServiceImpl implements ReleaseRepoTagHandleServ
             repoTagVo.setRepoUrl(releaseReviewEntity.getRepoUrl());
             repoTagVo.setRefs(releaseReviewEntity.getTagSourceData());
             repoTagVos.add(repoTagVo);
+            if (NumberConstant.INTEGER_ONE.equals(reviewEntityOld.getReleaseTagStatus())) {
+                return;
+            }
+            if (NumberConstant.INTEGER_TWO.equals(reviewEntityOld.getReleaseTagStatus()) &&
+                releaseReviewEntity.getTagName().equals(reviewEntityOld.getTagName()) &&
+                releaseReviewEntity.getTagSourceData().equals(reviewEntityOld.getTagSourceData()) &&
+                releaseReviewEntity.getTagMessage().equals(reviewEntityOld.getTagMessage())) {
+                return;
+            }
         }
         // 获取项目的gitcode账号信息
         ProjectCommonAccountInfoEntity projectCommonAccountInfoEntity
             = releaseReviewDao.queryProjectCommonAccountInfoEntity(projectId);
-        String accessToken = SecurityManagerUtil.decrypt(projectCommonAccountInfoEntity.getGitcodeToken());
-        if (NumberConstant.INTEGER_ONE.equals(reviewEntityOld.getReleaseTagStatus())) {
-            return;
-        }
-        if (NumberConstant.INTEGER_TWO.equals(reviewEntityOld.getReleaseTagStatus()) &&
-            releaseReviewEntity.getTagName().equals(reviewEntityOld.getTagName()) &&
-            releaseReviewEntity.getTagSourceData().equals(reviewEntityOld.getTagSourceData()) &&
-            releaseReviewEntity.getTagMessage().equals(reviewEntityOld.getTagMessage())) {
-            return;
-        }
-        // 将tag执行状态改为执行中
-        releaseReviewDao.update(
-            null,
-            new LambdaUpdateWrapper<ReleaseReviewEntity>()
-                .eq(ReleaseReviewEntity::getId, releaseReviewEntity.getId())
-                .set(ReleaseReviewEntity::getReleaseTagStatus, ExecuteStatusEnum.EXECUTING.getCode())
-        );
-        repoTagVos.forEach(repoTagVo -> {
-            try {
-                this.createSingleTag(repoTagVo, accessToken, tagName, tagMessage);
-                // 将tag执行状态改为成功
+        String accessToken;
+        if (StringUtils.isNotBlank(releaseReviewEntity.getRepoUrl())) {
+            String repoUrl = releaseReviewEntity.getRepoUrl();
+            if (repoUrl.contains("gitcode") || repoUrl.contains("atomgit")) {
+                accessToken = SecurityManagerUtil.decrypt(projectCommonAccountInfoEntity.getGitcodeToken());
+                // 将tag执行状态改为执行中
                 releaseReviewDao.update(
                     null,
                     new LambdaUpdateWrapper<ReleaseReviewEntity>()
                         .eq(ReleaseReviewEntity::getId, releaseReviewEntity.getId())
-                        .set(ReleaseReviewEntity::getReleaseTagStatus, ExecuteStatusEnum.SUCCESS.getCode())
+                        .set(ReleaseReviewEntity::getReleaseTagStatus, ExecuteStatusEnum.EXECUTING.getCode())
                 );
-            } catch (Exception e) {
-                // 将tag执行状态改为失败
+                repoTagVos.forEach(repoTagVo -> {
+                    try {
+                        this.createGitcodeSingleTag(repoTagVo, accessToken, tagName, tagMessage);
+                        // 将tag执行状态改为成功
+                        releaseReviewDao.update(
+                            null,
+                            new LambdaUpdateWrapper<ReleaseReviewEntity>()
+                                .eq(ReleaseReviewEntity::getId, releaseReviewEntity.getId())
+                                .set(ReleaseReviewEntity::getReleaseTagStatus, ExecuteStatusEnum.SUCCESS.getCode())
+                        );
+                    } catch (Exception e) {
+                        // 将tag执行状态改为失败
+                        releaseReviewDao.update(
+                            null,
+                            new LambdaUpdateWrapper<ReleaseReviewEntity>()
+                                .eq(ReleaseReviewEntity::getId, releaseReviewEntity.getId())
+                                .set(ReleaseReviewEntity::getReleaseTagStatus, ExecuteStatusEnum.FAIL.getCode())
+                        );
+                        throw new RuntimeException(e);
+                    }
+                });
+            } else if (repoUrl.contains("gitee")) {
+                accessToken = SecurityManagerUtil.decrypt(projectCommonAccountInfoEntity.getGiteeToken());
+                // 将tag执行状态改为执行中
                 releaseReviewDao.update(
                     null,
                     new LambdaUpdateWrapper<ReleaseReviewEntity>()
                         .eq(ReleaseReviewEntity::getId, releaseReviewEntity.getId())
-                        .set(ReleaseReviewEntity::getReleaseTagStatus, ExecuteStatusEnum.FAIL.getCode())
+                        .set(ReleaseReviewEntity::getReleaseTagStatus, ExecuteStatusEnum.EXECUTING.getCode())
                 );
-                throw new RuntimeException(e);
+                repoTagVos.forEach(repoTagVo -> {
+                    try {
+                        this.createGiteeSingleTag(repoTagVo, accessToken, tagName, tagMessage);
+                        // 将tag执行状态改为成功
+                        releaseReviewDao.update(
+                            null,
+                            new LambdaUpdateWrapper<ReleaseReviewEntity>()
+                                .eq(ReleaseReviewEntity::getId, releaseReviewEntity.getId())
+                                .set(ReleaseReviewEntity::getReleaseTagStatus, ExecuteStatusEnum.SUCCESS.getCode())
+                        );
+                    } catch (Exception e) {
+                        // 将tag执行状态改为失败
+                        releaseReviewDao.update(
+                            null,
+                            new LambdaUpdateWrapper<ReleaseReviewEntity>()
+                                .eq(ReleaseReviewEntity::getId, releaseReviewEntity.getId())
+                                .set(ReleaseReviewEntity::getReleaseTagStatus, ExecuteStatusEnum.FAIL.getCode())
+                        );
+                        throw new RuntimeException(e);
+                    }
+                });
             }
-        });
+        }
     }
 
     /**
@@ -192,7 +232,7 @@ public class ReleaseRepoTagHandleServiceImpl implements ReleaseRepoTagHandleServ
      * @param tagMessage
      * @throws Exception
      */
-    public void createSingleTag(RepoTagVo repoTagVo, String accessToken, String tagName, String tagMessage)
+    public void createGitcodeSingleTag(RepoTagVo repoTagVo, String accessToken, String tagName, String tagMessage)
         throws Exception {
 
         String repoUrl = repoTagVo.getRepoUrl();
@@ -201,6 +241,60 @@ public class ReleaseRepoTagHandleServiceImpl implements ReleaseRepoTagHandleServ
         String repo = split[2].replace(".git", "");
 
         String createTagUrl = GITCODE_URL_PREFIX + "repos/" + owner + "/" + repo + "/tags" + "?access_token="
+            + accessToken;
+
+        Map<String, String> requestMap = new HashMap<>();
+        requestMap.put("refs", repoTagVo.getRefs());
+        requestMap.put("tag_name", tagName);
+        requestMap.put("tag_message", tagMessage);
+        String requestMapString = JSON.toJSONString(requestMap);
+
+        try (Response createTagResponse = HttpRequestUtil.postResponse(createTagUrl, requestMapString)) {
+            // 增强响应检查
+            if (createTagResponse.body() == null) {
+                throw new BusinessException("创建Tag失败：响应体为空", 400);
+            }
+
+            String createTagResponseString = createTagResponse.body().string();
+            JsonObject createTagResponseJson = new Gson().fromJson(createTagResponseString, JsonObject.class);
+
+            // 根据HTTP状态码判断请求是否成功
+            if (createTagResponse.code() != 200 && createTagResponse.code() != 201) {
+                String errorMessage = "未知错误";
+                if (createTagResponseJson.has("error_message") && !createTagResponseJson.get("error_message")
+                    .isJsonNull()) {
+                    errorMessage = createTagResponseJson.get("error_message").getAsString();
+                }
+                throw new BusinessException("创建tag失败: " + errorMessage, createTagResponse.code());
+            }
+        } catch (Exception e) {
+            LOGGER.error("处理Gitcode Tag时发生错误", e);
+            if (e instanceof BusinessException) {
+                throw e;
+            } else {
+                throw new BusinessException("处理Gitcode Tag时发生未知错误: " + e.getMessage(), 500);
+            }
+        }
+    }
+
+    /**
+     * 创建gitee单tag
+     *
+     * @param repoTagVo
+     * @param accessToken
+     * @param tagName
+     * @param tagMessage
+     * @throws Exception
+     */
+    public void createGiteeSingleTag(RepoTagVo repoTagVo, String accessToken, String tagName, String tagMessage)
+        throws Exception {
+
+        String repoUrl = repoTagVo.getRepoUrl();
+        String[] split = repoUrl.split("//")[1].split("/");
+        String owner = split[1];
+        String repo = split[2].replace(".git", "");
+
+        String createTagUrl = GITEE_URL_PREFIX + "repos/" + owner + "/" + repo + "/tags" + "?access_token="
             + accessToken;
 
         Map<String, String> requestMap = new HashMap<>();
