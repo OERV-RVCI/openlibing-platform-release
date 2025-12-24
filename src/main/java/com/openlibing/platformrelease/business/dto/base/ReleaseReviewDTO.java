@@ -102,4 +102,16 @@ public class ReleaseReviewDTO implements Serializable {
      * 病毒扫描包信息列表
      */
     private List<ReleaseReviewVirusScanVo> scanVirusScanVoList;
+
+    /**
+     * 发布名称
+     */
+    private String releaseName;
+
+    /**
+     * 发布描述
+     */
+    private String releaseDescription;
+
+
 }

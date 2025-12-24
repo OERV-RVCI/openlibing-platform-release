@@ -51,7 +51,7 @@ public class ReleaseReviewVirusScanEntity extends BaseEntity {
     /**
      * 文件大小
      */
-    private String contentLength;
+    private Long contentLength;
 
 
     /**

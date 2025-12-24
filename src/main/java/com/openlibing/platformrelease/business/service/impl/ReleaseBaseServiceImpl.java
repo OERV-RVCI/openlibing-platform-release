@@ -256,6 +256,12 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             // 华为云obsendpoint保留创建时的初始数据
             reviewEntity.setObsEndpoint(reviewEntityOld.getObsEndpoint());
 
+            // 根据表单信息插入评审项
+            if (dto.getHaveReview() != null && dto.getHaveReview() == 1 && dto.getFieldItemList() != null) {
+                // 非自动评审
+                this.insertReviewFiledItem(reviewEntity, dto.getFieldItemList());
+            }
+
             // 新增发布评审单
             externalInterfaceServiceImpl.insertReviewEntity(reviewEntity, templateEntity);
 

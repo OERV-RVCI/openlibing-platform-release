@@ -63,7 +63,7 @@ public class ReleaseReviewVirusScanVo implements Serializable {
     /**
      * 文件大小
      */
-    private String contentLength;
+    private Long contentLength;
 
 
     /**

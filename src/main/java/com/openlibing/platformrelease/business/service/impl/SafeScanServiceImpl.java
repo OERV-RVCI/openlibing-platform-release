@@ -110,28 +110,28 @@ public class SafeScanServiceImpl implements SafeScanService {
     @Transactional(rollbackFor = Exception.class)
     public boolean performVirusScan(String projectId, ReleaseReviewEntity reviewEntity) {
         Integer reviewId = reviewEntity.getId();
-
-        // 如果为制品包发布，执行获取软件包构建信息
-        if(NumberConstant.INTEGER_ONE.equals(reviewEntity.getSoftwareDownloadType())){
-            releaseSoftwareBuildDataService.refreshReleaseSoftwareBuildData(reviewId);
-        }
-
-        // 如果为源码包发布，执行打tag
-        if (NumberConstant.INTEGER_TWO.equals(reviewEntity.getSoftwareDownloadType())){
-            releaseRepoTagHandleService.createAndSubmitTags(reviewEntity);
-        }
         // 更新病毒扫描状态为执行中
         releaseReviewDao.update(
-                null,
-                new LambdaUpdateWrapper<ReleaseReviewEntity>()
-                        .eq(ReleaseReviewEntity::getId, reviewId)
-                        .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.EXECUTING.getCode())
+            null,
+            new LambdaUpdateWrapper<ReleaseReviewEntity>()
+                .eq(ReleaseReviewEntity::getId, reviewId)
+                .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.EXECUTING.getCode())
         );
 
         String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
             + File.separator + reviewEntity.getProductVersion();
 
         try {
+            // 如果为制品包发布，执行获取软件包构建信息
+            if(NumberConstant.INTEGER_ONE.equals(reviewEntity.getSoftwareDownloadType())){
+                releaseSoftwareBuildDataService.refreshReleaseSoftwareBuildData(reviewId);
+            }
+
+            // 如果为源码包发布，执行打tag
+            if (NumberConstant.INTEGER_TWO.equals(reviewEntity.getSoftwareDownloadType())){
+                releaseRepoTagHandleService.createAndSubmitTags(reviewEntity);
+            }
+
             // 防止路径穿越校验
             if (!validatePathDir(localFolder, LOCAL_FOLDER)) {
                 throw new BusinessException("dir check fail", 400);
