@@ -18,12 +18,15 @@ import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.platformrelease.business.dto.decison.ReleaseDecisionDTO;
 import com.openlibing.platformrelease.business.dto.pipeline.ListRunVariablesRespDTO;
 import com.openlibing.platformrelease.business.dto.pipeline.RunVariablesDTO;
+import com.openlibing.platformrelease.business.entity.base.ReleaseResultEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.decision.HwProjectInfoEntity;
 import com.openlibing.platformrelease.business.entity.decision.ProjectCommonAccountInfoEntity;
+import com.openlibing.platformrelease.business.enums.ReleaseMethod;
 import com.openlibing.platformrelease.business.enums.ReleaseStatus;
 import com.openlibing.platformrelease.business.enums.SoftwareDownloadTypeEnum;
 import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
+import com.openlibing.platformrelease.business.mapper.base.ReleaseResultDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.decision.HwProjectInfoDao;
 import com.openlibing.platformrelease.business.service.PyPiUploadService;
@@ -56,8 +59,10 @@ import org.springframework.stereotype.Service;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 
 /**
  * @Title: ReleaseDecisionServiceImpl
@@ -86,6 +91,9 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     @Autowired
     private AutoReviewJobs autoReviewJobs;
 
+    @Autowired
+    private ReleaseResultDao releaseResultDao;
+
     @Value("${hwcloud.url_prefix}")
     private String HW_CLOUD_URL_PREFIX;
 
@@ -101,6 +109,10 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     @Value("${gitcode.url.prefix}")
     private String GITCODE_URL_PREFIX;
 
+    // PyPI仓库URL
+    @Value("${release.pypi.repository.url}")
+    public String pypiRepositoryUrl;
+
     private static final String HW_CLOUD_URL_SUFFIX = ".myhuaweicloud.com/v5/";
 
     public static final String LOCAL_FOLDER = "/opt/app/openlibing/scan/";
@@ -109,7 +121,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     private PyPiUploadService pyPiUploadService;
 
     @Override
-    public DataResult<String> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto) {
+    public DataResult<Integer> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto) {
         // 1.查询发布评审单
         ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(
                 new LambdaQueryWrapper<ReleaseReviewEntity>()
@@ -153,93 +165,103 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      * @param projectId
      * @param reviewEntity
      */
-    public DataResult<String> runRelease(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
+    public DataResult<Integer> runRelease(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
         if (reviewEntity.getReleaseMethod() == null) {
             log.info("releaseMethod is null");
             return DataResult.failureMessage("发布方式不能为空");
         }
-        String message = "";
-        if (reviewEntity.getReleaseMethod().contains("1")) {
-            if (StringUtils.isBlank(reviewEntity.getPipelineRunId())) {
-                List<Map<String, String>> releasePipelineParams = dto.getReleasePipelineParams();
-                if (CollectionUtils.isNotEmpty(releasePipelineParams)) {
-                    // 保存流水线自定义参数
-                    String releasePipelineParamsStr = JSON.toJSONString(releasePipelineParams);
-                    releaseReviewDao.update(
+        CompletableFuture.runAsync(() -> {
+            List<CompletableFuture<Boolean>> tasks = new ArrayList<>();
+            if (reviewEntity.getReleaseMethod().contains("1")) {
+                if (StringUtils.isBlank(reviewEntity.getPipelineRunId())) {
+                    List<Map<String, String>> releasePipelineParams = dto.getReleasePipelineParams();
+                    if (CollectionUtils.isNotEmpty(releasePipelineParams)) {
+                        // 保存流水线自定义参数
+                        String releasePipelineParamsStr = JSON.toJSONString(releasePipelineParams);
+                        releaseReviewDao.update(
                             new LambdaUpdateWrapper<ReleaseReviewEntity>()
-                                    .eq(ReleaseReviewEntity::getId, reviewEntity.getId())
-                                    .set(ReleaseReviewEntity::getReleasePipelineParams, releasePipelineParamsStr)
-                    );
-                }
-                log.info("开始重新触发流水线");
-                // 重新触发流水线
-                CompletableFuture.runAsync(
+                                .eq(ReleaseReviewEntity::getId, reviewEntity.getId())
+                                .set(ReleaseReviewEntity::getReleasePipelineParams, releasePipelineParamsStr)
+                        );
+                    }
+                    log.info("开始重新触发流水线");
+                    // 重新触发流水线
+                    tasks.add(CompletableFuture.supplyAsync(
                         () -> this.runReleasePipeline(projectId, reviewEntity, dto)
-                );
-            } else {
-                // 重新运行流水线运行实例
-                log.info("开始重新运行流水线运行实例");
-                CompletableFuture.runAsync(
+                    ));
+                } else {
+                    // 重新运行流水线运行实例
+                    log.info("开始重新运行流水线运行实例");
+                    tasks.add(CompletableFuture.supplyAsync(
                         () -> this.retryPipeline(projectId, reviewEntity)
-                );
+                    ));
+                }
             }
-            message += "流水线发布触发成功;";
-        }
-        if (reviewEntity.getReleaseMethod().contains("2")) {
-            log.info("开始发布社区仓库");
-            // 触发代码仓发行版
-            DataResult<Integer> releaseRepoResult = this.runReleaseCodeRepo(projectId, reviewEntity, dto);
-            if (releaseRepoResult.ok()) {
-                message += "社区仓库发布成功;";
-            } else {
-                message += "社区仓库发布失败:" + releaseRepoResult.getMsg() + ";";
+            if (reviewEntity.getReleaseMethod().contains(ReleaseMethod.REPO_RELEASE.code)) {
+                log.info("开始发布社区仓库");
+                // 触发代码仓发行版
+                tasks.add(CompletableFuture.supplyAsync(
+                    () -> runReleaseCodeRepo(projectId, reviewEntity, dto)
+                ));
             }
-        }
-        if (reviewEntity.getReleaseMethod().contains("3")) {
-            log.info("开始发布pypi仓库");
-            DataResult<Integer> releasePypiResult = runReleasePypi(projectId, reviewEntity);
-            if (releasePypiResult.ok()) {
-                message += "Pypi仓库发布成功;";
-            } else {
-                message += "Pypi仓库发布失败:" + releasePypiResult.getMsg() + ";";
+            if (reviewEntity.getReleaseMethod().contains(ReleaseMethod.REPO_PYPI.code)) {
+                log.info("开始发布pypi仓库");
+                tasks.add(CompletableFuture.supplyAsync(
+                    () -> runReleasePypi(projectId, reviewEntity)
+                ));
             }
-        }
-        return DataResult.successData(message);
+            CompletableFuture<Void> allTask = CompletableFuture.allOf(tasks.toArray(new CompletableFuture[0]));
+            try {
+                log.info("阻塞{}发布任务", reviewEntity.getId());
+                allTask.get();
+                log.info("{}所有发布任务都已完成,更新表单发布状态", reviewEntity.getId());
+                this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), ReleaseStatus.RELEASE_SUCCESS.code);
+            } catch (InterruptedException | ExecutionException e) {
+                log.error("阻塞任务出现异常,{}/{}", e.getClass().getTypeName(), e.getMessage());
+            }
+        });
+
+        return DataResult.successData(reviewEntity.getId());
     }
 
     @NotNull
-    private DataResult<Integer> runReleasePypi(String projectId, ReleaseReviewEntity reviewEntity) {
+    private boolean runReleasePypi(String projectId, ReleaseReviewEntity reviewEntity) {
         String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
             + File.separator + reviewEntity.getProductVersion();
 
         // 防止路径穿越校验
         if (!safeScanServiceImpl.validatePathDir(localFolder, LOCAL_FOLDER)) {
             log.error("dir check failed {}", 400);
-            this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code);
-            return DataResult.failureMessage("下载失败,路径校验异常");
+            this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code,
+                ReleaseMethod.REPO_PYPI.code, "", "下载失败,路径校验异常");
+            return false;
         }
         // 下载软件包
         int downloadType = reviewEntity.getSoftwareDownloadType() == null ? 1 : reviewEntity.getSoftwareDownloadType();
         SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(downloadType);
         if (downloadService == null) {
             log.error("not found softwareDownloadType {}", reviewEntity.getSoftwareDownloadType());
-            this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code);
-            return DataResult.failureMessage("未找到对应的下载器");
+            this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code,
+                ReleaseMethod.REPO_PYPI.code, "", "未找到对应的下载器");
+            return false;
         }
         List<String> downloadPathList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
         try {
             PyPiUploadServiceImpl.UploadResult uploadResult = pyPiUploadService.upload(downloadPathList);
             if (!uploadResult.isSuccess()) {
-                this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code);
-                return DataResult.failureMessage("发布Pypi失败:" + uploadResult.getError());
+                this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code,
+                    ReleaseMethod.REPO_PYPI.code, "", uploadResult.getError());
+                return false;
             }
         } catch (IOException e) {
             log.error("上传pypi仓库失败, {}", e.getMessage());
-            this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code);
-            return DataResult.failureMessage("上传失败");
+            this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code,
+                ReleaseMethod.REPO_PYPI.code, "", e.getMessage());
+            return false;
         }
-        this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), ReleaseStatus.RELEASE_SUCCESS.code);
-        return DataResult.successData(reviewEntity.getId());
+        this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_SUCCESS.code,
+            ReleaseMethod.REPO_PYPI.code, pypiRepositoryUrl , "");
+        return true;
     }
 
     /**
@@ -249,7 +271,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      * @param dto
      * @return
      */
-    public DataResult<Integer> runReleaseCodeRepo(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
+    public boolean runReleaseCodeRepo(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
         this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 1);
         String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
             + File.separator + reviewEntity.getProductVersion();
@@ -280,12 +302,14 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             }
 
             // 更新发布信息
-            this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), ReleaseStatus.RELEASE_SUCCESS.code);
-            return DataResult.successData(reviewEntity.getId());
+            this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_SUCCESS.code,
+                ReleaseMethod.REPO_RELEASE.code, repoUrl.replace(".git", "/releases"), "");
+            return true;
         } catch (Exception e) {
-            this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code);
+            this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code,
+                ReleaseMethod.REPO_RELEASE.code, "", e.getMessage());
             LOGGER.error("触发代码仓发行版", e);
-            return DataResult.failureMessage("触发代码仓发行版失败：" + e.getMessage());
+            return false;
         } finally {
             safeScanServiceImpl.cleanUpTempFiles(localFolder);
         }
@@ -563,7 +587,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      * @param reviewEntity 发布评审单
      * @return DataResult
      */
-    public DataResult<Void> runReleasePipeline(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
+    public boolean runReleasePipeline(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
 
         // 1.查询项目信息
         LambdaQueryWrapper<HwProjectInfoEntity> wrapper = new LambdaQueryWrapper<>();
@@ -571,14 +595,14 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         HwProjectInfoEntity hwProjectInfoEntity = hwProjectInfoDao.selectOne(wrapper);
         if (hwProjectInfoEntity == null) {
             LOGGER.error("No such HW Cloud project information found");
-            return DataResult.failureMessage("No such HW Cloud project information found");
+            return false;
         }
 
         // 2.构造华为云auth
         CodeArtsPipelineClient client = this.auth(hwProjectInfoEntity);
         if (client == null) {
             LOGGER.error("HW Cloud auth failed.");
-            return DataResult.failureMessage("HW Cloud auth failed.");
+            return false;
         }
         // 3.构建启动流水线的请求
         RunPipelineRequest request = new RunPipelineRequest();
@@ -589,13 +613,13 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         ListRunVariablesRespDTO cicdPipelineRunVars = this.getCicdPipelineRunVars(hwProjectInfoEntity, reviewEntity.getCicdPipelineId(), reviewEntity.getCicdPipelineRunId());
         if (cicdPipelineRunVars == null) {
             LOGGER.error("Failed to retrieve pipeline parameters");
-            return DataResult.failureMessage("构建流水线参数获取异常");
+            return false;
         }
         List<RunVariablesDTO> define = cicdPipelineRunVars.getDefine();
         //3.2添加cicd流水线自定义参数
         if (CollectionUtils.isEmpty(define)) {
             LOGGER.error("No such pipeline parameters found");
-            return DataResult.failureMessage("构建流水线自定义参数获取异常");
+            return false;
         }
         define.forEach(defineVar -> {
             listbodyVariables.add(
@@ -608,7 +632,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         List<RunVariablesDTO> system = cicdPipelineRunVars.getSystem();
         if (CollectionUtils.isEmpty(system)) {
             LOGGER.error("Failed to retrieve system pipeline parameters");
-            return DataResult.failureMessage("构建流水线系统参数获取异常");
+            return false;
         }
 
         RunPipelineDTOParamsBuildParams buildParamsParams = new RunPipelineDTOParamsBuildParams();
@@ -652,16 +676,19 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             RunPipelineResponse response = client.runPipeline(request);
             if (response.getHttpStatusCode() == 200 && StringUtils.isBlank(response.getPipelineRunId())) {
                 LOGGER.error("Exceeded the maximum concurrency limit for a single pipeline.");
-                this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 2);
-                return DataResult.failureMessage("超过单条流水线最大并发数");
+                this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code,
+                    ReleaseMethod.PIPELINE.code, "", "超过单条流水线最大并发数");
+                return false;
             }
-            this.updateReleaseReviewPipelineInfo(response.getPipelineRunId(), reviewEntity.getId(), 1);
+            this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_SUCCESS.code,
+                ReleaseMethod.PIPELINE.code, "", "");
         } catch (Exception e) {
             LOGGER.error("Pipeline start failed.");
-            this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 2);
-            return DataResult.failureMessage("Pipeline start failed.");
+            this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code,
+                ReleaseMethod.PIPELINE.code, "", e.getMessage());
+            return false;
         }
-        return DataResult.success();
+        return true;
     }
 
     /**
@@ -752,6 +779,65 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     }
 
     /**
+     * 将发布结果插入数据表
+     *
+     * @param reviewId
+     * @param releaseStatus
+     * @param releaseMethod
+     * @param softwareReleaseUrl
+     */
+    private void insertReleaseResult(Integer reviewId, Integer releaseStatus, String releaseMethod,
+        String softwareReleaseUrl, String errorMsg) {
+        ReleaseResultEntity releaseResultEntity = new ReleaseResultEntity();
+        releaseResultEntity.setReleaseStatus(releaseStatus);
+        releaseResultEntity.setReviewId(reviewId);
+        releaseResultEntity.setReleaseMethod(releaseMethod);
+        releaseResultEntity.setSoftwareReleaseUrl(softwareReleaseUrl);
+        releaseResultEntity.setReleaseFailedMessage(truncateByBytesOfUTF8(errorMsg, 512));
+        releaseResultDao.insert(releaseResultEntity);
+    }
+
+    /**
+     * 对超大字符串按照utf-8的编码方式进行字节截断，防止外部输入内容过大导致数据库insert日志表失败
+     *
+     * @param raw 原始字符串
+     * @param maxByteLength 最大字节长度
+     * @return 截断后的字符串
+     */
+    private String truncateByBytesOfUTF8(String raw, int maxByteLength) {
+        if (!org.springframework.util.StringUtils.hasText(raw)) {
+            return "";
+        }
+        byte[] bytes = raw.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length <= maxByteLength) {
+            return raw;
+        }
+
+        if (raw.length() > maxByteLength) {
+            // 提前判断长度进行截断，保证二分查找迭代次数不超过log2maxByteLength
+            raw = raw.substring(0, maxByteLength);
+        }
+
+        // 二分查找最大可接受字节长度
+        int start = 0;
+        int end = raw.length();
+        while (start < end) {
+            int mid = (start + end + 1) / 2;
+            String substring = raw.substring(0, mid);
+            int byteLength = substring.getBytes(StandardCharsets.UTF_8).length;
+
+            if (byteLength <= maxByteLength) {
+                // 小于最大字节长度，start进行右移
+                start = mid;
+            } else {
+                // 大于最大长度，end进行左移
+                end = mid - 1;
+            }
+        }
+        return raw.substring(0, start);
+    }
+
+    /**
      * 创建一个HTTP客户端，并设置SSL验证
      *
      * @return CloseableHttpClient
@@ -772,17 +858,17 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      * @param reviewEntity 发布评审单
      * @return DataResult
      */
-    public DataResult<Boolean> retryPipeline(String projectId, ReleaseReviewEntity reviewEntity) {
+    public boolean retryPipeline(String projectId, ReleaseReviewEntity reviewEntity) {
         // 查询项目信息
         LambdaQueryWrapper<HwProjectInfoEntity> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(HwProjectInfoEntity::getProjectId, projectId);
         HwProjectInfoEntity hwProjectInfoEntity = hwProjectInfoDao.selectOne(wrapper);
         if (hwProjectInfoEntity == null) {
-            return DataResult.success();
+            return true;
         }
         CodeArtsPipelineClient client = auth(hwProjectInfoEntity);
         if (client == null) {
-            return DataResult.success();
+            return true;
         }
         RetryPipelineRunRequest request = new RetryPipelineRunRequest();
         // 选择流水线
@@ -792,10 +878,11 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         try {
             RetryPipelineRunResponse response = client.retryPipelineRun(request);
             // 更新发布状态
-            this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 1);
-            return DataResult.successData(response.getSuccess());
+            this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_SUCCESS.code,
+                ReleaseMethod.PIPELINE.code, "", "");
+            return true;
         } catch (Exception e) {
-            return DataResult.failureMessage("流水线运行实例不存在");
+            return false;
         }
     }
 
