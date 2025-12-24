@@ -14,6 +14,6 @@ import com.openlibing.platformrelease.business.dto.decison.ReleaseDecisionDTO;
 
 public interface ReleaseDecisionService {
 
-    DataResult<Integer> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto);
+    DataResult<String> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto);
 
 }

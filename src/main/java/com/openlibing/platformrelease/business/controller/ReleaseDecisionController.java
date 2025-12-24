@@ -38,7 +38,7 @@ public class ReleaseDecisionController {
     @LogApi(tableName = LOG_PLATFORM_RELEASE, operationModule = OPERATION_MODULE_RELEASE_REVIEW, operation =
             UPDATE_RELEASE_DECISION_REVIEW)
     @PostMapping("/releaseDecision")
-    public DataResult<Integer> releaseDecision(@RequestParam(value = "userId")  String userId,
+    public DataResult<String> releaseDecision(@RequestParam(value = "userId")  String userId,
                                       @RequestParam(value = "projectId")  String projectId,
                                       @RequestBody @Validated ReleaseDecisionDTO dto) {
         return releaseDecisionService.releaseDecision(userId, projectId, dto);
