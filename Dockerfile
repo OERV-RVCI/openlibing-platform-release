@@ -31,6 +31,7 @@ RUN yum -y update \
     && yum install -y clamav-update \
     && yum install -y python3 \
     && yum install -y python3-pip \
+    && yum install -y git \
     && yum clean all
 
 # 安装twine
