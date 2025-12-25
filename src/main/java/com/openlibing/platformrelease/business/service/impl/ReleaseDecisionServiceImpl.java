@@ -629,10 +629,6 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                 .set(StringUtils.isNotBlank(dto.getReleaseDescription()), ReleaseReviewEntity::getReleaseDescription, dto.getReleaseDescription())
                 .set(StringUtils.isNotBlank(dto.getDecisionContent()), ReleaseReviewEntity::getDecisionContent, dto.getDecisionContent())
                 .set(ReleaseReviewEntity::getDecisionStatus, YesOrNoEnum.YES.getCode());
-        // 设置发布仓地址
-        if (reviewEntity.getReleaseMethod().contains("1") && StringUtils.isNotBlank(reviewEntity.getRepoUrl())) {
-            wrapper.set(ReleaseReviewEntity::getReleaseUrl, reviewEntity.getRepoUrl().replace(".git", "/releases"));
-        }
         releaseReviewDao.update(null, wrapper);
     }
 
