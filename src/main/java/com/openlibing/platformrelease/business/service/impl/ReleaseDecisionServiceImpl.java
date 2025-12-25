@@ -921,7 +921,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                 return;
             }
             // 判断发布方式
-            if (!reviewEntity.getReleaseMethod().contains("1")) {
+            if (reviewEntity.getReleaseMethod() == null || !reviewEntity.getReleaseMethod().contains("1")) {
                 return;
             }
             // 2.查询项目信息
