@@ -10,7 +10,7 @@
             http://www.liquibase.org/xml/ns/mongodb/liquibase-mongodb-1.0.xsd">
 
     <!-- 集合存在才执行 -->
-    <changeSet id="20251212_update_lts_review_round_name" author="zhaoyanzhen">
+    <changeSet id="20251225_update_lts_review_round_name" author="zhaoyanzhen">
         <!-- 1.1 前置：找不到 roundName 就抛异常 -->
         <ext:runCommand>
             <ext:command>{"find":"lts_review_round_name","filter":{"roundName":{"$exists":true}},"limit":1,"projection":{"_id":1}}</ext:command>
