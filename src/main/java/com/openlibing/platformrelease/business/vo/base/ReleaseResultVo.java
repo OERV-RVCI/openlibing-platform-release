@@ -12,6 +12,8 @@ public class ReleaseResultVo implements Serializable {
 
     private Integer releaseStatus;
 
+    private String releaseStatusName;
+
     private String softwareReleaseUrl;
 
     private String releaseFailedMessage;
