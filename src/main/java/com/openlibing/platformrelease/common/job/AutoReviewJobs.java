@@ -53,7 +53,6 @@ public class AutoReviewJobs {
     @Qualifier("visibleTaskExecutor")
     private Executor taskExecutor;
 
-    @Scheduled(cron = "0 */5 * * * *")
     public void autoReview() throws Exception {
         log.info("Starting automatic release review task execution");
 

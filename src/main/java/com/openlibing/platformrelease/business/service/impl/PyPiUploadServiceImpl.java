@@ -13,9 +13,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.io.*;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -62,7 +68,7 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
 
         @Override
         public String toString() {
-            return String.format("UploadResult{success=%b, exitCode=%d, output='%s', error='%s'}",
+            return String.format(Locale.ROOT, "UploadResult{success=%b, exitCode=%d, output='%s', error='%s'}",
                     success, exitCode, output, error);
         }
     }
@@ -155,7 +161,7 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
      */
     private String readStream(InputStream inputStream) throws IOException {
         StringBuilder sb = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream))) {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 sb.append(line).append(System.lineSeparator());
