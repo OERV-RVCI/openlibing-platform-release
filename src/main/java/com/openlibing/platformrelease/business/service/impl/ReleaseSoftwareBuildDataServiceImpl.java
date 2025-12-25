@@ -67,6 +67,7 @@ public class ReleaseSoftwareBuildDataServiceImpl implements ReleaseSoftwareBuild
     @SneakyThrows
     @Override
     public void refreshReleaseSoftwareBuildData(Integer reviewId) {
+        logger.info("开始获取构建包构建信息");
         if (Objects.isNull(reviewId)) {
             throw new BusinessException("评审单ID不能为空", 400);
         }
@@ -77,19 +78,23 @@ public class ReleaseSoftwareBuildDataServiceImpl implements ReleaseSoftwareBuild
         }
         // 软件包下载途径非华为云OBS
         if (Objects.isNull(reviewEntity.getSoftwareDownloadType())) {
+            logger.info("非制品包，不处理");
             return;
         }
         // 1-华为云OBS
         if (!NumberConstant.INTEGER_ONE.equals(reviewEntity.getSoftwareDownloadType())) {
+            logger.info("1，不处理");
             return;
         }
         // 发布方式非代码仓发行版或pypi仓库
         if (StringUtils.isBlank(reviewEntity.getReleaseMethod())) {
+            logger.info("2，不处理");
             return;
         }
         // 2-代码仓发行版  3-pypi仓库
         List<String> releaseMethods = Arrays.asList(reviewEntity.getReleaseMethod().split(","));
         if (!releaseMethods.contains("2") && !releaseMethods.contains("3")) {
+            logger.info("3，不处理");
             return;
         }
         // 查询发布评审病毒扫描详情表
@@ -112,6 +117,7 @@ public class ReleaseSoftwareBuildDataServiceImpl implements ReleaseSoftwareBuild
         // 解析构建json文件内容
         List<ReleaseSoftwareBuildDataEntity> releaseSoftwareBuildDataEntities = getJsonFileContent(list, accessKey,
             securityKey, endpoint, bucketName);
+        logger.info("构建包构建信息获取成功：{}", CollectionUtils.isEmpty(releaseSoftwareBuildDataEntities));
         // 如果有旧数据，就先删除
         long count = releaseSoftwareBuildDataDao.countByReviewId(reviewId);
         if (count > 0) {
