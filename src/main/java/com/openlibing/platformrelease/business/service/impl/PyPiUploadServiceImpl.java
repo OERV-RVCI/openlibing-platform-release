@@ -8,6 +8,7 @@ import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.platformrelease.business.service.PyPiUploadService;
 
 import lombok.Data;
+import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,7 @@ import java.util.Objects;
  * PyPI包上传工具类
  * 通过调用Python的twine工具实现Java环境下的PyPI包上传
  */
+@Slf4j
 @Service
 public class PyPiUploadServiceImpl implements PyPiUploadService {
     
@@ -76,7 +78,7 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
             throw new IllegalArgumentException("包路径列表不能为空");
         }
         
-        List<String> command = buildUploadCommand(String.join(" ", packagePaths));
+        List<String> command = buildUploadCommand(String.join("\" \"", packagePaths));
         return executeCommand(command);
     }
     
@@ -108,7 +110,7 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
         command.add("--verbose");
         
         // 添加包路径
-        command.add(packagePath);
+        command.add("\"" + packagePath + "\"");
         
         return command;
     }
@@ -122,7 +124,9 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
     private UploadResult executeCommand(List<String> command) throws IOException {
         ProcessBuilder processBuilder = new ProcessBuilder(command);
         processBuilder.redirectErrorStream(false);
-        
+        // 设置Python编码环境变量，确保twine使用UTF-8输出，避免Windows系统上的GBK编码错误
+        processBuilder.environment().put("PYTHONIOENCODING", "utf-8");
+
         Process process = processBuilder.start();
         
         // 读取输出
@@ -131,7 +135,9 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
         
         try {
             int exitCode = process.waitFor();
-            return new UploadResult(exitCode, output, error);
+            UploadResult uploadResult = new UploadResult(exitCode, output, error);
+            log.info("上传结果:{}, output:{}, error:{}", uploadResult.success, output, error);
+            return uploadResult;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("命令执行被中断: " + e.getMessage(), e);
