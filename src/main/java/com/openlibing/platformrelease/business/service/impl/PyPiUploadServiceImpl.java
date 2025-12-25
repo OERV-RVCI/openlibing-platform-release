@@ -122,6 +122,9 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
      * @throws IOException 如果执行命令时发生错误
      */
     private UploadResult executeCommand(List<String> command) throws IOException {
+        for (String string : command) {
+            log.error("command xxx: {}", string);
+        }
         ProcessBuilder processBuilder = new ProcessBuilder(command);
         processBuilder.redirectErrorStream(false);
         // 设置Python编码环境变量，确保twine使用UTF-8输出，避免Windows系统上的GBK编码错误
