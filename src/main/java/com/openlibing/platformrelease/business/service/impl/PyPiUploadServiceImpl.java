@@ -77,8 +77,13 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
         if (packagePaths.isEmpty()) {
             throw new IllegalArgumentException("包路径列表不能为空");
         }
+        for (String packagePath : packagePaths) {
+            File file = new File(packagePath);
+            log.warn("file {} exists {}", packagePath, file.exists());
+        }
         
-        List<String> command = buildUploadCommand(String.join("\" \"", packagePaths));
+        // List<String> command = buildUploadCommand(String.join("\" \"", packagePaths));
+        List<String> command = buildUploadCommand(String.join(" ", packagePaths));
         return executeCommand(command);
     }
     
@@ -110,7 +115,7 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
         command.add("--verbose");
         
         // 添加包路径
-        command.add("\"" + packagePath + "\"");
+        command.add(packagePath);
         
         return command;
     }
