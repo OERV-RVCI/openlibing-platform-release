@@ -184,7 +184,8 @@ public class AutoReviewJobs {
         // 1.执行病毒扫描
         if (YesOrNoEnum.YES.getCode().equals(reviewEntity.getHaveVirusScan())
                 && !ExecuteStatusEnum.EXECUTING.getCode().equals(reviewEntity.getVirusScanStatus())) {
-            List<ReleaseReviewVirusScanVo> list = releaseReviewVirusScanDao.querySoftwareListByReviewId(reviewEntity.getId());
+            List<ReleaseReviewVirusScanVo> list =
+                releaseReviewVirusScanDao.querySoftwareListByReviewId(reviewEntity.getId());
             boolean virusScanResult =
                 safeScanServiceImpl.performVirusScan(reviewEntity.getProjectId(),
                     reviewEntity, null, true, list);

@@ -110,7 +110,8 @@ public class SafeScanServiceImpl implements SafeScanService {
             );
         }
         List<ReleaseReviewVirusScanVo> list = releaseReviewVirusScanDao.querySoftwareListByReviewId(reviewId);
-        CompletableFuture.runAsync(() -> performVirusScan(projectId, reviewEntity, reviewEntityOld, promiseVirusScan, list));
+        CompletableFuture.runAsync(() ->
+            performVirusScan(projectId, reviewEntity, reviewEntityOld, promiseVirusScan, list));
 
         return DataResult.successData(reviewEntity.getId());
     }
