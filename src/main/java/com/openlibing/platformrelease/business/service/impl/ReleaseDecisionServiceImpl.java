@@ -254,10 +254,21 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             return false;
         }
         try {
-            PyPiUploadServiceImpl.UploadResult uploadResult = pyPiUploadService.upload(downloadPathList);
-            if (!uploadResult.isSuccess()) {
+            List<PyPiUploadServiceImpl.UploadResult> uploadResultList = pyPiUploadService.upload(downloadPathList);
+            boolean isSuccess = true;
+            StringBuilder errorMsg = new StringBuilder();
+            for (PyPiUploadServiceImpl.UploadResult uploadResult : uploadResultList) {
+                if (!uploadResult.isSuccess()) {
+                    isSuccess = false;
+                    errorMsg.append(uploadResult.getFileName())
+                        .append(":")
+                        .append(uploadResult.getError())
+                        .append("\n");
+                }
+            }
+            if(!isSuccess) {
                 this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code,
-                    ReleaseMethod.REPO_PYPI.code, "", uploadResult.getError());
+                    ReleaseMethod.REPO_PYPI.code, "", errorMsg.toString());
                 return false;
             }
         } catch (IOException e) {

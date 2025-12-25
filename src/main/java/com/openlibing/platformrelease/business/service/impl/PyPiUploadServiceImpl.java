@@ -51,6 +51,7 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
         private final String output;       // 命令输出
         private final String error;        // 命令错误
         private final boolean success;     // 是否成功
+        private String fileName;
         
         public UploadResult(int exitCode, String output, String error) {
             this.exitCode = exitCode;
@@ -72,26 +73,21 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
      * @return 上传结果
      * @throws IOException 如果执行命令时发生错误
      */
-    public UploadResult upload(List<String> packagePaths) throws IOException {
+    public ArrayList<UploadResult> upload(List<String> packagePaths) throws IOException {
         Objects.requireNonNull(packagePaths, "包路径列表不能为空");
         if (packagePaths.isEmpty()) {
             throw new IllegalArgumentException("包路径列表不能为空");
         }
+        ArrayList<UploadResult> uploadResultList = new ArrayList<>();
         for (String packagePath : packagePaths) {
             File file = new File(packagePath);
             log.warn("file {} exists {}", packagePath, file.exists());
-        }
-
-        // 多文件上传需要每个文件使用双引号包裹,单文件不能使用双引号包裹
-        if (packagePaths.size() > 1) {
-            String packagePath = String.join("\" \"", packagePaths);
-            packagePath = "\"" + packagePath + "\"";
             List<String> command = buildUploadCommand(packagePath);
-            return executeCommand(command);
-        } else {
-            List<String> command = buildUploadCommand(String.join(" ", packagePaths));
-            return executeCommand(command);
+            UploadResult uploadResult = executeCommand(command);
+            uploadResult.setFileName(file.getName());
+            uploadResultList.add(uploadResult);
         }
+        return uploadResultList;
     }
     
     /**
@@ -117,13 +113,8 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
         command.add("--password");
         String decrypted = SecurityUtil.decrypt(password, part1);
         command.add(decrypted);
-
-        // 添加其他选项
-        command.add("--verbose");
-        
         // 添加包路径
         command.add(packagePath);
-        
         return command;
     }
     
