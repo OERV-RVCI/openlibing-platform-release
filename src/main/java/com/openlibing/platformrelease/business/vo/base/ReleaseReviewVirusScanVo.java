@@ -50,4 +50,26 @@ public class ReleaseReviewVirusScanVo implements Serializable {
     // 文件路径
     private String filePath;
 
+    /**
+     * 下载软件包的一致性检查结果
+     */
+    private String integrityCheck;
+
+    /**
+     * 下载软件包的sha256值
+     */
+    private String sha256Sum;
+
+    /**
+     * 文件大小
+     */
+    private Long contentLength;
+
+
+    /**
+     * 文件最后修改时间
+     */
+    private String lastModified;
+
+
 }

@@ -39,8 +39,8 @@ public class EmailUtil {
      */
     public static void sendEmail(EmailBO emailBO) {
         // 无发件人信息，则不需要发送邮件
-        EmailBO accountInfo = getEmailAccountInfo(new EmailBO());
-        if (accountInfo == null) {
+        EmailBO accountInfo = getEmailAccountInfo(emailBO);
+        if (emailBO == null) {
             return;
         }
         // 若无收件人，则不需要发送邮件

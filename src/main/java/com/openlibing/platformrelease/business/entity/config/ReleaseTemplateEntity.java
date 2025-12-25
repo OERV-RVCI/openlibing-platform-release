@@ -39,7 +39,7 @@ public class ReleaseTemplateEntity extends BaseEntity {
     /**
      * 发布方式（1：华为云流水线，2：代码仓发行版）
      */
-    private Integer releaseMethod;
+    private String releaseMethod;
     /**
      * 发布流水线ID
      */
@@ -76,5 +76,15 @@ public class ReleaseTemplateEntity extends BaseEntity {
      * 是否启用自动评审（0：否-人工评审，1：是-自动评审）
      */
     private Integer autoReview;
+
+    /**
+     * 模板关联的仓库ID
+     */
+    private Integer repoId;
+
+    /**
+     * 模板关联的仓库链接
+     */
+    private  String repoUrl;
 
 }

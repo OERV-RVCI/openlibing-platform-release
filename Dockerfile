@@ -26,10 +26,16 @@ RUN umask 077 && mkdir -p  $PROJECT_HOME && \
     #安装依赖
     yum install -y git shadow passwd
 
-# 更新 Yum 包并安装 clamav-update
+# 更新 Yum 包并安装 clamav-update等依赖
 RUN yum -y update \
     && yum install -y clamav-update \
+    && yum install -y python3 \
+    && yum install -y python3-pip \
+    && yum install -y git \
     && yum clean all
+
+# 安装twine
+RUN pip3 install twine
 
 # 配置 clamav
 RUN touch /etc/clamd.d/scan.conf \

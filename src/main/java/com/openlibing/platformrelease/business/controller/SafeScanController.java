@@ -40,6 +40,6 @@ public class SafeScanController {
     public DataResult<Integer> virusScan(@RequestParam(value = "userId") String userId,
                                 @RequestParam(value = "projectId") String projectId,
                                 @RequestParam(value = "reviewId") Integer reviewId) {
-        return safeScanService.virusScan(userId, projectId, reviewId);
+        return safeScanService.virusScan(userId, projectId, reviewId, null, true);
     }
 }

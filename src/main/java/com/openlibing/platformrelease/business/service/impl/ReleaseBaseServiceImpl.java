@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.openlibing.common.pojo.entity.OpenLiBingUserInfoEntity;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.platformrelease.business.dto.base.ReleaseFieldItemsReviewDTO;
 import com.openlibing.platformrelease.business.dto.base.ReleaseFieldReviewDTO;
@@ -13,6 +14,7 @@ import com.openlibing.platformrelease.business.dto.base.ReleaseReviewDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldItemsDTO;
 import com.openlibing.platformrelease.business.entity.base.ReleaseFieldItemsReviewEntity;
+import com.openlibing.platformrelease.business.entity.base.ReleaseResultEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewVirusScanEntity;
 import com.openlibing.platformrelease.business.entity.config.ReleaseFieldEntity;
@@ -20,11 +22,14 @@ import com.openlibing.platformrelease.business.entity.config.ReleaseGroupEntity;
 import com.openlibing.platformrelease.business.entity.config.ReleaseTemplateEntity;
 import com.openlibing.platformrelease.business.enums.DelFlagEnum;
 import com.openlibing.platformrelease.business.enums.ExecuteStatusEnum;
+import com.openlibing.platformrelease.business.enums.ReleaseMethod;
 import com.openlibing.platformrelease.business.enums.ReleaseStatus;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseFieldItemsReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseFieldReviewDao;
+import com.openlibing.platformrelease.business.mapper.base.ReleaseResultDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
+import com.openlibing.platformrelease.business.mapper.common.UserBasicInfoDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseFieldDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseGroupDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseTemplateDao;
@@ -32,16 +37,22 @@ import com.openlibing.platformrelease.business.mapper.config.ReleaseTemplateRepo
 import com.openlibing.platformrelease.business.query.RepoPageQuery;
 import com.openlibing.platformrelease.business.query.ReviewPageQuery;
 import com.openlibing.platformrelease.business.query.TemplatePageQuery;
+import com.openlibing.platformrelease.business.service.CommonService;
 import com.openlibing.platformrelease.business.service.ReleaseBaseService;
 import com.openlibing.platformrelease.business.service.ReleaseSoftwareBuildDataService;
+import com.openlibing.platformrelease.business.vo.base.ReleaseResultVo;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVo;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
 import com.openlibing.platformrelease.business.vo.config.HwProjectInfoVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseTemplateVo;
+import com.openlibing.platformrelease.common.aop.ratelimiter.RequestLimiter;
+import com.openlibing.platformrelease.common.constants.NumberConstant;
 import com.openlibing.platformrelease.common.page.PageData;
 import com.openlibing.platformrelease.common.utils.ConvertUtils;
+import com.openlibing.platformrelease.common.utils.EmailUtil;
+import com.openlibing.platformrelease.openeuler.entity.bo.EmailBO;
 
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -54,6 +65,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 /**
@@ -69,6 +81,10 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
     @Value("${obs.endpoint}")
     private String obsEndPoint;
+
+    // PyPI仓库URL
+    @Value("${release.pypi.repository.url}")
+    public String pypiRepositoryUrl;
 
     @Resource
     private ReleaseReviewDao releaseReviewDao;// 发布评审单
@@ -94,13 +110,26 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     @Autowired
     private SafeScanServiceImpl safeScanServiceImpl;
     @Autowired
-    private ReleaseFieldItemsReviewDao releaseFieldItemsReviewDao;
+    private ReleaseFieldDao releaseFieldDao;
 
     @Autowired
-    private ReleaseFieldDao releaseFieldDao;
+    private ReleaseRepoTagHandleServiceImpl releaseRepoTagHandleServiceImpl;
 
     @Resource
     ReleaseSoftwareBuildDataService releaseSoftwareBuildDataService;
+
+    @Resource
+    UserBasicInfoDao userBasicInfoDao;
+
+    @Resource
+    CommonService commonService;
+
+    @Autowired
+    private ReleaseResultDao releaseResultDao;
+
+    // openlibing系统域名
+    @Value("${openlibing.domain}")
+    private String openlibingDomain;
 
     /**
      * 查询发布分组树
@@ -170,11 +199,42 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     @Override
     public DataResult<Integer> addReleaseReview(String userId, String projectId, ReleaseReviewDTO dto) {
         try {
-            // 查询该流水线是否已存在该仓库发布评审单
+            List<ReleaseReviewVirusScanVo> softwarePackageList = dto.getScanVirusScanVoList();
+            if (NumberConstant.INTEGER_TWO.equals(dto.getSoftwareDownloadType())) {
+                dto.setReleaseMethod(ReleaseMethod.REPO_RELEASE.code);
+                if (dto.getRepoId() == null || dto.getTagSource() == null || StringUtils.isBlank(dto.getTagSourceData())
+                    || StringUtils.isBlank(dto.getTagMessage()) || StringUtils.isBlank(dto.getTagName())) {
+                    return DataResult.failureMessage("必要参数不能为空");
+                }
+            } else {
+                if (ReleaseStatus.IN_REVIEW.value.equals(dto.getOperation())) {
+                    if (CollectionUtils.isEmpty(softwarePackageList)) {
+                        return DataResult.failureMessage("请选择制品包");
+                    }
+                }
+
+                if (dto.getReleaseMethod().contains("1")) {
+                    if (StringUtils.isBlank(dto.getPipelineId())) {
+                        return DataResult.failureMessage("请填写流水线ID");
+                    }
+                }
+                if (dto.getReleaseMethod().contains("2")) {
+                    if (dto.getRepoId() == null
+                        ||  StringUtils.isBlank(dto.getTagMessage())
+                        || StringUtils.isBlank(dto.getTagName())) {
+                        return DataResult.failureMessage("必要参数不能为空");
+                    }
+                }
+            }
+            // 查询该评审单是否存在
             ReleaseReviewEntity reviewEntityOld = releaseReviewDao.selectById(dto.getId());
             // 初次创建发布单
             if (reviewEntityOld == null) {
                 return DataResult.failureMessage("该评审单不存在");
+            }
+
+            if (NumberConstant.INTEGER_ONE.equals(reviewEntityOld.getVirusScanStatus())) {
+                return DataResult.failureMessage("病毒扫描执行中，扫描结束后再进行操作");
             }
             if (!userId.equals(reviewEntityOld.getCreatorId())) {
                 return DataResult.failureMessage("无修改权限");
@@ -188,15 +248,25 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             reviewEntity.setProjectId(reviewEntityOld.getProjectId());
             // 设置评审单状态
             reviewEntity.setReviewStatus(ReleaseStatus.getStatus(dto.getOperation()).code);
+
+            RepoVo repoVo = releaseTemplateDao.queryRepoById(dto.getRepoId());
             // 验证仓库是否在该项目下
-            if (dto.getRepoId() != null) {
-                Set<Integer> repoIdSet = Collections.singleton(dto.getRepoId());
-                List<RepoVo> repoVos = releaseTemplateDao.queryRepoByRepoId(repoIdSet);
-                if (CollectionUtils.isEmpty(repoVos) || repoVos.size() != repoIdSet.size() ||
-                        repoVos.stream().anyMatch(repo -> !projectId.equals(repo.getProjectId()))) {
-                    return DataResult.failureMessage("仓库不在该项目下");
+            if (repoVo == null || !projectId.equals(repoVo.getProjectId())) {
+                return DataResult.failureMessage("仓库不在该项目下");
+            }
+
+            String repoUrl = repoVo.getRepoUrl();
+            if (ExecuteStatusEnum.WAIT.getCode().equals(reviewEntityOld.getReleaseTagStatus())
+                || ExecuteStatusEnum.FAIL.getCode().equals(reviewEntityOld.getReleaseTagStatus())) {
+                if (StringUtils.isNotBlank(repoUrl)) {
+                    List<String> exitingTags = releaseRepoTagHandleServiceImpl.queryRepoTagList(projectId, repoUrl);
+                    if (exitingTags.contains(dto.getTagName())) {
+                        return DataResult.failureMessage("该仓库已存在同名tag");
+                    }
                 }
             }
+
+
             // 查询模板
             ReleaseTemplateEntity templateEntity = releaseTemplateDao.selectOne(
                 new LambdaQueryWrapper<ReleaseTemplateEntity>().eq(ReleaseTemplateEntity::getId, dto.getTemplateId())
@@ -211,19 +281,6 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
             // 华为云obsendpoint保留创建时的初始数据
             reviewEntity.setObsEndpoint(reviewEntityOld.getObsEndpoint());
-            // 新增发布评审单
-            externalInterfaceServiceImpl.insertReviewEntity(reviewEntity, templateEntity);
-
-            // 修改病毒扫描状态
-            ReleaseReviewEntity savedReviewEntity = releaseReviewDao.selectById(reviewEntity.getId());
-            if (savedReviewEntity.getVirusScanStatus() == null) {
-                // 更新病毒扫描状态为未执行
-                releaseReviewDao.update(
-                        new LambdaUpdateWrapper<ReleaseReviewEntity>()
-                                .eq(ReleaseReviewEntity::getId, savedReviewEntity.getId())
-                                .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.WAIT.getCode())
-                );
-            }
 
             // 根据表单信息插入评审项
             if (dto.getHaveReview() != null && dto.getHaveReview() == 1 && dto.getFieldItemList() != null) {
@@ -231,65 +288,59 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 this.insertReviewFiledItem(reviewEntity, dto.getFieldItemList());
             }
 
-            // 处理软件包相关操作
-            Integer reviewId = savedReviewEntity.getId();
-            List<String> softwarePackageList = dto.getSoftwareUrls();
-            if (softwarePackageList != null && softwarePackageList.size() > 50){
-                return DataResult.failureMessage("软件包数量为空或者超限");
+            // 新增发布评审单
+            externalInterfaceServiceImpl.insertReviewEntity(reviewEntity, templateEntity);
+            LinkedHashSet<ReleaseReviewVirusScanVo> softwarePackageSet = new LinkedHashSet<>();
+            if (!CollectionUtils.isEmpty(softwarePackageList)) {
+                softwarePackageSet = new LinkedHashSet<>(softwarePackageList);
             }
 
-            // 查询是否有软件包信息
-            List<ReleaseReviewVirusScanEntity> existingRecords = releaseReviewVirusScanDao.selectList(
+
+            Integer reviewId = reviewEntity.getId();
+
+            Boolean promiseVirusScan = true;
+
+            if (NumberConstant.INTEGER_TWO.equals(reviewEntityOld.getVirusScanStatus())
+                && NumberConstant.INTEGER_ONE.equals(reviewEntity.getSoftwareDownloadType())) {
+                List<ReleaseReviewVirusScanEntity> existingRecords = releaseReviewVirusScanDao.selectList(
                     new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
-                            .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId)
-            );
-
-            // 如果为保存操作
-            if (-1 == ReleaseStatus.getStatus(dto.getOperation()).code && softwarePackageList == null) {
-                if (existingRecords.size() > 0) {
-                    releaseReviewVirusScanDao.delete(
-                            new LambdaUpdateWrapper<ReleaseReviewVirusScanEntity>()
-                                    .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId)
-                    );
-                }
-                return DataResult.successData(reviewEntity.getId());
-            }
-
-            if (softwarePackageList.size() > 50){
-                return DataResult.failureMessage("软件包数量为空或者超限");
-            }
-
-            // 使用Set进行内容比较，而不仅仅是数量比较
-            Set<String> existingPaths = existingRecords.stream()
+                        .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId)
+                );
+                List<String> filePathList = softwarePackageSet.stream()
+                    .map(ReleaseReviewVirusScanVo::getFilePath)
+                    .toList();
+                LinkedHashSet<ReleaseReviewVirusScanEntity> existingRecordsSet =  new LinkedHashSet<>(existingRecords);
+                List<String> existingFilePathList = existingRecordsSet.stream()
                     .map(ReleaseReviewVirusScanEntity::getFilePath)
-                    .collect(Collectors.toSet());
-            Set<String> newPaths = new HashSet<>(softwarePackageList);
-            // 只有当内容真正发生变化时才执行更新操作
-            if (!existingPaths.equals(newPaths)) {
-                log.info("Software packages changed for reviewId: {}. Existing: {}, New: {}. Updating...",
-                        reviewId, existingPaths.size(), newPaths.size());
-                // 批量删除旧记录
-                releaseReviewVirusScanDao.delete(new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
-                        .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId));
-                // 批量保存新记录
-                safeScanServiceImpl.saveSoftwarePackageList(reviewId, softwarePackageList);
-            } else {
-                log.debug("Software packages unchanged for reviewId: {}. Skip update.", reviewId);
-            }
+                    .toList();
+                // 2.1 软件包前后一致，则删除所有记录，重新保存软件包并执行病毒扫描
+                if (filePathList.equals(existingFilePathList)) {
+                    promiseVirusScan = false;
+                }
 
-            // 如果操作类型为提交，且病毒扫描状态为未执行，则自动执行病毒扫描
-            if (0 == ReleaseStatus.getStatus(dto.getOperation()).code && 0 == savedReviewEntity.getVirusScanStatus()) {
-                safeScanServiceImpl.virusScan(userId, projectId, reviewId);
             }
-            // 解析json文件
-            releaseSoftwareBuildDataService.refreshReleaseSoftwareBuildData(reviewId);
+            safeScanServiceImpl.saveSoftwarePackageList(softwarePackageSet, reviewEntity, reviewEntityOld);
+            // 当发布内容为源码包时，先创建Tag，再执行病毒扫描
+            safeScanServiceImpl.virusScan(userId, projectId, reviewId, reviewEntityOld, promiseVirusScan);
+
+            // 如果是提交评审，则需要给评审人发邮件通知
+            if (ReleaseStatus.IN_REVIEW.value.equals(dto.getOperation())) {
+                CompletableFuture.runAsync(() -> {
+                    sendEmailToReviewer(reviewId);
+                });
+            }
             return DataResult.successData(reviewEntity.getId());
         } catch (Exception e) {
             log.error("Failed to add release review", e);
             return DataResult.failureMessage("添加发布评审失败");
         }
+
     }
 
+
+
+
+    @Override
     public DataResult<Integer> createReleaseReview(String userId, String projectId, ReleaseReviewDTO dto) {
         // 查询该流水线是否已存在该仓库发布评审单
         ReleaseReviewEntity reviewEntityOld = releaseReviewDao.selectOne(new LambdaQueryWrapper<ReleaseReviewEntity>()
@@ -320,6 +371,8 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         reviewEntity.setCreatorName(releaseReviewDao.queryUserName(userId));
         reviewEntity.setAutoReview(0);
         reviewEntity.setReviewStatus(ReleaseStatus.SAVE.code);
+        reviewEntity.setReleaseTagStatus(ExecuteStatusEnum.WAIT.getCode());
+        reviewEntity.setVirusScanStatus(ExecuteStatusEnum.WAIT.getCode());
         int insertResult = releaseReviewDao.insert(reviewEntity);
         if (insertResult == 1) {
             return DataResult.successData(reviewEntity.getId());
@@ -391,6 +444,11 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     public DataResult<PageData<ReleaseReviewVo>> queryReleaseReviewPage(String userId, String projectId, ReviewPageQuery query) {
         Page<Object> page = query.toPageRequest();
         query.addOneDayToCreateTimeEnd();
+        Boolean hasPermissions = releaseReviewDao.queryHasPermissions(userId, projectId, "project_manager");
+        if (!hasPermissions) {
+            // 没有项目管理员权限需要进行用户过滤,包含评审人员也可以查看
+            query.setUserId(userId);
+        }
         List<ReleaseReviewVo> repoList = releaseReviewDao.queryReleaseReviewPage(page, query, projectId);
         return DataResult.successData(new PageData<>(repoList, page.getTotal()));
     }
@@ -406,26 +464,40 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     public DataResult<ReleaseReviewVo> queryReleaseReviewDetail(String userId, String projectId, Integer reviewId, String cicdPipelineId, String cicdPipelineRunId) {
         // 查询发布评审单
         LambdaQueryWrapper<ReleaseReviewEntity> queryWrapper = new LambdaQueryWrapper<ReleaseReviewEntity>()
-                .eq(ReleaseReviewEntity::getProjectId, projectId);
+                .eq(ReleaseReviewEntity::getProjectId, projectId)
+                .eq(ReleaseReviewEntity::getId, reviewId).last("LIMIT 1");
 
-        if (reviewId != null) {
-            queryWrapper.eq(ReleaseReviewEntity::getId, reviewId);
-        } else if (StringUtils.isNotBlank(cicdPipelineId) && StringUtils.isNotBlank(cicdPipelineRunId)) {
-            queryWrapper.eq(ReleaseReviewEntity::getCicdPipelineId, cicdPipelineId)
-                    .eq(ReleaseReviewEntity::getCicdPipelineRunId, cicdPipelineRunId);
-        } else {
-            return DataResult.failureMessage("发布评审单不存在");
-        }
-
-        queryWrapper.last("LIMIT 1");
         ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(queryWrapper);
         if (reviewEntity == null) {
             return DataResult.failureMessage("发布评审单不存在");
         }
-        
+
+        if (Objects.equals(reviewEntity.getDelFlag(), DelFlagEnum.YES.getCode())) {
+            return DataResult.failureMessage("发布评审单已删除");
+        }
+        // 只有表单创建人、评审人员、项目管理员（签发发布人员）才能有权限查看
+        if (!userId.equals(reviewEntity.getCreatorId())) {
+            Boolean hasPermissions = releaseReviewDao.queryHasPermissions(userId, projectId, "project_manager");
+            if (!hasPermissions) {
+                List<ReleaseFieldItemsReviewEntity> fieldItemsReviewEntityList = releaseFieldItemReviewDao.selectList(
+                    new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>()
+                        .eq(ReleaseFieldItemsReviewEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                        .eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewEntity.getId())
+                );
+                if (CollectionUtils.isEmpty(fieldItemsReviewEntityList)) {
+                    return DataResult.failureMessage("发布评审单只有申请,评审,签发人员可以查看");
+                }
+                boolean match = fieldItemsReviewEntityList.stream().anyMatch(
+                    item -> userId.equals(item.getReviewerId()));
+                if (!match) {
+                    return DataResult.failureMessage("发布评审单只有申请,评审,签发人员可以查看");
+                }
+            }
+        }
+
         // 查询更新发布流水线结果
         releaseDecisionServiceImpl.getPipelineRunDetail(projectId, reviewEntity);
-        
+
         ReleaseReviewVo reviewVo = ConvertUtils.sourceToTarget(reviewEntity, ReleaseReviewVo.class);
 
         // 设置发布流水线参数
@@ -476,7 +548,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 HashSet<Object> fieldIds = new HashSet<>();
                 for (ReleaseFieldItemsReviewEntity releaseFieldItemsReviewEntity : fieldItemsReviewEntityList) {
                     if (!fieldIds.add(releaseFieldItemsReviewEntity.getFieldId())) {
-                        break;
+                        continue;
                     }
                     ReleaseFieldEntity releaseFieldEntity = releaseFieldDao
                         .selectById(releaseFieldItemsReviewEntity.getFieldId());
@@ -496,8 +568,45 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 reviewVo.setFieldItemList(fieldReviewDTOList);
             }
         }
+        reviewVo.setPypiRepositoryUrl(pypiRepositoryUrl);
 
+        // 查询发布结果,主要为了展示发布后的数据
+        reviewVo.setReleaseResultList(setReleaseResult(reviewEntity));
         return DataResult.successData(reviewVo);
+    }
+
+    private List<ReleaseResultVo> setReleaseResult(ReleaseReviewEntity reviewEntity) {
+        if (reviewEntity.getReviewStatus() == ReleaseStatus.RELEASE_SUCCESS.code
+            || reviewEntity.getReviewStatus() == ReleaseStatus.RELEASE_FAILED.code) {
+            List<ReleaseResultEntity> resultEntities = releaseResultDao.selectList(
+                new LambdaQueryWrapper<ReleaseResultEntity>()
+                    .eq(ReleaseResultEntity::getReviewId, reviewEntity.getId())
+                    .orderByDesc(ReleaseResultEntity::getId));
+            ArrayList<ReleaseResultVo> result = new ArrayList<>();
+            HashSet<String> releaseMethods = new HashSet<>();
+            if (CollectionUtils.isEmpty(resultEntities)) {
+                // 如果ReleaseResult表没数据,兼容旧数据
+                ReleaseResultVo releaseResultVo = new ReleaseResultVo();
+                releaseResultVo.setReleaseMethod(reviewEntity.getReleaseMethod());
+                releaseResultVo.setSoftwareReleaseUrl(reviewEntity.getReleaseUrl());
+                releaseResultVo.setReleaseStatus(reviewEntity.getReviewStatus());
+                releaseResultVo.setReleaseStatusName(
+                    ReleaseStatus.getStatusByCode(reviewEntity.getReviewStatus()).zhValue);
+                result.add(releaseResultVo);
+                return result;
+            }
+            for (ReleaseResultEntity resultEntity : resultEntities) {
+                if (releaseMethods.add(resultEntity.getReleaseMethod())) {
+                    ReleaseResultVo releaseResultVo =
+                        ConvertUtils.sourceToTarget(resultEntity, ReleaseResultVo.class);
+                    releaseResultVo.setReleaseStatusName(
+                        ReleaseStatus.getStatusByCode(resultEntity.getReleaseStatus()).zhValue);
+                    result.add(releaseResultVo);
+                }
+            }
+            return result;
+        }
+        return Collections.emptyList();
     }
 
     // 计算病毒扫描结果汇总
@@ -621,6 +730,131 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                         .set(ReleaseReviewEntity::getReviewTag, reviewTag)
         );
         return DataResult.successData(reviewId);
+    }
+
+    /**
+     * 查询评审历史记录
+     *
+     * @param userId 用户id
+     * @param projectId 项目id
+     * @param reviewId 评审单id
+     * @return 评审历史
+     */
+    @Override
+    public DataResult<List<ReleaseFieldItemsReviewEntity>> queryReviewHistory(String userId, String projectId,
+        Integer reviewId) {
+        // 按照评审时间降序
+        List<ReleaseFieldItemsReviewEntity> fieldItemsReviewEntityList =
+            releaseFieldItemReviewDao.selectList(
+                new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>()
+                    .eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewId)
+                    .orderByDesc(ReleaseFieldItemsReviewEntity::getUpdateTime) // 降序
+            );
+        return DataResult.successData(fieldItemsReviewEntityList);
+    }
+
+    /**
+     * 评审单发起评审时，通知评审人员
+     *
+     * @param reviewId 评审单ID
+     */
+    @RequestLimiter(timeRangeKey = "submitReviewTimeRange", limitKey = "submitReviewLimit")
+    private void sendEmailToReviewer(Integer reviewId) {
+        // 获取评审单信息
+        ReleaseReviewEntity reviewEntity = releaseReviewDao.selectById(reviewId);
+        if (reviewEntity == null) {
+            return;
+        }
+        // 获取评审人信息
+        List<ReleaseFieldItemsReviewEntity> fieldItemsReviewEntityList = releaseFieldItemReviewDao.selectList(
+            new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>().eq(ReleaseFieldItemsReviewEntity::getDelFlag,
+                DelFlagEnum.NO.getCode()).eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewEntity.getId()));
+        if (CollectionUtils.isEmpty(fieldItemsReviewEntityList)) {
+            return;
+        }
+        // 获取评审人邮箱信息
+        List<String> reviewerIds = fieldItemsReviewEntityList.stream()
+            .map(ReleaseFieldItemsReviewEntity::getReviewerId)
+            .distinct()
+            .collect(Collectors.toList());
+        if (CollectionUtils.isEmpty(reviewerIds)) {
+            return;
+        }
+        List<OpenLiBingUserInfoEntity> openLiBingUserInfoEntities = userBasicInfoDao.queryByIds(reviewerIds);
+        if (CollectionUtils.isEmpty(openLiBingUserInfoEntities)) {
+            return;
+        }
+        List<String> reviewerEmails = openLiBingUserInfoEntities.stream()
+            .filter(item -> StringUtils.isNotBlank(item.getUserEmail()))
+            .map(OpenLiBingUserInfoEntity::getUserEmail)   // no second stream()
+            .distinct()
+            .collect(Collectors.toList());
+        if (CollectionUtils.isEmpty(reviewerEmails)) {
+            return;
+        }
+        // 拼接邮件内容
+        String emailContent = getEmailContent(reviewEntity);
+        try {
+            // 组装邮件验证码信息并发送
+            EmailBO emailBO = commonService.getEmailAccount();
+            emailBO.setRecipientTo(reviewerEmails); // 设置主送人信息为用户提供的邮箱地址
+            emailBO.setTitle("openLiBing-发布评审");
+            // 设置邮件内容，包括登录账号、平台信息和验证码，通过html格式化
+            emailBO.setContent(emailContent);
+            emailBO.setSendDate(new Date()); // 设置发送日期为当前日期
+            EmailUtil.sendEmail(emailBO); // 调用邮件工具类发送邮件
+        } catch (Exception e) {
+            // 记录异常日志
+            log.error("Failed to send email:{}", e.getMessage());
+        }
+    }
+
+    /**
+     * 组装邮件内容详情
+     *
+     * @param reviewEntity 评审单信息
+     * @return 邮件内容
+     */
+    private String getEmailContent(ReleaseReviewEntity reviewEntity) {
+        StringBuilder content = new StringBuilder("<html><head></head><body>");
+        content.append("<h3>尊敬的评审人你好！你有1条发布信息待评审，请查收。</h3>");
+        content.append("<table style=\"width: 80%;overflow-x: scroll;font-size=14px;\">");
+        content.append(
+            "<tr bgcolor=\"#CCEEFF\" align=\"center\">"
+                + "<td><b>申请人</b></td>"
+                + "<td><b>申请人联系方式</b></td>"
+                + "<td><b>产品名称</b></td>"
+                + "<td><b>版本号</b></td>"
+                + "<td><b>申请时间</b></td>"
+                + "<td><b>查看</b></td>"
+                + "</tr>");
+        String creatorName = reviewEntity.getCreatorName();
+        String creatorEmail = "";
+        if (StringUtils.isNotBlank(reviewEntity.getCreatorId())) {
+            OpenLiBingUserInfoEntity openLiBingUserInfoEntity = userBasicInfoDao.queryById(reviewEntity.getCreatorId());
+            if (openLiBingUserInfoEntity != null) {
+                creatorName = openLiBingUserInfoEntity.getUserName();
+                creatorEmail = openLiBingUserInfoEntity.getUserEmail();
+            }
+        }
+
+        content.append(
+            "<tr bgcolor=\"#F2F4FC\" align=\"center\">"
+                + "<td>" + creatorName + "</td>"
+                + "<td>" + creatorEmail + "</td>"
+                + "<td>" + reviewEntity.getProductName() + "</td>"
+                + "<td>" + reviewEntity.getProductVersion()
+                + "</td>" + "<td>" + reviewEntity.getCreateTime() + "</td>"
+                + "<td><a href=\"" + openlibingDomain
+                + "/apps/publishReviewDetail?reviewId=" + reviewEntity.getId() + "&projectId="
+                + reviewEntity.getProjectId() + "\">查看数据详情</a></td>"
+                + "</tr>");
+        content.append("</table>");
+        content.append("</body></html>");
+        content.append("跳转目的：便于直接定位到页面，展示数据详情");
+        content.append(
+            "安全声明：此链接跳转至openLiBing系统，跳转前请确认域名是否为：[" + openlibingDomain + "]请确认后进行跳转");
+        return content.toString();
     }
 
 }
