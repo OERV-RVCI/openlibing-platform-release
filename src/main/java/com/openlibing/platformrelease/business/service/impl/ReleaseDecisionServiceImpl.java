@@ -373,7 +373,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         Map<String, String> requestMap = new HashMap<>();
         requestMap.put("tag_name", StringUtils.defaultString(reviewEntity.getTagName()));
         requestMap.put("name", StringUtils.defaultString(reviewEntity.getReleaseName()));
-        requestMap.put("body", StringUtils.defaultString(dto.getReleaseDescription()));
+        requestMap.put("body", StringUtils.defaultString(reviewEntity.getReleaseDescription()));
         requestMap.put("target_commitish", StringUtils.defaultString(reviewEntity.getTagSourceData()));
 
         try (Response createReleaseResponse = HttpRequestUtil.postResponse(createReleaseUrl, requestMap)) {
@@ -495,7 +495,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         Map<String, String> requestMap = new HashMap<>();
         requestMap.put("tag_name", StringUtils.defaultString(reviewEntity.getTagName()));
         requestMap.put("name", StringUtils.defaultString(reviewEntity.getReleaseName()));
-        requestMap.put("body", StringUtils.defaultString(dto.getReleaseDescription()));
+        requestMap.put("body", StringUtils.defaultString(reviewEntity.getReleaseDescription()));
         requestMap.put("target_commitish", StringUtils.defaultString(reviewEntity.getTagSourceData()));
         String requestMapString = JSON.toJSONString(requestMap);
 

@@ -99,6 +99,15 @@ public class SafeScanServiceImpl implements SafeScanService {
             return DataResult.failureMessage("病毒扫描正在执行中");
         }
 
+        if (promiseVirusScan) {
+            // 更新病毒扫描状态为执行中
+            releaseReviewDao.update(
+                null,
+                new LambdaUpdateWrapper<ReleaseReviewEntity>()
+                    .eq(ReleaseReviewEntity::getId, reviewId)
+                    .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.EXECUTING.getCode())
+            );
+        }
         CompletableFuture.runAsync(() -> performVirusScan(projectId, reviewEntity, reviewEntityOld, promiseVirusScan));
 
         return DataResult.successData(reviewEntity.getId());
@@ -114,14 +123,6 @@ public class SafeScanServiceImpl implements SafeScanService {
     @Transactional(rollbackFor = Exception.class)
     public boolean performVirusScan(String projectId, ReleaseReviewEntity reviewEntity, ReleaseReviewEntity reviewEntityOld, Boolean promiseVirusScan) {
         Integer reviewId = reviewEntity.getId();
-        // 更新病毒扫描状态为执行中
-        releaseReviewDao.update(
-            null,
-            new LambdaUpdateWrapper<ReleaseReviewEntity>()
-                .eq(ReleaseReviewEntity::getId, reviewId)
-                .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.EXECUTING.getCode())
-        );
-
         String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
             + File.separator + reviewEntity.getProductVersion();
 
@@ -301,7 +302,7 @@ public class SafeScanServiceImpl implements SafeScanService {
             softwarePackageList.add(softwarePackage);
         } else {
             softwarePackageList = softwarePackageSet.stream().toList();
-            if (ExecuteStatusEnum.SUCCESS.equals(reviewEntityOld.getVirusScanStatus()) ) {
+            if (ExecuteStatusEnum.SUCCESS.getCode().equals(reviewEntityOld.getVirusScanStatus()) ) {
                 List<ReleaseReviewVirusScanEntity> existingRecords = releaseReviewVirusScanDao.selectList(
                     new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
                         .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewEntity.getId())
