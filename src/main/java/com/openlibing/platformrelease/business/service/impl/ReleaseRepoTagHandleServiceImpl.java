@@ -133,6 +133,9 @@ public class ReleaseRepoTagHandleServiceImpl implements ReleaseRepoTagHandleServ
             List<ReleaseSoftwareBuildDataEntity> releaseSoftwareBuildDataEntities
                 = releaseSoftwareBuildDataDao.queryByReviewId(releaseReviewEntity.getId());
             for (ReleaseSoftwareBuildDataEntity releaseSoftwareBuildDataEntity : releaseSoftwareBuildDataEntities) {
+                if (repoTagVos.stream().anyMatch(repoTagVo1 -> repoTagVo1.getRepoUrl().equals(releaseSoftwareBuildDataEntity.getRepoUrl()))) {
+                    continue;
+                }
                 RepoTagVo repoTagVo = new RepoTagVo();
                 repoTagVo.setRepoUrl(releaseSoftwareBuildDataEntity.getRepoUrl());
                 repoTagVo.setRefs(releaseSoftwareBuildDataEntity.getCommitId());

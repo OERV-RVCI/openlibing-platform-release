@@ -26,6 +26,7 @@ import com.openlibing.platformrelease.business.vo.config.ReleaseFieldItemsVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseFieldVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.UserVo;
+import com.openlibing.platformrelease.common.constants.NumberConstant;
 import com.openlibing.platformrelease.common.page.PageData;
 import com.openlibing.platformrelease.common.utils.ConvertUtils;
 
@@ -267,8 +268,8 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
         }
 
         // 2.验证软件包下载方式
-        if (dto.getSoftwareDownloadType() == null || StringUtils.isBlank(dto.getObsBucketName())) {
-            return DataResult.failureMessage("请填写软件包下载途径配置");
+        if (NumberConstant.INTEGER_ONE.equals(dto.getSoftwareDownloadType()) && StringUtils.isBlank(dto.getObsBucketName())) {
+            return DataResult.failureMessage("请填写obs桶名称");
         }
 
         // 3.验证线上评审
