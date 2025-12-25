@@ -11,9 +11,11 @@ import com.openlibing.platformrelease.business.entity.decision.HwProjectInfoEnti
 import com.openlibing.platformrelease.business.enums.ExecuteStatusEnum;
 import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
+import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.platformrelease.business.mapper.decision.HwProjectInfoDao;
 import com.openlibing.platformrelease.business.service.impl.ReleaseDecisionServiceImpl;
 import com.openlibing.platformrelease.business.service.impl.SafeScanServiceImpl;
+import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
 import com.openlibing.platformrelease.common.config.thread.ThreadPoolProperties;
 import com.openlibing.platformrelease.common.exception.BusinessException;
 import jakarta.annotation.Resource;
@@ -51,6 +53,9 @@ public class AutoReviewJobs {
     @Autowired
     @Qualifier("visibleTaskExecutor")
     private Executor taskExecutor;
+
+    @Autowired
+    private ReleaseReviewVirusScanDao releaseReviewVirusScanDao;
 
     public void autoReview() throws Exception {
         log.info("Starting automatic release review task execution");
@@ -179,9 +184,10 @@ public class AutoReviewJobs {
         // 1.执行病毒扫描
         if (YesOrNoEnum.YES.getCode().equals(reviewEntity.getHaveVirusScan())
                 && !ExecuteStatusEnum.EXECUTING.getCode().equals(reviewEntity.getVirusScanStatus())) {
+            List<ReleaseReviewVirusScanVo> list = releaseReviewVirusScanDao.querySoftwareListByReviewId(reviewEntity.getId());
             boolean virusScanResult =
                 safeScanServiceImpl.performVirusScan(reviewEntity.getProjectId(),
-                    reviewEntity, null, true);
+                    reviewEntity, null, true, list);
             if (!virusScanResult) {
                 throw new BusinessException("Virus scan failed.", 500);
             }

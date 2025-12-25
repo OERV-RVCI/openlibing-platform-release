@@ -109,7 +109,8 @@ public class SafeScanServiceImpl implements SafeScanService {
                     .set(ReleaseReviewEntity::getVirusScanStatus, ExecuteStatusEnum.EXECUTING.getCode())
             );
         }
-        CompletableFuture.runAsync(() -> performVirusScan(projectId, reviewEntity, reviewEntityOld, promiseVirusScan));
+        List<ReleaseReviewVirusScanVo> list = releaseReviewVirusScanDao.querySoftwareListByReviewId(reviewId);
+        CompletableFuture.runAsync(() -> performVirusScan(projectId, reviewEntity, reviewEntityOld, promiseVirusScan, list));
 
         return DataResult.successData(reviewEntity.getId());
     }
@@ -123,7 +124,7 @@ public class SafeScanServiceImpl implements SafeScanService {
      */
     @Transactional(rollbackFor = Exception.class)
     public boolean performVirusScan(String projectId, ReleaseReviewEntity reviewEntity,
-        ReleaseReviewEntity reviewEntityOld, Boolean promiseVirusScan) {
+        ReleaseReviewEntity reviewEntityOld, Boolean promiseVirusScan, List<ReleaseReviewVirusScanVo> list) {
         Integer reviewId = reviewEntity.getId();
         String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
             + File.separator + reviewEntity.getProductVersion();
@@ -131,7 +132,7 @@ public class SafeScanServiceImpl implements SafeScanService {
         try {
             // 如果为制品包发布，执行获取软件包构建信息
             if(NumberConstant.INTEGER_ONE.equals(reviewEntity.getSoftwareDownloadType())){
-                releaseSoftwareBuildDataService.refreshReleaseSoftwareBuildData(reviewId);
+                releaseSoftwareBuildDataService.refreshReleaseSoftwareBuildData(reviewEntity, list);
             }
 
             // 如果为源码包发布，执行打tag

@@ -61,21 +61,18 @@ public class ReleaseSoftwareBuildDataServiceImpl implements ReleaseSoftwareBuild
     /**
      * 刷新当前评审单的构建数据
      *
-     * @param reviewId 评审单ID
-     * @return DataResult
+     * @param reviewEntity
+     * @param list
      */
     @SneakyThrows
     @Override
-    public void refreshReleaseSoftwareBuildData(Integer reviewId) {
+    public void refreshReleaseSoftwareBuildData(ReleaseReviewEntity reviewEntity, List<ReleaseReviewVirusScanVo> list) {
         logger.info("开始获取构建包构建信息");
-        if (Objects.isNull(reviewId)) {
-            throw new BusinessException("评审单ID不能为空", 400);
-        }
         // 查询发布评审单
-        ReleaseReviewEntity reviewEntity = releaseReviewDao.selectById(reviewId);
         if (Objects.isNull(reviewEntity)) {
             throw new BusinessException("未查询到发布评审单信息", 400);
         }
+        Integer reviewId = reviewEntity.getId();
         // 软件包下载途径非华为云OBS
         if (Objects.isNull(reviewEntity.getSoftwareDownloadType())) {
             logger.info("非制品包，不处理");
@@ -83,22 +80,21 @@ public class ReleaseSoftwareBuildDataServiceImpl implements ReleaseSoftwareBuild
         }
         // 1-华为云OBS
         if (!NumberConstant.INTEGER_ONE.equals(reviewEntity.getSoftwareDownloadType())) {
-            logger.info("1，不处理");
+            logger.info("非华为OBS不处理");
             return;
         }
         // 发布方式非代码仓发行版或pypi仓库
         if (StringUtils.isBlank(reviewEntity.getReleaseMethod())) {
-            logger.info("2，不处理");
+            logger.info("发布方式不存在，不处理");
             return;
         }
         // 2-代码仓发行版  3-pypi仓库
         List<String> releaseMethods = Arrays.asList(reviewEntity.getReleaseMethod().split(","));
         if (!releaseMethods.contains("2") && !releaseMethods.contains("3")) {
-            logger.info("3，不处理");
+            logger.info("发布方式非代码仓发行版或pypi仓库，不处理");
             return;
         }
         // 查询发布评审病毒扫描详情表
-        List<ReleaseReviewVirusScanVo> list = releaseReviewVirusScanDao.querySoftwareListByReviewId(reviewId);
         if (CollectionUtils.isEmpty(list)) {
             throw new BusinessException("未查询到发布评审病毒扫描详情信息", 400);
         }
