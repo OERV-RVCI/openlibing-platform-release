@@ -54,7 +54,8 @@ public class GitUtil {
         return clonePath.toFile().getAbsolutePath();
     }
 
-    private static String getRepoName(String gitUrl) {
+    private static String getRepoName(String url) {
+        String gitUrl = url;
         if (gitUrl.endsWith(".git")) {
             gitUrl = gitUrl.substring(0, gitUrl.length() - 4);
         }

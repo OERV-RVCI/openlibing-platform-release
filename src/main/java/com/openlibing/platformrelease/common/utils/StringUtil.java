@@ -10,11 +10,12 @@ public class StringUtil {
     /**
      * 对超大字符串按照utf-8的编码方式进行字节截断，防止外部输入内容过大导致数据库insert日志表失败
      *
-     * @param raw 原始字符串
+     * @param rawStr 原始字符串
      * @param maxByteLength 最大字节长度
      * @return 截断后的字符串
      */
-    public static String truncateByBytesOfUTF8(String raw, int maxByteLength) {
+    public static String truncateByBytesOfUTF8(String rawStr, int maxByteLength) {
+        String raw = rawStr;
         if (!org.springframework.util.StringUtils.hasText(raw)) {
             return "";
         }
@@ -22,7 +23,6 @@ public class StringUtil {
         if (bytes.length <= maxByteLength) {
             return raw;
         }
-
         if (raw.length() > maxByteLength) {
             // 提前判断长度进行截断，保证二分查找迭代次数不超过log2maxByteLength
             raw = raw.substring(0, maxByteLength);
