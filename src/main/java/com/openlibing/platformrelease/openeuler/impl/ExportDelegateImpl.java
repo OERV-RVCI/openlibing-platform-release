@@ -768,15 +768,20 @@ public class ExportDelegateImpl {
             for (LtsIssueOwnerModel ownerModel : ownerList) {
                 row = sheet.createRow(rowIndex++);
                 Cell cell = row.createCell(0);
-                cell.setCellValue(StringUtils.isNotBlank(ownerModel.getOwnerLogin()) ? ownerModel.getOwnerLogin() : "");
+                cell.setCellValue(StringUtils.isNotBlank(ownerModel.getOwnerLogin()) ?
+                    ownerModel.getOwnerLogin() : "");
                 cell = row.createCell(1);
-                cell.setCellValue(StringUtils.isNotBlank(ownerModel.getOwnerName()) ? ownerModel.getOwnerName() : "");
+                cell.setCellValue(StringUtils.isNotBlank(ownerModel.getOwnerName()) ?
+                    ownerModel.getOwnerName() : "");
                 cell = row.createCell(2);
-                cell.setCellValue(StringUtils.isNotBlank(ownerModel.getOwnerRemark()) ? ownerModel.getOwnerRemark() : "");
+                cell.setCellValue(StringUtils.isNotBlank(ownerModel.getOwnerRemark()) ?
+                    ownerModel.getOwnerRemark() : "");
                 cell = row.createCell(3);
-                cell.setCellValue(StringUtils.isNotBlank(ownerModel.getDomain()) ? ownerModel.getDomain() : "");
+                cell.setCellValue(StringUtils.isNotBlank(ownerModel.getDomain()) ?
+                    ownerModel.getDomain() : "");
                 cell = row.createCell(4);
-                cell.setCellValue(StringUtils.isNotBlank(ownerModel.getDepartment()) ? ownerModel.getDepartment() : "");
+                cell.setCellValue(StringUtils.isNotBlank(ownerModel.getDepartment()) ?
+                    ownerModel.getDepartment() : "");
             }
         }
         try (ByteArrayOutputStream bos = new ByteArrayOutputStream()) {

@@ -217,7 +217,9 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                     }
                 }
                 if (dto.getReleaseMethod().contains("2")) {
-                    if (dto.getRepoId() == null ||  StringUtils.isBlank(dto.getTagMessage()) || StringUtils.isBlank(dto.getTagName())) {
+                    if (dto.getRepoId() == null
+                        ||  StringUtils.isBlank(dto.getTagMessage())
+                        || StringUtils.isBlank(dto.getTagName())) {
                         return DataResult.failureMessage("必要参数不能为空");
                     }
                 }
@@ -295,7 +297,8 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
             Boolean promiseVirusScan = true;
 
-            if (NumberConstant.INTEGER_TWO.equals(reviewEntityOld.getVirusScanStatus())  && NumberConstant.INTEGER_ONE.equals(reviewEntity.getSoftwareDownloadType())) {
+            if (NumberConstant.INTEGER_TWO.equals(reviewEntityOld.getVirusScanStatus())
+                && NumberConstant.INTEGER_ONE.equals(reviewEntity.getSoftwareDownloadType())) {
                 List<ReleaseReviewVirusScanEntity> existingRecords = releaseReviewVirusScanDao.selectList(
                     new LambdaQueryWrapper<ReleaseReviewVirusScanEntity>()
                         .eq(ReleaseReviewVirusScanEntity::getReviewId, reviewId)
@@ -573,7 +576,8 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         if (reviewEntity.getReviewStatus() == ReleaseStatus.RELEASE_SUCCESS.code
             || reviewEntity.getReviewStatus() == ReleaseStatus.RELEASE_FAILED.code) {
             List<ReleaseResultEntity> resultEntities = releaseResultDao.selectList(
-                new LambdaQueryWrapper<ReleaseResultEntity>().eq(ReleaseResultEntity::getReviewId, reviewEntity.getId())
+                new LambdaQueryWrapper<ReleaseResultEntity>()
+                    .eq(ReleaseResultEntity::getReviewId, reviewEntity.getId())
                     .orderByDesc(ReleaseResultEntity::getId));
             ArrayList<ReleaseResultVo> result = new ArrayList<>();
             HashSet<String> releaseMethods = new HashSet<>();
@@ -583,14 +587,17 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 releaseResultVo.setReleaseMethod(reviewEntity.getReleaseMethod());
                 releaseResultVo.setSoftwareReleaseUrl(reviewEntity.getReleaseUrl());
                 releaseResultVo.setReleaseStatus(reviewEntity.getReviewStatus());
-                releaseResultVo.setReleaseStatusName(ReleaseStatus.getStatusByCode(reviewEntity.getReviewStatus()).zhValue);
+                releaseResultVo.setReleaseStatusName(
+                    ReleaseStatus.getStatusByCode(reviewEntity.getReviewStatus()).zhValue);
                 result.add(releaseResultVo);
                 return result;
             }
             for (ReleaseResultEntity resultEntity : resultEntities) {
                 if (releaseMethods.add(resultEntity.getReleaseMethod())) {
-                    ReleaseResultVo releaseResultVo = ConvertUtils.sourceToTarget(resultEntity, ReleaseResultVo.class);
-                    releaseResultVo.setReleaseStatusName(ReleaseStatus.getStatusByCode(resultEntity.getReleaseStatus()).zhValue);
+                    ReleaseResultVo releaseResultVo =
+                        ConvertUtils.sourceToTarget(resultEntity, ReleaseResultVo.class);
+                    releaseResultVo.setReleaseStatusName(
+                        ReleaseStatus.getStatusByCode(resultEntity.getReleaseStatus()).zhValue);
                     result.add(releaseResultVo);
                 }
             }

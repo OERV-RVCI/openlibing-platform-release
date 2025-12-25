@@ -4,8 +4,6 @@
 
 package com.openlibing.platformrelease.common.utils;
 
-import com.google.protobuf.compiler.PluginProtos;
-
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
@@ -14,13 +12,9 @@ import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider;
 
-import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.Comparator;
-import java.util.stream.Stream;
 
 @Slf4j
 public class GitUtil {

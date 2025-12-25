@@ -85,7 +85,8 @@ public class SafeScanServiceImpl implements SafeScanService {
      */
     @Transactional(rollbackFor = Exception.class)
     @Override
-    public DataResult<Integer> virusScan(String userId, String projectId, Integer reviewId, ReleaseReviewEntity reviewEntityOld, Boolean promiseVirusScan) {
+    public DataResult<Integer> virusScan(String userId, String projectId,
+        Integer reviewId, ReleaseReviewEntity reviewEntityOld, Boolean promiseVirusScan) {
         ReleaseReviewEntity reviewEntity = releaseReviewDao.selectOne(
                 new LambdaQueryWrapper<ReleaseReviewEntity>()
                         .eq(ReleaseReviewEntity::getId, reviewId)
@@ -121,7 +122,8 @@ public class SafeScanServiceImpl implements SafeScanService {
      * @return
      */
     @Transactional(rollbackFor = Exception.class)
-    public boolean performVirusScan(String projectId, ReleaseReviewEntity reviewEntity, ReleaseReviewEntity reviewEntityOld, Boolean promiseVirusScan) {
+    public boolean performVirusScan(String projectId, ReleaseReviewEntity reviewEntity,
+        ReleaseReviewEntity reviewEntityOld, Boolean promiseVirusScan) {
         Integer reviewId = reviewEntity.getId();
         String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
             + File.separator + reviewEntity.getProductVersion();
@@ -144,7 +146,8 @@ public class SafeScanServiceImpl implements SafeScanService {
 
             if (promiseVirusScan) {
                 // 下载软件包
-                int downloadType = reviewEntity.getSoftwareDownloadType() == null ? 1 : reviewEntity.getSoftwareDownloadType();
+                int downloadType = reviewEntity.getSoftwareDownloadType() == null ?
+                    1 : reviewEntity.getSoftwareDownloadType();
                 SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(downloadType);
                 List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
 
@@ -168,7 +171,8 @@ public class SafeScanServiceImpl implements SafeScanService {
                     sha256Verify result = getSha256Verify(file, fileNameToSha256Sum);
 
                     String scanDetails = ExecCmdUtil.executeCmd("clamscan -r " + downloadUrl);
-                    String scanResult = (StringUtils.isBlank(scanDetails) || !scanDetails.contains(": OK")) ? "fail" : "success";
+                    String scanResult = (StringUtils.isBlank(scanDetails)
+                        || !scanDetails.contains(": OK")) ? "fail" : "success";
                     String cleanedScanDetails = (scanDetails != null) ? scanDetails.replace(localFolder, "") : "";
                     // 防止超长存入数据库
                     cleanedScanDetails = StringUtil.truncateByBytesOfUTF8(cleanedScanDetails, 500);
@@ -216,7 +220,9 @@ public class SafeScanServiceImpl implements SafeScanService {
         HashMap<String, String> fileNameToSha256Sum = new HashMap<>();
         // 华为云桶下载和选择社区/Pypi发布进行校验sha256值
         if (reviewEntity.getSoftwareDownloadType() != null && reviewEntity.getSoftwareDownloadType() == 1
-            && StringUtils.isNotBlank(reviewEntity.getReleaseMethod()) && (reviewEntity.getReleaseMethod().contains("2") || reviewEntity.getReleaseMethod().contains("3"))) {
+            && StringUtils.isNotBlank(reviewEntity.getReleaseMethod())
+            && (reviewEntity.getReleaseMethod().contains("2")
+            || reviewEntity.getReleaseMethod().contains("3"))) {
             List<ReleaseSoftwareBuildDataEntity> buildDataEntities
                 = releaseSoftwareBuildDataDao.queryByReviewId(reviewEntity.getId());
             if (!CollectionUtils.isEmpty(buildDataEntities)) {
@@ -292,7 +298,8 @@ public class SafeScanServiceImpl implements SafeScanService {
      *
      */
     @Transactional(rollbackFor = Exception.class)
-    public void saveSoftwarePackageList(LinkedHashSet<ReleaseReviewVirusScanVo> softwarePackageSet, ReleaseReviewEntity reviewEntity, ReleaseReviewEntity reviewEntityOld) {
+    public void saveSoftwarePackageList(LinkedHashSet<ReleaseReviewVirusScanVo> softwarePackageSet,
+        ReleaseReviewEntity reviewEntity, ReleaseReviewEntity reviewEntityOld) {
         List<ReleaseReviewVirusScanVo> softwarePackageList = new ArrayList<>();
         if (NumberConstant.INTEGER_TWO.equals(reviewEntity.getSoftwareDownloadType())) {
             String repoUrl = reviewEntity.getRepoUrl();

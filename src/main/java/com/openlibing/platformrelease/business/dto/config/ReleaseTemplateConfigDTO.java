@@ -7,8 +7,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
-import org.checkerframework.checker.guieffect.qual.UI;
-
 import java.io.Serializable;
 import java.util.List;
 import java.util.Set;

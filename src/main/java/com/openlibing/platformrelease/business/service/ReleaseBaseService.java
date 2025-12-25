@@ -42,5 +42,6 @@ public interface ReleaseBaseService {
 
     DataResult<Integer> updateReviewTag(String userId, String projectId, Integer reviewId, String reviewTag);
 
-    DataResult<List<ReleaseFieldItemsReviewEntity>> queryReviewHistory(String userId, String projectId, Integer reviewId);
+    DataResult<List<ReleaseFieldItemsReviewEntity>> queryReviewHistory
+        (String userId, String projectId, Integer reviewId);
 }

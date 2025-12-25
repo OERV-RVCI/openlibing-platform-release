@@ -12,5 +12,6 @@ import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
  */
 public interface SafeScanService {
 
-    DataResult<Integer> virusScan(String userId, String projectId, Integer reviewId, ReleaseReviewEntity reviewEntityOld, Boolean promiseVirusScan);
+    DataResult<Integer> virusScan(String userId, String projectId, Integer reviewId,
+        ReleaseReviewEntity reviewEntityOld, Boolean promiseVirusScan);
 }

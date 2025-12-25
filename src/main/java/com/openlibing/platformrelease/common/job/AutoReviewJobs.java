@@ -181,7 +181,9 @@ public class AutoReviewJobs {
         // 1.执行病毒扫描
         if (YesOrNoEnum.YES.getCode().equals(reviewEntity.getHaveVirusScan())
                 && !ExecuteStatusEnum.EXECUTING.getCode().equals(reviewEntity.getVirusScanStatus())) {
-            boolean virusScanResult = safeScanServiceImpl.performVirusScan(reviewEntity.getProjectId(), reviewEntity, null, true);
+            boolean virusScanResult =
+                safeScanServiceImpl.performVirusScan(reviewEntity.getProjectId(),
+                    reviewEntity, null, true);
             if (!virusScanResult) {
                 throw new BusinessException("Virus scan failed.", 500);
             }

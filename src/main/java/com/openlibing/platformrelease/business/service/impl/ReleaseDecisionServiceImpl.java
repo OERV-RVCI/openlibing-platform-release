@@ -283,7 +283,8 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     }
 
     @Nullable
-    private List<String> downloadReleaseSoftware(String projectId, ReleaseReviewEntity reviewEntity, String localFolder) {
+    private List<String> downloadReleaseSoftware(String projectId, ReleaseReviewEntity reviewEntity,
+        String localFolder) {
         List<String> downloadPathList = new ArrayList<>();
         if (!reviewEntity.getReleaseMethod().contains(ReleaseMethod.REPO_RELEASE.code)
             && !reviewEntity.getReleaseMethod().contains(ReleaseMethod.REPO_PYPI.code)) {
@@ -311,10 +312,10 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      * @param dto
      * @return
      */
-    public boolean runReleaseCodeRepo(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto, List<String> downloadUrlList) {
+    public boolean runReleaseCodeRepo(String projectId, ReleaseReviewEntity reviewEntity,
+        ReleaseDecisionDTO dto, List<String> downloadUrlList) {
         this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 1);
         try {
-            // List<String> downloadUrlList = downloadReleaseSoftware(projectId, reviewEntity);
             String repoUrl = reviewEntity.getRepoUrl();
             String owner = repoUrl.split("/")[3];
             String repo = repoUrl.split("/")[4].replace(".git", "");
@@ -337,9 +338,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                 ReleaseMethod.REPO_RELEASE.code, "", e.getMessage());
             LOGGER.error("触发代码仓发行版", e);
             return false;
-        }/* finally {
-
-        }*/
+        }
     }
 
 

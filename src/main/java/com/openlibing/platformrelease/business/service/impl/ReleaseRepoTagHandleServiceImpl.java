@@ -32,7 +32,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -53,7 +52,7 @@ public class ReleaseRepoTagHandleServiceImpl implements ReleaseRepoTagHandleServ
     private static final Logger LOGGER = LoggerFactory.getLogger(SafeScanServiceImpl.class);
 
     @Resource
-    private ReleaseReviewDao releaseReviewDao;// 发布评审单
+    private ReleaseReviewDao releaseReviewDao; // 发布评审单
 
     @Resource
     ReleaseSoftwareBuildDataDao releaseSoftwareBuildDataDao;
@@ -133,7 +132,8 @@ public class ReleaseRepoTagHandleServiceImpl implements ReleaseRepoTagHandleServ
             List<ReleaseSoftwareBuildDataEntity> releaseSoftwareBuildDataEntities
                 = releaseSoftwareBuildDataDao.queryByReviewId(releaseReviewEntity.getId());
             for (ReleaseSoftwareBuildDataEntity releaseSoftwareBuildDataEntity : releaseSoftwareBuildDataEntities) {
-                if (repoTagVos.stream().anyMatch(repoTagVo1 -> repoTagVo1.getRepoUrl().equals(releaseSoftwareBuildDataEntity.getRepoUrl()))) {
+                if (repoTagVos.stream().anyMatch(repoTagVo1 ->
+                    repoTagVo1.getRepoUrl().equals(releaseSoftwareBuildDataEntity.getRepoUrl()))) {
                     continue;
                 }
                 RepoTagVo repoTagVo = new RepoTagVo();
