@@ -64,7 +64,6 @@ public class ReleaseReviewDTO implements Serializable {
     @NotBlank(message = "产品版本不能为空", groups = {CommonGroups.submitReleaseReview.class})
     private String productVersion;
 
-    @NotEmpty(message = "发布软件包不能为空", groups = {CommonGroups.submitReleaseReview.class})
     private List<String> softwareUrls;
 
     private String obsBucketName;

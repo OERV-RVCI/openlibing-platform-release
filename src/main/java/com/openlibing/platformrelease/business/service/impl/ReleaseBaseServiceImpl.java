@@ -219,7 +219,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             // 查询该评审单是否存在
             ReleaseReviewEntity reviewEntityOld = releaseReviewDao.selectById(dto.getId());
             if (NumberConstant.INTEGER_ONE.equals(reviewEntityOld.getVirusScanStatus())) {
-                return DataResult.failureMessage("病毒扫描执行中，扫描结束后在进行保存");
+                return DataResult.failureMessage("病毒扫描执行中，扫描结束后再进行操作");
             }
             // 初次创建发布单
             if (reviewEntityOld == null) {
