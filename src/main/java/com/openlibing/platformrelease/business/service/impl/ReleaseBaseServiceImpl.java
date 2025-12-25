@@ -244,13 +244,17 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 return DataResult.failureMessage("仓库不在该项目下");
             }
 
-            String repoUrl =repoVo.getRepoUrl();
-            if (StringUtils.isNotBlank(repoUrl)) {
-                List<String> exitingTags = releaseRepoTagHandleServiceImpl.queryRepoTagList(projectId, repoUrl);
-                if (exitingTags.contains(dto.getTagName())) {
-                    return DataResult.failureMessage("该仓库已存在同名tag");
+            String repoUrl = repoVo.getRepoUrl();
+            if (ExecuteStatusEnum.WAIT.getCode().equals(reviewEntityOld.getReleaseTagStatus())
+                || ExecuteStatusEnum.FAIL.getCode().equals(reviewEntityOld.getReleaseTagStatus())) {
+                if (StringUtils.isNotBlank(repoUrl)) {
+                    List<String> exitingTags = releaseRepoTagHandleServiceImpl.queryRepoTagList(projectId, repoUrl);
+                    if (exitingTags.contains(dto.getTagName())) {
+                        return DataResult.failureMessage("该仓库已存在同名tag");
+                    }
                 }
             }
+
 
             // 查询模板
             ReleaseTemplateEntity templateEntity = releaseTemplateDao.selectOne(

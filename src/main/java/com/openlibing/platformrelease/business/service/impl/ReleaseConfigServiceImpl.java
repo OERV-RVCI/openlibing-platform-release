@@ -133,6 +133,15 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
             }
             // 转换并加密敏感数据
             ReleaseTemplateEntity templateEntity = convertAndEncryptTemplate(dto);
+
+            // 查询仓库信息
+            RepoVo repoVo = releaseTemplateDao.queryRepoById(dto.getRepoId());
+            // 验证仓库是否在该项目下
+            if (repoVo == null || !projectId.equals(repoVo.getProjectId())) {
+                return DataResult.failureMessage("仓库不在该项目下");
+            }
+            templateEntity.setRepoId(dto.getRepoId());
+            templateEntity.setRepoUrl(repoVo.getRepoUrl());
             templateEntity.setProjectId(projectId);
             templateEntity.setCreatorId(userId);
             templateEntity.setCreatorName(releaseReviewDao.queryUserName(userId));

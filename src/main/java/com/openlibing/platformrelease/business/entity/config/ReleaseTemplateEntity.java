@@ -77,4 +77,14 @@ public class ReleaseTemplateEntity extends BaseEntity {
      */
     private Integer autoReview;
 
+    /**
+     * 模板关联的仓库ID
+     */
+    private Integer repoId;
+
+    /**
+     * 模板关联的仓库链接
+     */
+    private  String repoUrl;
+
 }

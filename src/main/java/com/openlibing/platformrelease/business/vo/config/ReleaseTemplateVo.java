@@ -79,4 +79,12 @@ public class ReleaseTemplateVo implements Serializable {
 
     // 创建时间
     private String createTime;
+
+    // 模板关联的仓库id
+    private Integer repoId;
+
+    /**
+     * 模板关联的仓库链接
+     */
+    private  String repoUrl;
 }

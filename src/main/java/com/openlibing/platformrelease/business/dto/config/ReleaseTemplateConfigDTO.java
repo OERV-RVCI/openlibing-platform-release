@@ -7,6 +7,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
+import org.checkerframework.checker.guieffect.qual.UI;
+
 import java.io.Serializable;
 import java.util.List;
 import java.util.Set;
@@ -79,5 +81,8 @@ public class ReleaseTemplateConfigDTO implements Serializable {
 
     // 是否启用自动评审（0：否，1：是）
     private Integer autoReview;
+
+    // 模板关联的仓库id
+    private Integer repoId;
 
 }

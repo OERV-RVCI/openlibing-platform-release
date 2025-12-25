@@ -11,4 +11,5 @@
     <include file="v1.0.0/release_review_virus_scan.xml" relativeToChangelogFile="true"/>
     <include file="v1.0.0/release_software_build_data.xml" relativeToChangelogFile="true"/>
     <include file="v1.0.0/release_result.xml" relativeToChangelogFile="true"/>
+    <include file="v1.0.0/release_template.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>
