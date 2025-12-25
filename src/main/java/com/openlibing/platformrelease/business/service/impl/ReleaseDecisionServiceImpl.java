@@ -54,7 +54,7 @@ import org.apache.http.HttpEntity;
 import org.apache.http.HttpResponse;
 import org.apache.http.client.methods.HttpRequestBase;
 import org.apache.http.impl.client.CloseableHttpClient;
-import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,7 +64,6 @@ import org.springframework.stereotype.Service;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -210,17 +209,22 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                     ));
                 }
             }
+
+            String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
+                + File.separator + reviewEntity.getProductVersion();
+            List<String> downloadPathList = downloadReleaseSoftware(projectId, reviewEntity, localFolder);
+
             if (reviewEntity.getReleaseMethod().contains(ReleaseMethod.REPO_RELEASE.code)) {
                 log.info("开始发布社区仓库");
                 // 触发代码仓发行版
                 tasks.add(CompletableFuture.supplyAsync(
-                    () -> runReleaseCodeRepo(projectId, reviewEntity, dto)
+                    () -> runReleaseCodeRepo(projectId, reviewEntity, dto, downloadPathList)
                 ));
             }
             if (reviewEntity.getReleaseMethod().contains(ReleaseMethod.REPO_PYPI.code)) {
                 log.info("开始发布pypi仓库");
                 tasks.add(CompletableFuture.supplyAsync(
-                    () -> runReleasePypi(projectId, reviewEntity)
+                    () -> runReleasePypi(projectId, reviewEntity, downloadPathList)
                 ));
             }
             CompletableFuture<Void> allTask = CompletableFuture.allOf(tasks.toArray(new CompletableFuture[0]));
@@ -229,6 +233,12 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                 allTask.get();
                 log.info("{}所有发布任务都已完成,更新表单发布状态", reviewEntity.getId());
                 this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), ReleaseStatus.RELEASE_SUCCESS.code);
+                try {
+                    // 发布完成之后将文件目录删除
+                    FileUtil.deleteFile(localFolder);
+                } catch (Exception e) {
+                    LOGGER.error("删除软件包下载目录失败", e);
+                }
             } catch (InterruptedException | ExecutionException e) {
                 log.error("阻塞任务出现异常,{}/{}", e.getClass().getTypeName(), e.getMessage());
             }
@@ -237,28 +247,12 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         return DataResult.successData(reviewEntity.getId());
     }
 
-    @NotNull
-    private boolean runReleasePypi(String projectId, ReleaseReviewEntity reviewEntity) {
-        String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
-            + File.separator + reviewEntity.getProductVersion();
-
-        // 防止路径穿越校验
-        if (!safeScanServiceImpl.validatePathDir(localFolder, LOCAL_FOLDER)) {
-            log.error("dir check failed {}", 400);
+    private boolean runReleasePypi(String projectId, ReleaseReviewEntity reviewEntity, List<String> downloadPathList) {
+        if (downloadPathList == null) {
             this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code,
-                ReleaseMethod.REPO_PYPI.code, "", "下载失败,路径校验异常");
+                ReleaseMethod.REPO_PYPI.code, "", "下载校验异常");
             return false;
         }
-        // 下载软件包
-        int downloadType = reviewEntity.getSoftwareDownloadType() == null ? 1 : reviewEntity.getSoftwareDownloadType();
-        SoftwareDownloadService downloadService = SoftwareDownloadFactory.getDownloadType(downloadType);
-        if (downloadService == null) {
-            log.error("not found softwareDownloadType {}", reviewEntity.getSoftwareDownloadType());
-            this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code,
-                ReleaseMethod.REPO_PYPI.code, "", "未找到对应的下载器");
-            return false;
-        }
-        List<String> downloadPathList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
         try {
             PyPiUploadServiceImpl.UploadResult uploadResult = pyPiUploadService.upload(downloadPathList);
             if (!uploadResult.isSuccess()) {
@@ -277,6 +271,28 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
         return true;
     }
 
+    @Nullable
+    private List<String> downloadReleaseSoftware(String projectId, ReleaseReviewEntity reviewEntity, String localFolder) {
+        List<String> downloadPathList = new ArrayList<>();
+        if (!reviewEntity.getReleaseMethod().contains(ReleaseMethod.REPO_RELEASE.code)
+            && !reviewEntity.getReleaseMethod().contains(ReleaseMethod.REPO_PYPI.code)) {
+            return downloadPathList;
+        }
+        // 防止路径穿越校验
+        if (!safeScanServiceImpl.validatePathDir(localFolder, LOCAL_FOLDER)) {
+            log.error("dir check failed {}", 400);
+            return null;
+        }
+        // 下载软件包,非源码包发布需要下载软件包
+
+        if (!Objects.equals(reviewEntity.getSoftwareDownloadType(), SoftwareDownloadTypeEnum.TWO.getCode())) {
+            SoftwareDownloadService downloadService = SoftwareDownloadFactory
+                .getDownloadType(SoftwareDownloadTypeEnum.ONE.getCode());
+            downloadPathList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
+        }
+        return downloadPathList;
+    }
+
     /**
      * 触发代码仓发行版发布流程
      * @param projectId
@@ -284,23 +300,10 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
      * @param dto
      * @return
      */
-    public boolean runReleaseCodeRepo(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto) {
+    public boolean runReleaseCodeRepo(String projectId, ReleaseReviewEntity reviewEntity, ReleaseDecisionDTO dto, List<String> downloadUrlList) {
         this.updateReleaseReviewPipelineInfo(null, reviewEntity.getId(), 1);
-        String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
-            + File.separator + reviewEntity.getProductVersion();
-
         try {
-            // 防止路径穿越校验
-            if (!safeScanServiceImpl.validatePathDir(localFolder, LOCAL_FOLDER)) {
-                throw new BusinessException("dir check fail", 400);
-            }
-            // 下载软件包,非源码包发布需要下载软件包
-            List<String> downloadUrlList = new ArrayList<>();
-            if (!Objects.equals(reviewEntity.getSoftwareDownloadType(), SoftwareDownloadTypeEnum.TWO.getCode())) {
-                SoftwareDownloadService downloadService = SoftwareDownloadFactory
-                    .getDownloadType(SoftwareDownloadTypeEnum.ONE.getCode());
-                downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
-            }
+            // List<String> downloadUrlList = downloadReleaseSoftware(projectId, reviewEntity);
             String repoUrl = reviewEntity.getRepoUrl();
             String owner = repoUrl.split("/")[3];
             String repo = repoUrl.split("/")[4].replace(".git", "");
@@ -323,13 +326,9 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                 ReleaseMethod.REPO_RELEASE.code, "", e.getMessage());
             LOGGER.error("触发代码仓发行版", e);
             return false;
-        } finally {
-            try {
-                FileUtil.deleteFile(localFolder);
-            } catch (Exception e) {
-                LOGGER.error("删除软件包下载目录失败", e);
-            }
-        }
+        }/* finally {
+
+        }*/
     }
 
 

@@ -36,7 +36,6 @@ public class RepoTagDownloadServiceImpl implements SoftwareDownloadService, Init
 
     @Override
     public List<String> softwareDownload(String projectId, ReleaseReviewEntity reviewEntity, String localFolder) {
-        // todo 创建tag
         ProjectCommonAccountInfoEntity projectCommonAccountInfoEntity = releaseReviewDao.queryProjectCommonAccountInfoEntity(projectId);
         GitUtil.GitInfo gitInfo = new GitUtil.GitInfo();
         gitInfo.setGitUrl(reviewEntity.getRepoUrl());
