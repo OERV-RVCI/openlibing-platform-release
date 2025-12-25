@@ -583,12 +583,14 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 releaseResultVo.setReleaseMethod(reviewEntity.getReleaseMethod());
                 releaseResultVo.setSoftwareReleaseUrl(reviewEntity.getReleaseUrl());
                 releaseResultVo.setReleaseStatus(reviewEntity.getReviewStatus());
+                releaseResultVo.setReleaseStatusName(ReleaseStatus.getStatusByCode(reviewEntity.getReviewStatus()).zhValue);
                 result.add(releaseResultVo);
                 return result;
             }
             for (ReleaseResultEntity resultEntity : resultEntities) {
                 if (releaseMethods.add(resultEntity.getReleaseMethod())) {
                     ReleaseResultVo releaseResultVo = ConvertUtils.sourceToTarget(resultEntity, ReleaseResultVo.class);
+                    releaseResultVo.setReleaseStatusName(ReleaseStatus.getStatusByCode(resultEntity.getReleaseStatus()).zhValue);
                     result.add(releaseResultVo);
                 }
             }
