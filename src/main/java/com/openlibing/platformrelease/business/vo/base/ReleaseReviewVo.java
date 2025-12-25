@@ -2,7 +2,6 @@ package com.openlibing.platformrelease.business.vo.base;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.openlibing.platformrelease.business.dto.base.ReleaseFieldReviewDTO;
-import com.openlibing.platformrelease.business.entity.base.ReleaseResultEntity;
 
 import lombok.Data;
 
@@ -182,5 +181,5 @@ public class ReleaseReviewVo implements Serializable {
     /**
      * 软件包发布结果列表
      */
-    private List<ReleaseResultEntity> releaseResultList;
+    private List<ReleaseResultVo> releaseResultList;
 }

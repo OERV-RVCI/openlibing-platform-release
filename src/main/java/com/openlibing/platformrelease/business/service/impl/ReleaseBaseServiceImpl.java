@@ -14,6 +14,7 @@ import com.openlibing.platformrelease.business.dto.base.ReleaseReviewDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldItemsDTO;
 import com.openlibing.platformrelease.business.entity.base.ReleaseFieldItemsReviewEntity;
+import com.openlibing.platformrelease.business.entity.base.ReleaseResultEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewVirusScanEntity;
 import com.openlibing.platformrelease.business.entity.config.ReleaseFieldEntity;
@@ -24,6 +25,7 @@ import com.openlibing.platformrelease.business.enums.ExecuteStatusEnum;
 import com.openlibing.platformrelease.business.enums.ReleaseStatus;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseFieldItemsReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseFieldReviewDao;
+import com.openlibing.platformrelease.business.mapper.base.ReleaseResultDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.platformrelease.business.mapper.common.UserBasicInfoDao;
@@ -37,6 +39,7 @@ import com.openlibing.platformrelease.business.query.TemplatePageQuery;
 import com.openlibing.platformrelease.business.service.CommonService;
 import com.openlibing.platformrelease.business.service.ReleaseBaseService;
 import com.openlibing.platformrelease.business.service.ReleaseSoftwareBuildDataService;
+import com.openlibing.platformrelease.business.vo.base.ReleaseResultVo;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVo;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
@@ -119,6 +122,9 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
     @Resource
     CommonService commonService;
+
+    @Autowired
+    private ReleaseResultDao releaseResultDao;
 
     // openlibing系统域名
     @Value("${openlibing.domain}")
@@ -557,7 +563,38 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             }
         }
         reviewVo.setPypiRepositoryUrl(pypiRepositoryUrl);
+
+        // 查询发布结果,主要为了展示发布后的数据
+        reviewVo.setReleaseResultList(setReleaseResult(reviewEntity));
         return DataResult.successData(reviewVo);
+    }
+
+    private List<ReleaseResultVo> setReleaseResult(ReleaseReviewEntity reviewEntity) {
+        if (reviewEntity.getReviewStatus() == ReleaseStatus.RELEASE_SUCCESS.code
+            || reviewEntity.getReviewStatus() == ReleaseStatus.RELEASE_FAILED.code) {
+            List<ReleaseResultEntity> resultEntities = releaseResultDao.selectList(
+                new LambdaQueryWrapper<ReleaseResultEntity>().eq(ReleaseResultEntity::getReviewId, reviewEntity.getId())
+                    .orderByDesc(ReleaseResultEntity::getId));
+            ArrayList<ReleaseResultVo> result = new ArrayList<>();
+            HashSet<String> releaseMethods = new HashSet<>();
+            if (CollectionUtils.isEmpty(resultEntities)) {
+                // 如果ReleaseResult表没数据,兼容旧数据
+                ReleaseResultVo releaseResultVo = new ReleaseResultVo();
+                releaseResultVo.setReleaseMethod(reviewEntity.getReleaseMethod());
+                releaseResultVo.setSoftwareReleaseUrl(reviewEntity.getReleaseUrl());
+                releaseResultVo.setReleaseStatus(reviewEntity.getReviewStatus());
+                result.add(releaseResultVo);
+                return result;
+            }
+            for (ReleaseResultEntity resultEntity : resultEntities) {
+                if (releaseMethods.add(resultEntity.getReleaseMethod())) {
+                    ReleaseResultVo releaseResultVo = ConvertUtils.sourceToTarget(resultEntity, ReleaseResultVo.class);
+                    result.add(releaseResultVo);
+                }
+            }
+            return result;
+        }
+        return Collections.emptyList();
     }
 
     // 计算病毒扫描结果汇总
