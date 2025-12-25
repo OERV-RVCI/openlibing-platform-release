@@ -81,10 +81,17 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
             File file = new File(packagePath);
             log.warn("file {} exists {}", packagePath, file.exists());
         }
-        
-        // List<String> command = buildUploadCommand(String.join("\" \"", packagePaths));
-        List<String> command = buildUploadCommand(String.join(" ", packagePaths));
-        return executeCommand(command);
+
+        // 多文件上传需要每个文件使用双引号包裹,单文件不能使用双引号包裹
+        if (packagePaths.size() > 1) {
+            String packagePath = String.join("\" \"", packagePaths);
+            packagePath = "\"" + packagePath + "\"";
+            List<String> command = buildUploadCommand(packagePath);
+            return executeCommand(command);
+        } else {
+            List<String> command = buildUploadCommand(String.join(" ", packagePaths));
+            return executeCommand(command);
+        }
     }
     
     /**
@@ -127,9 +134,6 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
      * @throws IOException 如果执行命令时发生错误
      */
     private UploadResult executeCommand(List<String> command) throws IOException {
-        for (String string : command) {
-            log.error("command xxx: {}", string);
-        }
         ProcessBuilder processBuilder = new ProcessBuilder(command);
         processBuilder.redirectErrorStream(false);
         // 设置Python编码环境变量，确保twine使用UTF-8输出，避免Windows系统上的GBK编码错误
