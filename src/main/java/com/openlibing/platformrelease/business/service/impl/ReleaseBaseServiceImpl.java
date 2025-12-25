@@ -22,6 +22,7 @@ import com.openlibing.platformrelease.business.entity.config.ReleaseGroupEntity;
 import com.openlibing.platformrelease.business.entity.config.ReleaseTemplateEntity;
 import com.openlibing.platformrelease.business.enums.DelFlagEnum;
 import com.openlibing.platformrelease.business.enums.ExecuteStatusEnum;
+import com.openlibing.platformrelease.business.enums.ReleaseMethod;
 import com.openlibing.platformrelease.business.enums.ReleaseStatus;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseFieldItemsReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseFieldReviewDao;
@@ -200,6 +201,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         try {
             List<ReleaseReviewVirusScanVo> softwarePackageList = dto.getScanVirusScanVoList();
             if (NumberConstant.INTEGER_TWO.equals(dto.getSoftwareDownloadType())) {
+                dto.setReleaseMethod(ReleaseMethod.REPO_RELEASE.code);
                 if (dto.getRepoId() == null || dto.getTagSource() == null || StringUtils.isBlank(dto.getTagSourceData())
                     || StringUtils.isBlank(dto.getTagMessage()) || StringUtils.isBlank(dto.getTagName())) {
                     return DataResult.failureMessage("必要参数不能为空");
@@ -226,12 +228,13 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             }
             // 查询该评审单是否存在
             ReleaseReviewEntity reviewEntityOld = releaseReviewDao.selectById(dto.getId());
-            if (NumberConstant.INTEGER_ONE.equals(reviewEntityOld.getVirusScanStatus())) {
-                return DataResult.failureMessage("病毒扫描执行中，扫描结束后再进行操作");
-            }
             // 初次创建发布单
             if (reviewEntityOld == null) {
                 return DataResult.failureMessage("该评审单不存在");
+            }
+
+            if (NumberConstant.INTEGER_ONE.equals(reviewEntityOld.getVirusScanStatus())) {
+                return DataResult.failureMessage("病毒扫描执行中，扫描结束后再进行操作");
             }
             if (!userId.equals(reviewEntityOld.getCreatorId())) {
                 return DataResult.failureMessage("无修改权限");
