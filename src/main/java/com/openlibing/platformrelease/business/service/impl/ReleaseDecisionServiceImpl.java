@@ -20,6 +20,7 @@ import com.openlibing.platformrelease.business.dto.pipeline.ListRunVariablesResp
 import com.openlibing.platformrelease.business.dto.pipeline.RunVariablesDTO;
 import com.openlibing.platformrelease.business.entity.base.ReleaseResultEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
+import com.openlibing.platformrelease.business.entity.config.ReleaseCentralRepoInfoEntity;
 import com.openlibing.platformrelease.business.entity.decision.HwProjectInfoEntity;
 import com.openlibing.platformrelease.business.entity.decision.ProjectCommonAccountInfoEntity;
 import com.openlibing.platformrelease.business.enums.ReleaseMethod;
@@ -29,6 +30,7 @@ import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseResultDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
+import com.openlibing.platformrelease.business.mapper.config.ReleaseCentralRepoInfoDao;
 import com.openlibing.platformrelease.business.mapper.decision.HwProjectInfoDao;
 import com.openlibing.platformrelease.business.service.PyPiUploadService;
 import com.openlibing.platformrelease.business.service.ReleaseDecisionService;
@@ -119,18 +121,13 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
     @Value("${gitcode.url.prefix}")
     private String GITCODE_URL_PREFIX;
 
-    // PyPI仓库URL
-    @Value("${release.pypi.repository.url}")
-    public String pypiRepositoryUrl;
-
     private static final String HW_CLOUD_URL_SUFFIX = ".myhuaweicloud.com/v5/";
-
-    public static final String LOCAL_FOLDER = "/opt/app/openlibing/scan/";
 
     @Autowired
     private PyPiUploadService pyPiUploadService;
 
-    private SoftwareObsDownloadServiceImpl softwareObsDownloadServiceImpl;
+    @Autowired
+    private ReleaseCentralRepoInfoDao releaseCentralRepoInfoDao;
 
     @Override
     public DataResult<Integer> releaseDecision(String userId, String projectId, ReleaseDecisionDTO dto) {
@@ -210,7 +207,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                 }
             }
 
-            String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
+            String localFolder = GlobalConstant.LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
                 + File.separator + reviewEntity.getProductVersion();
             List<String> downloadPathList = downloadReleaseSoftware(projectId, reviewEntity, localFolder);
 
@@ -253,32 +250,48 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                 ReleaseMethod.REPO_PYPI.code, "", "下载校验异常");
             return false;
         }
-        try {
-            List<PyPiUploadServiceImpl.UploadResult> uploadResultList = pyPiUploadService.upload(downloadPathList);
-            boolean isSuccess = true;
-            StringBuilder errorMsg = new StringBuilder();
-            for (PyPiUploadServiceImpl.UploadResult uploadResult : uploadResultList) {
-                if (!uploadResult.isSuccess()) {
-                    isSuccess = false;
-                    errorMsg.append(uploadResult.getFileName())
-                        .append(":")
-                        .append(uploadResult.getError())
-                        .append("\n");
-                }
-            }
-            if(!isSuccess) {
-                this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code,
-                    ReleaseMethod.REPO_PYPI.code, "", errorMsg.toString());
-                return false;
-            }
-        } catch (IOException e) {
-            log.error("上传pypi仓库失败, {}", e.getMessage());
+        // todo 根据projectId查询多个pypi仓库地址
+        if (reviewEntity.getPypiRepoId() == null) {
             this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code,
-                ReleaseMethod.REPO_PYPI.code, "", e.getMessage());
+                ReleaseMethod.REPO_PYPI.code, "", "未选择Pypi发布仓库");
             return false;
         }
-        this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_SUCCESS.code,
-            ReleaseMethod.REPO_PYPI.code, pypiRepositoryUrl , "");
+        String[] ids = reviewEntity.getPypiRepoId().split(",");
+        List<ReleaseCentralRepoInfoEntity> centralRepoInfoEntities = releaseCentralRepoInfoDao.selectByIds(
+            Arrays.asList(ids));
+        for (ReleaseCentralRepoInfoEntity centralRepoInfoEntity : centralRepoInfoEntities) {
+            PyPiUploadServiceImpl.PypiInfo pypiInfo = new PyPiUploadServiceImpl.PypiInfo();
+            pypiInfo.setUsername(centralRepoInfoEntity.getUserName());
+            pypiInfo.setPassword(centralRepoInfoEntity.getPassword());
+            pypiInfo.setPypiRepositoryUrl(centralRepoInfoEntity.getRepoUrl());
+            try {
+                List<PyPiUploadServiceImpl.UploadResult> uploadResultList = pyPiUploadService.upload(downloadPathList, pypiInfo);
+                boolean isSuccess = true;
+                StringBuilder errorMsg = new StringBuilder();
+                for (PyPiUploadServiceImpl.UploadResult uploadResult : uploadResultList) {
+                    if (!uploadResult.isSuccess()) {
+                        isSuccess = false;
+                        errorMsg.append(uploadResult.getFileName())
+                            .append(":")
+                            .append(uploadResult.getError())
+                            .append("\n");
+                    }
+                }
+                if(!isSuccess) {
+                    this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code,
+                        ReleaseMethod.REPO_PYPI.code, "", errorMsg.toString());
+                    return false;
+                }
+            } catch (IOException e) {
+                log.error("上传pypi仓库失败, {}", e.getMessage());
+                this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code,
+                    ReleaseMethod.REPO_PYPI.code, "", e.getMessage());
+                return false;
+            }
+            this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_SUCCESS.code,
+                ReleaseMethod.REPO_PYPI.code, pypiInfo.getPypiRepositoryUrl() , "");
+        }
+
         return true;
     }
 
@@ -291,7 +304,7 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             return downloadPathList;
         }
         // 防止路径穿越校验
-        if (!safeScanServiceImpl.validatePathDir(localFolder, LOCAL_FOLDER)) {
+        if (!safeScanServiceImpl.validatePathDir(localFolder, GlobalConstant.LOCAL_FOLDER)) {
             log.error("dir check failed {}", 400);
             return null;
         }

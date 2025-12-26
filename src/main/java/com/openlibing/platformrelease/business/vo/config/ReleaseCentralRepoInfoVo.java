@@ -51,6 +51,8 @@ public class ReleaseCentralRepoInfoVo implements Serializable {
      */
     private String password;
 
+    private boolean isSelect;
+
 
     /**
      * 删除标识（0：未删除，1：已删除）
