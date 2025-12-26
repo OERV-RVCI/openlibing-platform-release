@@ -359,4 +359,41 @@ public class ReleaseConfigController {
                                                               @RequestParam(value = "projectId") String projectId) {
         return releaseConfigService.queryRepoUserRole(userId, projectId);
     }
+
+
+
+    @RequiresPermissions
+    @PostMapping("/queryCentralRepoInfoList")
+    public DataResult<Integer> queryCentralRepoInfoList(@RequestParam(value = "userId") String userId,
+        @RequestParam(value = "projectId") String projectId) {
+        return null ;
+    }
+
+
+    @RequiresPermissions
+    @PostMapping("/addCentralRepoInfo")
+    public DataResult<Integer> addCentralRepoInfo(@RequestParam(value = "userId") String userId,
+        @RequestParam(value = "projectId") String projectId) {
+        return null;
+    }
+
+
+
+    @RequiresPermissions
+    @PostMapping("/deleteCentralRepoInfo")
+    public DataResult<Integer> deleteCentralRepoInfo(@RequestParam(value = "userId") String userId,
+        @RequestParam(value = "projectId") String projectId) {
+        return null;
+    }
+
+
+
+    @RequiresPermissions
+    @PostMapping("/updateCentralRepoInfo")
+    public DataResult<Integer> updateCentralRepoInfo(@RequestParam(value = "userId") String userId,
+        @RequestParam(value = "projectId") String projectId) {
+        return null;
+    }
+
+
 }

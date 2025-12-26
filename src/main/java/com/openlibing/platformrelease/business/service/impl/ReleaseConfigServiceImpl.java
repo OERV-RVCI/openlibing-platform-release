@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.huaweicloud.sdk.codeartspipeline.v2.model.Artifact;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldDTO;

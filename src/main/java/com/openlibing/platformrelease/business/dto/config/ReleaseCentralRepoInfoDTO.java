@@ -1,0 +1,86 @@
+/*
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ */
+
+package com.openlibing.platformrelease.business.dto.config;
+
+import lombok.Data;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
+
+/**
+ * @Title: ReleaseCentralRepoInfoDTO
+ * @Package: com.openlibing.platformrelease.business.dto.config
+ * @Description:
+ * @Author: lidebin
+ * @Date: 2025/12/26 15:40
+ * @Version: 1.0
+ */
+
+
+@Data
+public class ReleaseCentralRepoInfoDTO implements Serializable {
+
+    /**
+     * 主键ID
+     */
+    private Integer id;
+
+    /**
+     * 项目ID
+     */
+    private String projectId;
+
+    /**
+     * 仓库类型(1-PYPI仓库，2-RUN仓库)
+     */
+    private Integer repoType;
+
+    /**
+     * 仓库地址
+     */
+    private String repoUrl;
+
+    /**
+     * 仓库用户名
+     */
+    private String userName;
+
+    /**
+     * 仓库密码
+     */
+    private String password;
+
+
+    /**
+     * 删除标识（0：未删除，1：已删除）
+     */
+    private Integer delFlag;
+    /**
+     * 创建人ID
+     */
+    private String creatorId;
+    /**
+     * 创建人名称
+     */
+    private String creatorName;
+    /**
+     * 更新人ID
+     */
+    private String updaterId;
+    /**
+     * 更新人名称
+     */
+    private String updaterName;
+    /**
+     * 创建时间
+     */
+    private LocalDateTime createTime;
+    /**
+     * 更新时间
+     */
+    private LocalDateTime updateTime;
+
+
+}
