@@ -130,6 +130,9 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
         command.add("--password");
         String decrypted = SecurityUtil.decrypt(pypiInfo.getPassword(), part1);
         command.add(decrypted);
+
+        command.add("--disable-progress-bar");
+        command.add("--verbose");
         // 添加包路径
         command.add(packagePath);
         return command;

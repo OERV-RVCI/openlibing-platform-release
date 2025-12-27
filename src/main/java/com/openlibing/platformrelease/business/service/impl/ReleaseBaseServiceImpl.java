@@ -582,25 +582,42 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         // 查询发布中心仓数据列表
         reviewVo.setCentralRepoInfoList(getPypiRepoList(reviewEntity));
 
+        // 查询已选中的中心仓id列表
+        reviewVo.setPypiRepoIds(getPypiRepoIds(reviewEntity));
+
         // 查询发布结果,主要为了展示发布后的数据
         reviewVo.setReleaseResultList(setReleaseResult(reviewEntity));
         return DataResult.successData(reviewVo);
     }
 
-    private List<ReleaseCentralRepoInfoVo> getPypiRepoList(ReleaseReviewEntity reviewEntity) {
+    private List<Integer> getPypiRepoIds(ReleaseReviewEntity reviewEntity) {
         String pypiRepoId = reviewEntity.getPypiRepoId();
+        if (pypiRepoId == null) {
+            return Collections.emptyList();
+        }
         String[] ids = pypiRepoId.split(",");
+        return Arrays.stream(ids).map(id -> {
+            if (id.chars().allMatch(Character::isDigit)) {
+                return Integer.parseInt(id);
+            } else {
+                return 0;
+            }
+        }).collect(Collectors.toList());
+    }
+
+    private List<ReleaseCentralRepoInfoVo> getPypiRepoList(ReleaseReviewEntity reviewEntity) {
         // 根据projectId查询中心仓列表,然后根据review主表中id判断是否选中
-        List<ReleaseCentralRepoInfoEntity> releaseCentralRepoInfoEntities = releaseCentralRepoInfoDao.selectList(
-            new LambdaQueryWrapper<ReleaseCentralRepoInfoEntity>().eq(ReleaseCentralRepoInfoEntity::getProjectId,
-                reviewEntity.getProjectId()));
+        LambdaQueryWrapper<ReleaseCentralRepoInfoEntity> queryWrapper = new LambdaQueryWrapper<ReleaseCentralRepoInfoEntity>().eq(
+            ReleaseCentralRepoInfoEntity::getProjectId, reviewEntity.getProjectId());
+        if (reviewEntity.getReviewStatus() == null || reviewEntity.getReviewStatus() == ReleaseStatus.SAVE.code) {
+            // 新建状态只查询未删除的中心仓数据
+            queryWrapper.eq(ReleaseCentralRepoInfoEntity::getDelFlag, DelFlagEnum.NO);
+        }
+        List<ReleaseCentralRepoInfoEntity> releaseCentralRepoInfoEntities = releaseCentralRepoInfoDao.selectList(queryWrapper);
         ArrayList<ReleaseCentralRepoInfoVo> centralRepoInfoVos = new ArrayList<>();
         for (ReleaseCentralRepoInfoEntity centralRepoInfoEntity : releaseCentralRepoInfoEntities) {
             ReleaseCentralRepoInfoVo releaseCentralRepoInfoVo = ConvertUtils.sourceToTarget(centralRepoInfoEntity,
                 ReleaseCentralRepoInfoVo.class);
-            if (Arrays.stream(ids).anyMatch(id-> id.equals(centralRepoInfoEntity.getId() + ""))) {
-                releaseCentralRepoInfoVo.setSelect(true);
-            }
             centralRepoInfoVos.add(releaseCentralRepoInfoVo);
         }
         return centralRepoInfoVos;

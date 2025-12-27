@@ -185,4 +185,6 @@ public class ReleaseReviewVo implements Serializable {
     private List<ReleaseResultVo> releaseResultList;
 
     private List<ReleaseCentralRepoInfoVo> centralRepoInfoList;
+
+    private List<Integer> pypiRepoIds;
 }
