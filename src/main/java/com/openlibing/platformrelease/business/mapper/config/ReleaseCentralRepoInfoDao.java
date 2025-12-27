@@ -6,8 +6,11 @@ package com.openlibing.platformrelease.business.mapper.config;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.openlibing.platformrelease.business.entity.config.ReleaseCentralRepoInfoEntity;
+import com.openlibing.platformrelease.business.vo.config.ReleaseCentralRepoInfoVo;
 
 import org.apache.ibatis.annotations.Mapper;
+
+import java.util.List;
 
 /**
  * @Title: ReleaseCentralRepoInfoDao
@@ -20,5 +23,7 @@ import org.apache.ibatis.annotations.Mapper;
 
 @Mapper
 public interface ReleaseCentralRepoInfoDao  extends BaseMapper<ReleaseCentralRepoInfoEntity> {
+
+    List<ReleaseCentralRepoInfoVo> queryReleaseCentralRepoInfoListByProjectId(String projectId);
 
 }

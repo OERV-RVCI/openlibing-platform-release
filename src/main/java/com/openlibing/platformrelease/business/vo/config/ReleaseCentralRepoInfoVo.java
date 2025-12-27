@@ -4,6 +4,8 @@
 
 package com.openlibing.platformrelease.business.vo.config;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+
 import lombok.Data;
 
 import java.io.Serializable;
@@ -35,6 +37,11 @@ public class ReleaseCentralRepoInfoVo implements Serializable {
      * 仓库类型(1-PYPI仓库，2-RUN仓库，3-)
      */
     private Integer repoType;
+
+     /**
+     * 仓库名称
+     */
+     private String repoName;
 
     /**
      * 仓库地址
@@ -75,10 +82,12 @@ public class ReleaseCentralRepoInfoVo implements Serializable {
     /**
      * 创建时间
      */
+    @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createTime;
     /**
      * 更新时间
      */
+    @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime updateTime;
 
 }

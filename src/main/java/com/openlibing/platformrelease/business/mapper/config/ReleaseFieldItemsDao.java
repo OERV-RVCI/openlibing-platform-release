@@ -1,6 +1,8 @@
 package com.openlibing.platformrelease.business.mapper.config;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.openlibing.platformrelease.business.entity.config.ReleaseCentralRepoInfoEntity;
 import com.openlibing.platformrelease.business.entity.config.ReleaseFieldItemsEntity;
 import org.apache.ibatis.annotations.Mapper;
 

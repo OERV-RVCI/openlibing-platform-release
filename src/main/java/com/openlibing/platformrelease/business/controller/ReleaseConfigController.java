@@ -3,6 +3,7 @@ package com.openlibing.platformrelease.business.controller;
 
 import com.openlibing.common.aspect.logapi.LogApi;
 import com.openlibing.common.pojo.response.DataResult;
+import com.openlibing.platformrelease.business.dto.config.ReleaseCentralRepoInfoDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldItemsDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseGroupDTO;
@@ -14,6 +15,7 @@ import com.openlibing.platformrelease.business.query.UserPageQuery;
 import com.openlibing.platformrelease.business.service.ReleaseConfigService;
 import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
+import com.openlibing.platformrelease.business.vo.config.ReleaseCentralRepoInfoVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseFieldItemsVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseFieldVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
@@ -360,40 +362,68 @@ public class ReleaseConfigController {
         return releaseConfigService.queryRepoUserRole(userId, projectId);
     }
 
-
-
+    /**
+     * 查询仓库信息列表
+     *
+     * @param userId 用户ID
+     * @param projectId 项目ID
+     * @return 仓库信息表
+     */
     @RequiresPermissions
     @PostMapping("/queryCentralRepoInfoList")
-    public DataResult<Integer> queryCentralRepoInfoList(@RequestParam(value = "userId") String userId,
+    public DataResult<List<ReleaseCentralRepoInfoVo>> queryCentralRepoInfoList(
+        @RequestParam(value = "userId") String userId,
         @RequestParam(value = "projectId") String projectId) {
-        return null ;
+        return releaseConfigService.queryCentralRepoInfoList(userId, projectId);
     }
 
-
+    /**
+     * 添加仓库信息
+     *
+     * @param userId 用户ID
+     * @param projectId 项目ID
+     * @return 仓库信息ID
+     */
     @RequiresPermissions
     @PostMapping("/addCentralRepoInfo")
-    public DataResult<Integer> addCentralRepoInfo(@RequestParam(value = "userId") String userId,
-        @RequestParam(value = "projectId") String projectId) {
-        return null;
+    public DataResult<Integer> addCentralRepoInfo(
+        @RequestParam(value = "userId") String userId,
+        @RequestParam(value = "projectId") String projectId,
+        @RequestBody @Validated(CommonGroups.addData.class) ReleaseCentralRepoInfoDTO dto) {
+        return releaseConfigService.addCentralRepoInfo(userId, projectId, dto);
     }
 
 
-
+    /**
+     * 删除仓库信息
+     *
+     * @param userId 用户ID
+     * @param projectId 项目ID
+     * @return 仓库信息ID
+     */
     @RequiresPermissions
     @PostMapping("/deleteCentralRepoInfo")
-    public DataResult<Integer> deleteCentralRepoInfo(@RequestParam(value = "userId") String userId,
-        @RequestParam(value = "projectId") String projectId) {
-        return null;
+    public DataResult<Integer> deleteCentralRepoInfo(
+        @RequestParam(value = "userId") String userId,
+        @RequestParam(value = "projectId") String projectId,
+        @RequestBody List<Integer> idList) {
+        return releaseConfigService.deleteCentralRepoInfo(userId, projectId, idList);
     }
 
 
-
+    /**
+     * 修改仓库信息
+     *
+     * @param userId 用户ID
+     * @param projectId 项目ID
+     * @return 仓库信息ID
+     */
     @RequiresPermissions
     @PostMapping("/updateCentralRepoInfo")
-    public DataResult<Integer> updateCentralRepoInfo(@RequestParam(value = "userId") String userId,
-        @RequestParam(value = "projectId") String projectId) {
-        return null;
+    public DataResult<Integer> updateCentralRepoInfo(
+        @RequestParam(value = "userId") String userId,
+        @RequestParam(value = "projectId") String projectId,
+        @RequestBody @Validated(CommonGroups.updateData.class) ReleaseCentralRepoInfoDTO dto) {
+        return releaseConfigService.updateCentralRepoInfo(userId, projectId, dto);
     }
-
-
 }

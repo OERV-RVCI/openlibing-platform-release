@@ -4,10 +4,13 @@
 
 package com.openlibing.platformrelease.business.dto.config;
 
+import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.io.Serializable;
-import java.time.LocalDateTime;
 
 /**
  * @Title: ReleaseCentralRepoInfoDTO
@@ -18,13 +21,13 @@ import java.time.LocalDateTime;
  * @Version: 1.0
  */
 
-
 @Data
 public class ReleaseCentralRepoInfoDTO implements Serializable {
 
     /**
      * 主键ID
      */
+    @NotNull(message = "ID不能为空", groups = {CommonGroups.updateData.class})
     private Integer id;
 
     /**
@@ -35,52 +38,31 @@ public class ReleaseCentralRepoInfoDTO implements Serializable {
     /**
      * 仓库类型(1-PYPI仓库，2-RUN仓库)
      */
+    @NotNull(message = "ID不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
     private Integer repoType;
+
+    /**
+     * 仓库名称
+     */
+    @NotNull(message = "ID不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
+    private String repoName;
 
     /**
      * 仓库地址
      */
+    @NotBlank(message = "仓库链接不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
     private String repoUrl;
 
     /**
      * 仓库用户名
      */
+    @NotBlank(message = "仓库用户名称不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
     private String userName;
 
     /**
      * 仓库密码
      */
+    @NotBlank(message = "仓库用户名称不能为空", groups = {CommonGroups.addData.class})
     private String password;
-
-
-    /**
-     * 删除标识（0：未删除，1：已删除）
-     */
-    private Integer delFlag;
-    /**
-     * 创建人ID
-     */
-    private String creatorId;
-    /**
-     * 创建人名称
-     */
-    private String creatorName;
-    /**
-     * 更新人ID
-     */
-    private String updaterId;
-    /**
-     * 更新人名称
-     */
-    private String updaterName;
-    /**
-     * 创建时间
-     */
-    private LocalDateTime createTime;
-    /**
-     * 更新时间
-     */
-    private LocalDateTime updateTime;
-
 
 }

@@ -3,6 +3,26 @@
 
 <mapper namespace="com.openlibing.platformrelease.business.mapper.config.ReleaseCentralRepoInfoDao">
 
+    <select id="queryReleaseCentralRepoInfoListByProjectId"
+            resultType="com.openlibing.platformrelease.business.vo.config.ReleaseCentralRepoInfoVo">
+        select id,
+               project_id,
+               repo_name,
+               repo_url,
+               repo_type,
+               user_name,
+               del_flag,
+               creator_id,
+               creator_name,
+               updater_id,
+               updater_name,
+               create_time,
+               update_time
+        from release_central_repo_info
+        where del_flag = 0
+          and project_id = #{projectId}
+    </select>
+
 
 
 </mapper>

@@ -7,10 +7,12 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.huaweicloud.sdk.codeartspipeline.v2.model.Artifact;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.common.security.security.SecurityUtil;
+import com.openlibing.platformrelease.business.dto.config.ReleaseCentralRepoInfoDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldItemsDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseGroupDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseTemplateConfigDTO;
+import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.config.*;
 import com.openlibing.platformrelease.business.enums.DelFlagEnum;
 import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
@@ -23,6 +25,7 @@ import com.openlibing.platformrelease.business.query.RepoListQuery;
 import com.openlibing.platformrelease.business.query.UserPageQuery;
 import com.openlibing.platformrelease.business.service.ReleaseConfigService;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
+import com.openlibing.platformrelease.business.vo.config.ReleaseCentralRepoInfoVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseFieldItemsVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseFieldVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
@@ -30,6 +33,7 @@ import com.openlibing.platformrelease.business.vo.config.UserVo;
 import com.openlibing.platformrelease.common.constants.NumberConstant;
 import com.openlibing.platformrelease.common.page.PageData;
 import com.openlibing.platformrelease.common.utils.ConvertUtils;
+import com.openlibing.platformrelease.common.utils.SecurityManagerUtil;
 
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -84,6 +88,9 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
 
     @Resource
     private ReleaseFieldItemsReviewDao releaseFieldItemReviewDao;// 评审单评审项表
+
+    @Resource
+    private ReleaseCentralRepoInfoDao releaseCentralRepoInfoDao;// 发布中心仓信息表
 
     @Autowired
     private ReleaseBaseServiceImpl releaseBaseServiceImpl;
@@ -881,6 +888,141 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     public DataResult<List<RoleInfoEntity>> queryRepoUserRole(String userId, String projectId) {
         List<RoleInfoEntity> roleInfoEntities = releaseTemplateDao.queryByRoleType("repo");
         return DataResult.successData(roleInfoEntities);
+    }
+
+
+    /**
+     * 查询发布中心仓信息列表
+     *
+     * @param userId 用户ID
+     * @param projectId 项目ID
+     * @return 仓库信息列表
+     */
+    @Override
+    public DataResult<List<ReleaseCentralRepoInfoVo>> queryCentralRepoInfoList(String userId, String projectId) {
+        Boolean hasPermissions = releaseReviewDao.queryHasPermissions(userId, projectId, "project_manager");
+        if (!hasPermissions) {
+            return DataResult.failureMessage("No permission");
+        }
+
+        List<ReleaseCentralRepoInfoVo> releaseCentralRepoInfoVos
+            = releaseCentralRepoInfoDao.queryReleaseCentralRepoInfoListByProjectId(projectId);
+        if (CollectionUtils.isEmpty(releaseCentralRepoInfoVos)) {
+            return DataResult.successData(Collections.emptyList());
+        }
+        return DataResult.successData(releaseCentralRepoInfoVos);
+    }
+
+    /**
+     * 添加发布中心仓库信息
+     *
+     * @param userId 用户ID
+     * @param projectId 项目ID
+     * @param dto 仓库信息
+     * @return 添加结果
+     */
+    @Override
+    public DataResult<Integer> addCentralRepoInfo(String userId, String projectId, ReleaseCentralRepoInfoDTO dto) {
+        Boolean hasPermissions = releaseReviewDao.queryHasPermissions(userId, projectId, "project_manager");
+        if (!hasPermissions) {
+            return DataResult.failureMessage("No permission");
+        }
+
+        List<ReleaseCentralRepoInfoEntity> releaseCentralRepoInfoEntitis = releaseCentralRepoInfoDao.selectList(
+            new LambdaQueryWrapper<ReleaseCentralRepoInfoEntity>().eq(ReleaseCentralRepoInfoEntity::getDelFlag,
+                DelFlagEnum.NO.getCode()).eq(ReleaseCentralRepoInfoEntity::getProjectId, projectId));
+        if (CollectionUtils.isNotEmpty(releaseCentralRepoInfoEntitis)) {
+            Map<String, String> existingMap = releaseCentralRepoInfoEntitis.stream()
+                .collect(Collectors.toMap(ReleaseCentralRepoInfoEntity::getRepoName,
+                    ReleaseCentralRepoInfoEntity::getRepoUrl));
+
+            if (existingMap.containsKey(dto.getRepoName())) {
+                String errorMessage = String.format("仓库名:%s,已绑定在仓库%s：链接", dto.getRepoName(),
+                    existingMap.get(dto.getRepoName()));
+                return DataResult.failureMessage(errorMessage);
+            }
+        }
+        ReleaseCentralRepoInfoEntity releaseCentralRepoInfoEntity = ConvertUtils.sourceToTarget(dto,
+            ReleaseCentralRepoInfoEntity.class);
+        String encrypt = SecurityManagerUtil.encrypt(dto.getPassword());
+        releaseCentralRepoInfoEntity.setProjectId(projectId);
+        releaseCentralRepoInfoEntity.setDelFlag(DelFlagEnum.NO.getCode());
+        releaseCentralRepoInfoEntity.setPassword(encrypt);
+        releaseCentralRepoInfoEntity.setCreatorId(userId);
+        releaseCentralRepoInfoEntity.setCreatorName(releaseReviewDao.queryUserName(userId));
+
+        int insert = releaseCentralRepoInfoDao.insert(releaseCentralRepoInfoEntity);
+        if (insert > 0) {
+            return DataResult.successData(releaseCentralRepoInfoEntity.getId());
+        }
+        return DataResult.failureMessage("创建失败，请重试");
+    }
+
+    /**
+     * 删除发布中心仓库信息
+     *
+     * @param userId 用户ID
+     * @param projectId 项目ID
+     * @param idList 仓库ID列表
+     * @return 删除结果
+     */
+    @Override
+    public DataResult<Integer> deleteCentralRepoInfo(String userId, String projectId, List<Integer> idList) {
+        Boolean hasPermissions = releaseReviewDao.queryHasPermissions(userId, projectId, "project_manager");
+        if (!hasPermissions) {
+            return DataResult.failureMessage("No permission");
+        }
+
+        // 数据校验
+        // 批量查询所有需要删除的项
+        List<ReleaseCentralRepoInfoEntity> releaseCentralRepoInfoEntitis = releaseCentralRepoInfoDao.selectList(
+            new LambdaQueryWrapper<ReleaseCentralRepoInfoEntity>().in(ReleaseCentralRepoInfoEntity::getId, idList)
+                .eq(ReleaseCentralRepoInfoEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                .eq(ReleaseCentralRepoInfoEntity::getProjectId, projectId));
+        // 检查是否存在无效ID
+        Set<Integer> existingIds = releaseCentralRepoInfoEntitis.stream()
+            .map(ReleaseCentralRepoInfoEntity::getId)
+            .collect(Collectors.toSet());
+        List<Integer> invalidIds = idList.stream().filter(id -> !existingIds.contains(id)).toList();
+        if (!invalidIds.isEmpty()) {
+            return DataResult.failureMessage("以下ID不存在或已被删除: " + invalidIds);
+        }
+
+        // 逻辑删除
+        releaseCentralRepoInfoDao.update(
+            new LambdaUpdateWrapper<ReleaseCentralRepoInfoEntity>().in(ReleaseCentralRepoInfoEntity::getId, idList)
+                .eq(ReleaseCentralRepoInfoEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                .eq(ReleaseCentralRepoInfoEntity::getProjectId, projectId)
+                .set(ReleaseCentralRepoInfoEntity::getDelFlag, DelFlagEnum.YES.getCode()));
+        return DataResult.success();
+
+    }
+
+    /**
+     * 更新发布中心仓库信息
+     *
+     * @param userId 用户ID
+     * @param projectId 项目ID
+     * @param dto 仓库信息
+     * @return 更新结果
+     */
+    @Override
+    public DataResult<Integer> updateCentralRepoInfo(String userId, String projectId, ReleaseCentralRepoInfoDTO dto) {
+        Boolean hasPermissions = releaseReviewDao.queryHasPermissions(userId, projectId, "project_manager");
+        if (!hasPermissions) {
+            return DataResult.failureMessage("No permission");
+        }
+
+        ReleaseCentralRepoInfoEntity releaseCentralRepoInfoEntity = ConvertUtils.sourceToTarget(dto,
+            ReleaseCentralRepoInfoEntity.class);
+        if (StringUtils.isNotBlank(dto.getPassword())) {
+            String encrypt = SecurityManagerUtil.encrypt(dto.getPassword());
+            releaseCentralRepoInfoEntity.setPassword(encrypt);
+        }
+        releaseCentralRepoInfoEntity.setUpdaterId(userId);
+        releaseCentralRepoInfoEntity.setUpdaterName(releaseReviewDao.queryUserName(userId));
+        releaseCentralRepoInfoDao.updateById(releaseCentralRepoInfoEntity);
+        return DataResult.successData(releaseCentralRepoInfoEntity.getId());
     }
 
 }
