@@ -255,23 +255,25 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             // 设置评审单状态
             reviewEntity.setReviewStatus(ReleaseStatus.getStatus(dto.getOperation()).code);
 
-            RepoVo repoVo = releaseTemplateDao.queryRepoById(dto.getRepoId());
-            // 验证仓库是否在该项目下
-            if (repoVo == null || !projectId.equals(repoVo.getProjectId())) {
-                return DataResult.failureMessage("仓库不在该项目下");
-            }
+            // 有选择发布仓地址 进行校验发布仓地址是否在该项目下,tag是否存在
+            if (dto.getReleaseMethod().contains(ReleaseMethod.REPO_RELEASE.code)) {
+                RepoVo repoVo = releaseTemplateDao.queryRepoById(dto.getRepoId());
+                // 验证仓库是否在该项目下
+                if (repoVo == null || !projectId.equals(repoVo.getProjectId())) {
+                    return DataResult.failureMessage("仓库不在该项目下");
+                }
 
-            String repoUrl = repoVo.getRepoUrl();
-            if (ExecuteStatusEnum.WAIT.getCode().equals(reviewEntityOld.getReleaseTagStatus())
-                || ExecuteStatusEnum.FAIL.getCode().equals(reviewEntityOld.getReleaseTagStatus())) {
-                if (StringUtils.isNotBlank(repoUrl)) {
-                    List<String> exitingTags = releaseRepoTagHandleServiceImpl.queryRepoTagList(projectId, repoUrl);
-                    if (exitingTags.contains(dto.getTagName())) {
-                        return DataResult.failureMessage("该仓库已存在同名tag");
+                String repoUrl = repoVo.getRepoUrl();
+                if (ExecuteStatusEnum.WAIT.getCode().equals(reviewEntityOld.getReleaseTagStatus())
+                    || ExecuteStatusEnum.FAIL.getCode().equals(reviewEntityOld.getReleaseTagStatus())) {
+                    if (StringUtils.isNotBlank(repoUrl)) {
+                        List<String> exitingTags = releaseRepoTagHandleServiceImpl.queryRepoTagList(projectId, repoUrl);
+                        if (exitingTags.contains(dto.getTagName())) {
+                            return DataResult.failureMessage("该仓库已存在同名tag");
+                        }
                     }
                 }
             }
-
 
             // 查询模板
             ReleaseTemplateEntity templateEntity = releaseTemplateDao.selectOne(
