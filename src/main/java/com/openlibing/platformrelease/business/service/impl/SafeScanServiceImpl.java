@@ -14,6 +14,7 @@ import com.openlibing.platformrelease.business.service.ReleaseSoftwareBuildDataS
 import com.openlibing.platformrelease.business.service.SafeScanService;
 import com.openlibing.platformrelease.business.service.SoftwareDownloadService;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
+import com.openlibing.platformrelease.common.constants.GlobalConstant;
 import com.openlibing.platformrelease.common.constants.NumberConstant;
 import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
@@ -73,8 +74,6 @@ public class SafeScanServiceImpl implements SafeScanService {
     @Resource
     ReleaseRepoTagHandleServiceImpl releaseRepoTagHandleService;
 
-    public static final String LOCAL_FOLDER = "/opt/app/openlibing/scan/";
-
     /**
      * 病毒扫描
      *
@@ -127,7 +126,7 @@ public class SafeScanServiceImpl implements SafeScanService {
     public boolean performVirusScan(String projectId, ReleaseReviewEntity reviewEntity,
         ReleaseReviewEntity reviewEntityOld, Boolean promiseVirusScan, List<ReleaseReviewVirusScanVo> list) {
         Integer reviewId = reviewEntity.getId();
-        String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
+        String localFolder = GlobalConstant.LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
             + File.separator + reviewEntity.getProductVersion();
 
         try {
@@ -142,7 +141,7 @@ public class SafeScanServiceImpl implements SafeScanService {
             }
 
             // 防止路径穿越校验
-            if (!validatePathDir(localFolder, LOCAL_FOLDER)) {
+            if (!validatePathDir(localFolder, GlobalConstant.LOCAL_FOLDER)) {
                 throw new BusinessException("dir check fail", 400);
             }
 
@@ -280,7 +279,7 @@ public class SafeScanServiceImpl implements SafeScanService {
      * @return
      */
     public static Boolean validatePathDir(String path, String tempDirPath) {
-        if (System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("windows")) {
+        if (System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("")) {
             return true;
         }
         try {

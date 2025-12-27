@@ -54,16 +54,6 @@ public class ReleaseCentralRepoInfoVo implements Serializable {
     private String userName;
 
     /**
-     * 仓库密码
-     */
-    private String password;
-
-
-    /**
-     * 删除标识（0：未删除，1：已删除）
-     */
-    private Integer delFlag;
-    /**
      * 创建人ID
      */
     private String creatorId;
