@@ -302,7 +302,10 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             // 根据表单信息插入评审项
             if (dto.getHaveReview() != null && dto.getHaveReview() == 1 && dto.getFieldItemList() != null) {
                 // 非自动评审
-                this.insertReviewFiledItem(reviewEntity, dto.getFieldItemList());
+                int reviewFiledNum = this.insertReviewFiledItem(reviewEntity, dto.getFieldItemList());
+                if (ReleaseStatus.IN_REVIEW.value.equals(dto.getOperation()) && reviewFiledNum == 0) {
+                    return DataResult.failureMessage("线上评审,需要选择评审项和评审专家");
+                }
             }
 
             // 新增发布评审单
@@ -421,17 +424,18 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
      * @param fieldsDTO 评审项内容
      */
     @Transactional(rollbackFor = Exception.class)
-    public void insertReviewFiledItem(ReleaseReviewEntity reviewEntity, List<ReleaseFieldDTO> fieldsDTO) {
+    public int insertReviewFiledItem(ReleaseReviewEntity reviewEntity, List<ReleaseFieldDTO> fieldsDTO) {
         releaseFieldItemReviewDao.delete(new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>()
                         .eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewEntity.getId())
                         .eq(ReleaseFieldItemsReviewEntity::getDelFlag, DelFlagEnum.NO.getCode()));
+        int reviewFiledNum = 0;
         for (ReleaseFieldDTO releaseFieldDTO : fieldsDTO) {
             List<ReleaseFieldItemsDTO> itemsDTO = releaseFieldDTO.getReleaseFieldItemsList();
             if (itemsDTO == null) {
                 continue;
             }
             for (ReleaseFieldItemsDTO item : itemsDTO) {
-                if (!item.isEnableStatus()) {
+                if (!item.isEnableStatus() || item.getReviewerIds() == null) {
                     continue;
                 }
                 ReleaseFieldItemsReviewEntity releaseFieldItemsReviewEntity = new ReleaseFieldItemsReviewEntity();
@@ -444,8 +448,10 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 releaseFieldItemsReviewEntity.setItemId(item.getId());
                 releaseFieldItemsReviewEntity.setProjectId(reviewEntity.getProjectId());
                 releaseFieldItemReviewDao.insert(releaseFieldItemsReviewEntity);
+                reviewFiledNum++;
             }
         }
+        return reviewFiledNum;
     }
 
     /**
