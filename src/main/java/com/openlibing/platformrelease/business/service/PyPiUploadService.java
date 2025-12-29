@@ -10,5 +10,6 @@ import java.io.IOException;
 import java.util.List;
 
 public interface PyPiUploadService {
-    List<PyPiUploadServiceImpl.UploadResult> upload(List<String> packagePaths) throws IOException;
+    List<PyPiUploadServiceImpl.UploadResult> upload(List<String> packagePaths, PyPiUploadServiceImpl.PypiInfo pypiInfo)
+        throws IOException;
 }

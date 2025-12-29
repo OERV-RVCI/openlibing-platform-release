@@ -17,6 +17,7 @@ import com.openlibing.platformrelease.business.entity.base.ReleaseFieldItemsRevi
 import com.openlibing.platformrelease.business.entity.base.ReleaseResultEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewVirusScanEntity;
+import com.openlibing.platformrelease.business.entity.config.ReleaseCentralRepoInfoEntity;
 import com.openlibing.platformrelease.business.entity.config.ReleaseFieldEntity;
 import com.openlibing.platformrelease.business.entity.config.ReleaseGroupEntity;
 import com.openlibing.platformrelease.business.entity.config.ReleaseTemplateEntity;
@@ -30,6 +31,7 @@ import com.openlibing.platformrelease.business.mapper.base.ReleaseResultDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.platformrelease.business.mapper.common.UserBasicInfoDao;
+import com.openlibing.platformrelease.business.mapper.config.ReleaseCentralRepoInfoDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseFieldDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseGroupDao;
 import com.openlibing.platformrelease.business.mapper.config.ReleaseTemplateDao;
@@ -45,6 +47,7 @@ import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVo;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
 import com.openlibing.platformrelease.business.vo.config.HwProjectInfoVo;
+import com.openlibing.platformrelease.business.vo.config.ReleaseCentralRepoInfoVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseTemplateVo;
 import com.openlibing.platformrelease.common.aop.ratelimiter.RequestLimiter;
@@ -127,6 +130,9 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     @Autowired
     private ReleaseResultDao releaseResultDao;
 
+    @Autowired
+    private ReleaseCentralRepoInfoDao releaseCentralRepoInfoDao;
+
     // openlibing系统域名
     @Value("${openlibing.domain}")
     private String openlibingDomain;
@@ -207,6 +213,10 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                     return DataResult.failureMessage("必要参数不能为空");
                 }
             } else {
+                if (StringUtils.isBlank(dto.getReleaseMethod())) {
+                    return DataResult.failureMessage("请选择发布方式");
+                }
+
                 if (ReleaseStatus.IN_REVIEW.value.equals(dto.getOperation())) {
                     if (CollectionUtils.isEmpty(softwarePackageList)) {
                         return DataResult.failureMessage("请选择制品包");
@@ -249,23 +259,25 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             // 设置评审单状态
             reviewEntity.setReviewStatus(ReleaseStatus.getStatus(dto.getOperation()).code);
 
-            RepoVo repoVo = releaseTemplateDao.queryRepoById(dto.getRepoId());
-            // 验证仓库是否在该项目下
-            if (repoVo == null || !projectId.equals(repoVo.getProjectId())) {
-                return DataResult.failureMessage("仓库不在该项目下");
-            }
+            // 有选择发布仓地址 进行校验发布仓地址是否在该项目下,tag是否存在
+            if (dto.getReleaseMethod().contains(ReleaseMethod.REPO_RELEASE.code)) {
+                RepoVo repoVo = releaseTemplateDao.queryRepoById(dto.getRepoId());
+                // 验证仓库是否在该项目下
+                if (repoVo == null || !projectId.equals(repoVo.getProjectId())) {
+                    return DataResult.failureMessage("仓库不在该项目下");
+                }
 
-            String repoUrl = repoVo.getRepoUrl();
-            if (ExecuteStatusEnum.WAIT.getCode().equals(reviewEntityOld.getReleaseTagStatus())
-                || ExecuteStatusEnum.FAIL.getCode().equals(reviewEntityOld.getReleaseTagStatus())) {
-                if (StringUtils.isNotBlank(repoUrl)) {
-                    List<String> exitingTags = releaseRepoTagHandleServiceImpl.queryRepoTagList(projectId, repoUrl);
-                    if (exitingTags.contains(dto.getTagName())) {
-                        return DataResult.failureMessage("该仓库已存在同名tag");
+                String repoUrl = repoVo.getRepoUrl();
+                if (ExecuteStatusEnum.WAIT.getCode().equals(reviewEntityOld.getReleaseTagStatus())
+                    || ExecuteStatusEnum.FAIL.getCode().equals(reviewEntityOld.getReleaseTagStatus())) {
+                    if (StringUtils.isNotBlank(repoUrl)) {
+                        List<String> exitingTags = releaseRepoTagHandleServiceImpl.queryRepoTagList(projectId, repoUrl);
+                        if (exitingTags.contains(dto.getTagName())) {
+                            return DataResult.failureMessage("该仓库已存在同名tag");
+                        }
                     }
                 }
             }
-
 
             // 查询模板
             ReleaseTemplateEntity templateEntity = releaseTemplateDao.selectOne(
@@ -277,6 +289,11 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 if (dto.getHaveReview() != null && dto.getHaveReview() == 2) {
                     reviewEntity.setReviewStatus(ReleaseStatus.IN_SIGNED.code);
                 }
+            }
+            // 设置pypi的仓库id
+            if (dto.getReleaseMethod().contains(ReleaseMethod.REPO_PYPI.code) && !CollectionUtils.isEmpty(
+                dto.getPypiRepoIds())) {
+                reviewEntity.setPypiRepoId(StringUtils.join(dto.getPypiRepoIds(), ","));
             }
 
             // 华为云obsendpoint保留创建时的初始数据
@@ -411,11 +428,11 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         for (ReleaseFieldDTO releaseFieldDTO : fieldsDTO) {
             List<ReleaseFieldItemsDTO> itemsDTO = releaseFieldDTO.getReleaseFieldItemsList();
             if (itemsDTO == null) {
-                return;
+                continue;
             }
             for (ReleaseFieldItemsDTO item : itemsDTO) {
                 if (!item.isEnableStatus()) {
-                    break;
+                    continue;
                 }
                 ReleaseFieldItemsReviewEntity releaseFieldItemsReviewEntity = new ReleaseFieldItemsReviewEntity();
                 releaseFieldItemsReviewEntity.setReviewId(reviewEntity.getId());
@@ -566,11 +583,51 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 reviewVo.setFieldItemList(fieldReviewDTOList);
             }
         }
-        reviewVo.setPypiRepositoryUrl(pypiRepositoryUrl);
+
+        // 查询发布中心仓数据列表
+        reviewVo.setCentralRepoInfoList(getPypiRepoList(reviewEntity));
+
+        // 查询已选中的中心仓id列表
+        reviewVo.setPypiRepoIds(getPypiRepoIds(reviewEntity));
 
         // 查询发布结果,主要为了展示发布后的数据
         reviewVo.setReleaseResultList(setReleaseResult(reviewEntity));
         return DataResult.successData(reviewVo);
+    }
+
+    private List<Integer> getPypiRepoIds(ReleaseReviewEntity reviewEntity) {
+        String pypiRepoId = reviewEntity.getPypiRepoId();
+        if (pypiRepoId == null) {
+            return Collections.emptyList();
+        }
+        String[] ids = pypiRepoId.split(",");
+        return Arrays.stream(ids).map(id -> {
+            if (id.chars().allMatch(Character::isDigit)) {
+                return Integer.parseInt(id);
+            } else {
+                return 0;
+            }
+        }).collect(Collectors.toList());
+    }
+
+    private List<ReleaseCentralRepoInfoVo> getPypiRepoList(ReleaseReviewEntity reviewEntity) {
+        // 根据projectId查询中心仓列表,然后根据review主表中id判断是否选中
+        LambdaQueryWrapper<ReleaseCentralRepoInfoEntity> queryWrapper
+            = new LambdaQueryWrapper<ReleaseCentralRepoInfoEntity>().eq(
+            ReleaseCentralRepoInfoEntity::getProjectId, reviewEntity.getProjectId());
+        if (reviewEntity.getReviewStatus() == null || reviewEntity.getReviewStatus() == ReleaseStatus.SAVE.code) {
+            // 新建状态只查询未删除的中心仓数据
+            queryWrapper.eq(ReleaseCentralRepoInfoEntity::getDelFlag, DelFlagEnum.NO);
+        }
+        List<ReleaseCentralRepoInfoEntity> releaseCentralRepoInfoEntities = releaseCentralRepoInfoDao.selectList(
+            queryWrapper);
+        ArrayList<ReleaseCentralRepoInfoVo> centralRepoInfoVos = new ArrayList<>();
+        for (ReleaseCentralRepoInfoEntity centralRepoInfoEntity : releaseCentralRepoInfoEntities) {
+            ReleaseCentralRepoInfoVo releaseCentralRepoInfoVo = ConvertUtils.sourceToTarget(centralRepoInfoEntity,
+                ReleaseCentralRepoInfoVo.class);
+            centralRepoInfoVos.add(releaseCentralRepoInfoVo);
+        }
+        return centralRepoInfoVos;
     }
 
     private List<ReleaseResultVo> setReleaseResult(ReleaseReviewEntity reviewEntity) {
@@ -594,7 +651,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 return result;
             }
             for (ReleaseResultEntity resultEntity : resultEntities) {
-                if (releaseMethods.add(resultEntity.getReleaseMethod())) {
+                if (releaseMethods.add(resultEntity.getReleaseMethod() + resultEntity.getSoftwareReleaseUrl())) {
                     ReleaseResultVo releaseResultVo =
                         ConvertUtils.sourceToTarget(resultEntity, ReleaseResultVo.class);
                     releaseResultVo.setReleaseStatusName(
