@@ -7,6 +7,7 @@ import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewVirusScanEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseSoftwareBuildDataEntity;
 import com.openlibing.platformrelease.business.enums.ExecuteStatusEnum;
+import com.openlibing.platformrelease.business.enums.SoftwareDownloadTypeEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseSoftwareBuildDataDao;
@@ -179,8 +180,13 @@ public class SafeScanServiceImpl implements SafeScanService {
                     // 防止超长存入数据库
                     cleanedScanDetails = StringUtil.truncateByBytesOfUTF8(cleanedScanDetails, 500);
 
-                    Integer releaseReviewVirusScanId = releaseReviewVirusScanVosMapOld.get(file.getName()) != null
-                        ? releaseReviewVirusScanVosMapOld.get(file.getName()).getId() : null;
+                    // 源码扫描情况下,病毒表存的是文件名称,将压缩后的名字进行转换,要考虑到压缩失败扫描的是文件目录名称
+                    String virusScaName = file.getName();
+                    if (Objects.equals(reviewEntity.getSoftwareDownloadType(), SoftwareDownloadTypeEnum.TWO.getCode())) {
+                        virusScaName = FileUtil.getFileNameWithoutExtFromFileName(file.getName());
+                    }
+                    Integer releaseReviewVirusScanId = releaseReviewVirusScanVosMapOld.get(virusScaName) != null
+                        ? releaseReviewVirusScanVosMapOld.get(virusScaName).getId() : null;
 
                     releaseReviewVirusScanDao.update(new LambdaUpdateWrapper<ReleaseReviewVirusScanEntity>()
                         .eq(ReleaseReviewVirusScanEntity::getId, releaseReviewVirusScanId)
