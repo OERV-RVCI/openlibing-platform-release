@@ -325,9 +325,7 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
             // 如果是提交评审，则需要给评审人发邮件通知
             if (ReleaseStatus.IN_REVIEW.value.equals(dto.getOperation())) {
-                CompletableFuture.runAsync(() -> {
-                    sendEmailToReviewer(reviewId);
-                });
+                sendEmailToReviewer(reviewId);
             }
             return DataResult.successData(reviewEntity.getId());
         } catch (Exception e) {
@@ -763,50 +761,57 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         // 获取评审单信息
         ReleaseReviewEntity reviewEntity = releaseReviewDao.selectById(reviewId);
         if (reviewEntity == null) {
+            log.info("----- send email:review info is empty -----");
             return;
         }
         // 获取评审人信息
         List<ReleaseFieldItemsReviewEntity> fieldItemsReviewEntityList = releaseFieldItemReviewDao.selectList(
             new LambdaQueryWrapper<ReleaseFieldItemsReviewEntity>().eq(ReleaseFieldItemsReviewEntity::getDelFlag,
-                DelFlagEnum.NO.getCode()).eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewEntity.getId()));
+                DelFlagEnum.NO.getCode()).eq(ReleaseFieldItemsReviewEntity::getReviewId, reviewId));
         if (CollectionUtils.isEmpty(fieldItemsReviewEntityList)) {
+            log.info("----- send email: review items is empty -----");
             return;
         }
-        // 获取评审人邮箱信息
-        List<String> reviewerIds = fieldItemsReviewEntityList.stream()
-            .map(ReleaseFieldItemsReviewEntity::getReviewerId)
-            .distinct()
-            .collect(Collectors.toList());
-        if (CollectionUtils.isEmpty(reviewerIds)) {
-            return;
-        }
-        List<OpenLiBingUserInfoEntity> openLiBingUserInfoEntities = userBasicInfoDao.queryByIds(reviewerIds);
-        if (CollectionUtils.isEmpty(openLiBingUserInfoEntities)) {
-            return;
-        }
-        List<String> reviewerEmails = openLiBingUserInfoEntities.stream()
-            .filter(item -> StringUtils.isNotBlank(item.getUserEmail()))
-            .map(OpenLiBingUserInfoEntity::getUserEmail)   // no second stream()
-            .distinct()
-            .collect(Collectors.toList());
-        if (CollectionUtils.isEmpty(reviewerEmails)) {
-            return;
-        }
-        // 拼接邮件内容
-        String emailContent = getEmailContent(reviewEntity);
-        try {
-            // 组装邮件验证码信息并发送
-            EmailBO emailBO = commonService.getEmailAccount();
-            emailBO.setRecipientTo(reviewerEmails); // 设置主送人信息为用户提供的邮箱地址
-            emailBO.setTitle("openLiBing-发布评审");
-            // 设置邮件内容，包括登录账号、平台信息和验证码，通过html格式化
-            emailBO.setContent(emailContent);
-            emailBO.setSendDate(new Date()); // 设置发送日期为当前日期
-            EmailUtil.sendEmail(emailBO); // 调用邮件工具类发送邮件
-        } catch (Exception e) {
-            // 记录异常日志
-            log.error("Failed to send email:{}", e.getMessage());
-        }
+        CompletableFuture.runAsync(() -> {
+            // 获取评审人邮箱信息
+            List<String> reviewerIds = fieldItemsReviewEntityList.stream()
+                .map(ReleaseFieldItemsReviewEntity::getReviewerId)
+                .distinct()
+                .collect(Collectors.toList());
+            if (CollectionUtils.isEmpty(reviewerIds)) {
+                log.info("----- send email: reviewer ids is empty -----");
+                return;
+            }
+            List<OpenLiBingUserInfoEntity> openLiBingUserInfoEntities = userBasicInfoDao.queryByIds(reviewerIds);
+            if (CollectionUtils.isEmpty(openLiBingUserInfoEntities)) {
+                log.info("----- send email: reviewer is empty -----");
+                return;
+            }
+            List<String> reviewerEmails = openLiBingUserInfoEntities.stream()
+                .filter(item -> StringUtils.isNotBlank(item.getUserEmail()))
+                .map(OpenLiBingUserInfoEntity::getUserEmail)   // no second stream()
+                .distinct()
+                .collect(Collectors.toList());
+            if (CollectionUtils.isEmpty(reviewerEmails)) {
+                log.info("----- send email: reviewer email is empty -----");
+                return;
+            }
+            // 拼接邮件内容
+            String emailContent = getEmailContent(reviewEntity);
+            try {
+                // 组装邮件验证码信息并发送
+                EmailBO emailBO = commonService.getEmailAccount();
+                emailBO.setRecipientTo(reviewerEmails); // 设置主送人信息为用户提供的邮箱地址
+                emailBO.setTitle("openLiBing-发布评审");
+                // 设置邮件内容，包括登录账号、平台信息和验证码，通过html格式化
+                emailBO.setContent(emailContent);
+                emailBO.setSendDate(new Date()); // 设置发送日期为当前日期
+                EmailUtil.sendEmail(emailBO); // 调用邮件工具类发送邮件
+            } catch (Exception e) {
+                // 记录异常日志
+                log.error("Failed to send email:{}", e.getMessage());
+            }
+        });
     }
 
     /**
