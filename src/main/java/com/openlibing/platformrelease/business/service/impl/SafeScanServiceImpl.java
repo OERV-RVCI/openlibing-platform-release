@@ -153,6 +153,7 @@ public class SafeScanServiceImpl implements SafeScanService {
                 List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
 
                 if (CollectionUtils.isEmpty(downloadUrlList)) {
+                    log.error("{}软件列表下载为空", reviewEntity.getId());
                     throw new BusinessException("没有可扫描的文件", 400);
                 }
                 Map<String, ReleaseReviewVirusScanVo> releaseReviewVirusScanVosMapOld = releaseReviewVirusScanDao
