@@ -52,4 +52,30 @@
             <dropColumn tableName="release_review_virus_scan" columnName="sha256_sum"/>
         </rollback>
     </changeSet>
+
+    <changeSet id="20251224_add_column_005" author="lidebin">
+        <!-- 前置条件：表存在且字段不存在 -->
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="release_review_virus_scan"/>
+            <not>
+                <columnExists tableName="release_review_virus_scan" columnName="content_length"/>
+                <columnExists tableName="release_review_virus_scan" columnName="last_modified"/>
+            </not>
+        </preConditions>
+
+        <addColumn tableName="release_review_virus_scan">
+            <column name="content_length" type="BIGINT" defaultValue="0" remarks="软件包大小">
+                <constraints nullable="true"/>
+            </column>
+            <column name="last_modified" type="VARCHAR(512)" remarks="文件最后修改时间">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+
+        <!-- 回滚：删除新增的字段 -->
+        <rollback>
+            <dropColumn tableName="release_review_virus_scan" columnName="content_length"/>
+            <dropColumn tableName="release_review_virus_scan" columnName="last_modified"/>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!-- 修改 -->
+    <changeSet id="20251224_modify_column_001" author="lidebin">
+        <!-- 前置条件：表存在且字段不存在 -->
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="release_template"/>
+            <and>
+                <columnExists tableName="release_template" columnName="release_method"/>
+            </and>
+        </preConditions>
+
+        <modifyDataType tableName="release_template" columnName="release_method" newDataType="VARCHAR(255)" />
+
+
+        <!-- 回滚：修改回编辑的字段 -->
+        <rollback>
+            <modifyDataType tableName="release_template" columnName="release_method" newDataType="TINYINT(1)" />
+        </rollback>
+    </changeSet>
+
+    <changeSet id="20251224_add_column_002" author="lidebin">
+        <!-- 前置条件：表存在且字段不存在 -->
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="release_template"/>
+            <not>
+                <columnExists tableName="release_template" columnName="repo_id"/>
+                <columnExists tableName="release_template" columnName="repo_url"/>
+            </not>
+        </preConditions>
+
+        <addColumn tableName="release_template">
+            <column name="repo_id" type="INT(32)" remarks="repoId">
+                <constraints nullable="true"/>
+            </column>
+            <column name="repo_url" type="VARCHAR(512)" remarks="repoUrl">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+
+        <!-- 回滚：删除新增的字段 -->
+        <rollback>
+            <dropColumn tableName="release_template" columnName="release_template"/>
+            <dropColumn tableName="release_template" columnName="repo_url"/>
+        </rollback>
+    </changeSet>
+
+
+
+</databaseChangeLog>

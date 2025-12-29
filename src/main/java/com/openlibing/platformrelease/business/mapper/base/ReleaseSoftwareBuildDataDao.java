@@ -12,6 +12,11 @@ import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 
+/**
+ * 构建json文件信息
+ *
+ * @since 2025-12-16
+ */
 @Mapper
 public interface ReleaseSoftwareBuildDataDao extends BaseMapper<ReleaseSoftwareBuildDataEntity> {
     /**

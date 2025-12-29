@@ -2,7 +2,8 @@ package com.openlibing.platformrelease.business.dto.base;
 
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldDTO;
 import com.openlibing.platformrelease.business.validatedGroup.CommonGroups;
-import jakarta.validation.constraints.NotEmpty;
+import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
+
 import lombok.Data;
 
 import jakarta.validation.constraints.NotBlank;
@@ -62,12 +63,53 @@ public class ReleaseReviewDTO implements Serializable {
     @NotBlank(message = "产品版本不能为空", groups = {CommonGroups.submitReleaseReview.class})
     private String productVersion;
 
-    @NotEmpty(message = "发布软件包不能为空", groups = {CommonGroups.submitReleaseReview.class})
     private List<String> softwareUrls;
 
     private String obsBucketName;
 
     private String obsEndpoint;
 
-    private Integer releaseMethod;
+    private String releaseMethod;
+
+    /**
+     * tag描述
+     */
+    private String tagMessage;
+
+    /**
+     * 0-分支，1-commitId
+     */
+    private Integer tagSource;
+
+    /**
+     * 分支或commitid信息
+     */
+    private String tagSourceData;
+
+    /**
+     * 软件包下载途径（1：制品包，2：源码包）
+     */
+    private Integer softwareDownloadType;
+
+    /**
+     * tag名称
+     */
+    private String tagName;
+
+    /**
+     * 病毒扫描包信息列表
+     */
+    private List<ReleaseReviewVirusScanVo> scanVirusScanVoList;
+
+    /**
+     * 发布名称
+     */
+    private String releaseName;
+
+    /**
+     * 发布描述
+     */
+    private String releaseDescription;
+
+
 }

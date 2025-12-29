@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!-- 创建发布结果表：release_result -->
+    <changeSet id="20251224_add_release_result" author="wangxing">
+        <!-- 前置条件：表不存在才执行 -->
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="release_result"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="release_result" remarks="发布结果表">
+            <column name="id" type="INT(32)" autoIncrement="true" remarks="主键Id">
+                <constraints primaryKey="true" primaryKeyName="pk_release_result"/>
+            </column>
+            <column name="review_id" type="INT(32)" remarks="评审单ID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="release_method" type="VARCHAR(256)" remarks="发布类型"/>
+            <column name="release_status" type="TINYINT(1)" remarks="发布状态(2:发布失败, 3:发布成功)"/>
+            <column name="software_release_url" type="VARCHAR(512)" remarks="软件包发布链接"/>
+            <column name="release_failed_message" type="VARCHAR(512)" remarks="发布失败信息"/>
+        </createTable>
+
+        <!-- 回滚：删除表 -->
+        <rollback>
+            <dropTable tableName="release_result" cascadeConstraints="true"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

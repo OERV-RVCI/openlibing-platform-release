@@ -24,6 +24,7 @@ import lombok.SneakyThrows;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,6 +32,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -59,39 +61,40 @@ public class ReleaseSoftwareBuildDataServiceImpl implements ReleaseSoftwareBuild
     /**
      * 刷新当前评审单的构建数据
      *
-     * @param reviewId 评审单ID
-     * @return DataResult
+     * @param reviewEntity
+     * @param list
      */
     @SneakyThrows
     @Override
-    public void refreshReleaseSoftwareBuildData(Integer reviewId) {
-        if (Objects.isNull(reviewId)) {
-            throw new BusinessException("评审单ID不能为空", 400);
-        }
+    public void refreshReleaseSoftwareBuildData(ReleaseReviewEntity reviewEntity, List<ReleaseReviewVirusScanVo> list) {
+        logger.info("开始获取构建包构建信息");
         // 查询发布评审单
-        ReleaseReviewEntity reviewEntity = releaseReviewDao.selectById(reviewId);
         if (Objects.isNull(reviewEntity)) {
             throw new BusinessException("未查询到发布评审单信息", 400);
         }
+        Integer reviewId = reviewEntity.getId();
         // 软件包下载途径非华为云OBS
         if (Objects.isNull(reviewEntity.getSoftwareDownloadType())) {
+            logger.info("非制品包，不处理");
             return;
         }
         // 1-华为云OBS
         if (!NumberConstant.INTEGER_ONE.equals(reviewEntity.getSoftwareDownloadType())) {
+            logger.info("非华为OBS不处理");
             return;
         }
         // 发布方式非代码仓发行版或pypi仓库
-        if (Objects.isNull(reviewEntity.getReleaseMethod())) {
+        if (StringUtils.isBlank(reviewEntity.getReleaseMethod())) {
+            logger.info("发布方式不存在，不处理");
             return;
         }
         // 2-代码仓发行版  3-pypi仓库
-        if (!NumberConstant.INTEGER_TWO.equals(reviewEntity.getReleaseMethod())
-            && !NumberConstant.INTEGER_THREE.equals(reviewEntity.getReleaseMethod())) {
+        List<String> releaseMethods = Arrays.asList(reviewEntity.getReleaseMethod().split(","));
+        if (!releaseMethods.contains("2") && !releaseMethods.contains("3")) {
+            logger.info("发布方式非代码仓发行版或pypi仓库，不处理");
             return;
         }
         // 查询发布评审病毒扫描详情表
-        List<ReleaseReviewVirusScanVo> list = releaseReviewVirusScanDao.querySoftwareListByReviewId(reviewId);
         if (CollectionUtils.isEmpty(list)) {
             throw new BusinessException("未查询到发布评审病毒扫描详情信息", 400);
         }
@@ -110,6 +113,7 @@ public class ReleaseSoftwareBuildDataServiceImpl implements ReleaseSoftwareBuild
         // 解析构建json文件内容
         List<ReleaseSoftwareBuildDataEntity> releaseSoftwareBuildDataEntities = getJsonFileContent(list, accessKey,
             securityKey, endpoint, bucketName);
+        logger.info("构建包构建信息获取成功：{}", CollectionUtils.isEmpty(releaseSoftwareBuildDataEntities));
         // 如果有旧数据，就先删除
         long count = releaseSoftwareBuildDataDao.countByReviewId(reviewId);
         if (count > 0) {
@@ -150,11 +154,13 @@ public class ReleaseSoftwareBuildDataServiceImpl implements ReleaseSoftwareBuild
                 String fileName = reviewVirusScanVo.getFileName();
                 String filePath = reviewVirusScanVo.getFilePath();
                 String jsonFilePath = filePath + ".json";
+                logger.info("json file {} start download ", jsonFilePath);
                 try (InputStream input = obsClient.getObject(bucketName, jsonFilePath).getObjectContent()) {
                     ObjectMapper objectMapper = new ObjectMapper();
                     Map<String, Object> raw = objectMapper.readValue(input,
                         new TypeReference<Map<String, Object>>() { });
                     if (MapUtils.isEmpty(raw)) {
+                        logger.warn("file {} json is null", jsonFilePath);
                         continue;
                     }
                     // 解析json文件

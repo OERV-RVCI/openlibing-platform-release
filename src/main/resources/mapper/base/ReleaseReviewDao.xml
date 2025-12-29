@@ -23,7 +23,9 @@
         obs_bucket_name,
         auto_review,
         creator_name,
-        create_time
+        create_time,
+        repo_id,
+        repo_url
         from release_template
         where del_flag = 0 and project_id = #{projectId}
         <if test="query !=null and query.groupId !=null and query.groupId.trim() !=''">
@@ -102,6 +104,10 @@
         </if>
         <if test="query != null and query.templateId != null">
             and template_id = #{query.templateId}
+        </if>
+        <if test="query != null and query.userId != null">
+            and (creator_id = #{query.userId} or id in
+            (select distinct review_id from release_field_items_review where del_flag = 0 and reviewer_id = #{query.userId}))
         </if>
 
         order by create_time desc

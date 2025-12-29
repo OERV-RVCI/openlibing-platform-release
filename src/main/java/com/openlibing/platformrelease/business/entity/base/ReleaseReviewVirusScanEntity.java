@@ -48,4 +48,15 @@ public class ReleaseReviewVirusScanEntity extends BaseEntity {
      */
     private String sha256Sum;
 
+    /**
+     * 文件大小
+     */
+    private Long contentLength;
+
+
+    /**
+     * 文件最后修改时间
+     */
+    private String lastModified;
+
 }

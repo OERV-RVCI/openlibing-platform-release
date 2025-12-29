@@ -6,7 +6,8 @@ package com.openlibing.platformrelease.business.enums;
  */
 public enum SoftwareDownloadTypeEnum {
 
-    ONE(1,"华为云OBS");
+    ONE(1,"华为云OBS"),
+    TWO(2,"社区源码TAG");
 
     SoftwareDownloadTypeEnum(Integer code, String name) {
         this.code = code;

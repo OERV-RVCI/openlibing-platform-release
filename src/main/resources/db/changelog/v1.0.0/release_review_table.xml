@@ -32,4 +32,61 @@
         </rollback>
     </changeSet>
 
+    <changeSet id="20251224_add_column_002" author="lidebin">
+        <!-- 前置条件：表存在且字段不存在 -->
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="release_review"/>
+            <not>
+                <columnExists tableName="release_review" columnName="tag_message"/>
+                <columnExists tableName="release_review" columnName="tag_source"/>
+                <columnExists tableName="release_review" columnName="tag_source_data"/>
+                <columnExists tableName="release_review" columnName="release_tag_status"/>
+            </not>
+        </preConditions>
+
+        <addColumn tableName="release_review">
+            <column name="tag_message" type="VARCHAR(512)" remarks="tag描述">
+                <constraints nullable="true"/>
+            </column>
+            <column name="tag_source" type="TINYINT" remarks="tag数据源">
+                <constraints nullable="true"/>
+            </column>
+            <column name="tag_source_data" type="VARCHAR(255)" remarks="tag数据值">
+                <constraints nullable="true"/>
+            </column>
+            <column name="release_tag_status" type="TINYINT" remarks="tag执行状态">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+
+        <!-- 回滚：删除新增的字段 -->
+        <rollback>
+            <dropColumn tableName="release_review" columnName="tag_message"/>
+            <dropColumn tableName="release_review" columnName="tag_source"/>
+            <dropColumn tableName="release_review" columnName="tag_source_data"/>
+            <dropColumn tableName="release_review" columnName="release_tag_status"/>
+        </rollback>
+    </changeSet>
+
+
+
+    <changeSet id="20251224_modify_column_003" author="lidebin">
+        <!-- 前置条件：表存在且字段不存在 -->
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="release_review"/>
+            <and>
+                <columnExists tableName="release_review" columnName="release_method"/>
+            </and>
+        </preConditions>
+
+        <modifyDataType tableName="release_review" columnName="release_method" newDataType="VARCHAR(255)" />
+
+
+        <!-- 回滚：修改回编辑的字段 -->
+        <rollback>
+            <modifyDataType tableName="release_review" columnName="release_method" newDataType="TINYINT(1)" />
+        </rollback>
+    </changeSet>
+
+
 </databaseChangeLog>

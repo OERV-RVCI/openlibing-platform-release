@@ -26,6 +26,7 @@ import com.openlibing.platformrelease.business.vo.config.ReleaseFieldItemsVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseFieldVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
 import com.openlibing.platformrelease.business.vo.config.UserVo;
+import com.openlibing.platformrelease.common.constants.NumberConstant;
 import com.openlibing.platformrelease.common.page.PageData;
 import com.openlibing.platformrelease.common.utils.ConvertUtils;
 
@@ -133,6 +134,15 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
             }
             // 转换并加密敏感数据
             ReleaseTemplateEntity templateEntity = convertAndEncryptTemplate(dto);
+
+            // 查询仓库信息
+            RepoVo repoVo = releaseTemplateDao.queryRepoById(dto.getRepoId());
+            // 验证仓库是否在该项目下
+            if (repoVo == null || !projectId.equals(repoVo.getProjectId())) {
+                return DataResult.failureMessage("仓库不在该项目下");
+            }
+            templateEntity.setRepoId(dto.getRepoId());
+            templateEntity.setRepoUrl(repoVo.getRepoUrl());
             templateEntity.setProjectId(projectId);
             templateEntity.setCreatorId(userId);
             templateEntity.setCreatorName(releaseReviewDao.queryUserName(userId));
@@ -258,8 +268,9 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
         }
 
         // 2.验证软件包下载方式
-        if (dto.getSoftwareDownloadType() == null || StringUtils.isBlank(dto.getObsBucketName())) {
-            return DataResult.failureMessage("请填写软件包下载途径配置");
+        if (NumberConstant.INTEGER_ONE.equals(dto.getSoftwareDownloadType())
+            && StringUtils.isBlank(dto.getObsBucketName())) {
+            return DataResult.failureMessage("请填写obs桶名称");
         }
 
         // 3.验证线上评审
@@ -304,7 +315,7 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
                 return DataResult.failureMessage("分组不存在");
             }
         }
-        if (Integer.valueOf(1).equals(dto.getReleaseMethod()) && StringUtils.isBlank(dto.getPipelineId())) {
+        if (dto.getReleaseMethod().contains("1") && StringUtils.isBlank(dto.getPipelineId())) {
             return DataResult.failureMessage("请填写流水线ID");
         }
         return null; // 验证通过
