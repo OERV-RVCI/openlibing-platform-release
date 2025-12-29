@@ -5,7 +5,6 @@
 
 package com.openlibing.platformrelease.common.constants;
 
-
 /**
  * 全局常量
  *

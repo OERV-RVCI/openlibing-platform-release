@@ -207,7 +207,8 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                 }
             }
 
-            String localFolder = GlobalConstant.LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
+            String localFolder = GlobalConstant.LOCAL_FOLDER
+                + projectId + File.separator + reviewEntity.getProductName()
                 + File.separator + reviewEntity.getProductVersion();
             List<String> downloadPathList = downloadReleaseSoftware(projectId, reviewEntity, localFolder);
 
