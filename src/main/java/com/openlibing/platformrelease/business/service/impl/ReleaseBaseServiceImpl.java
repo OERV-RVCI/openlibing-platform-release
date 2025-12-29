@@ -85,10 +85,6 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
     @Value("${obs.endpoint}")
     private String obsEndPoint;
 
-    // PyPI仓库URL
-    @Value("${release.pypi.repository.url}")
-    public String pypiRepositoryUrl;
-
     @Resource
     private ReleaseReviewDao releaseReviewDao;// 发布评审单
     @Resource
