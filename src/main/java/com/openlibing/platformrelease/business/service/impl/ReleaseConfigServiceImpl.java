@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.huaweicloud.sdk.codeartspipeline.v2.model.Artifact;
 import com.openlibing.common.pojo.response.DataResult;
 import com.openlibing.common.security.security.SecurityUtil;
 import com.openlibing.platformrelease.business.dto.config.ReleaseCentralRepoInfoDTO;
@@ -12,7 +11,6 @@ import com.openlibing.platformrelease.business.dto.config.ReleaseFieldDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldItemsDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseGroupDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseTemplateConfigDTO;
-import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.config.*;
 import com.openlibing.platformrelease.business.enums.DelFlagEnum;
 import com.openlibing.platformrelease.business.enums.YesOrNoEnum;
@@ -90,7 +88,7 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     private ReleaseFieldItemsReviewDao releaseFieldItemReviewDao;// 评审单评审项表
 
     @Resource
-    private ReleaseCentralRepoInfoDao releaseCentralRepoInfoDao;// 发布中心仓信息表
+    private ReleaseCentralRepoInfoDao releaseCentralRepoInfoDao; // 发布中心仓信息表
 
     @Autowired
     private ReleaseBaseServiceImpl releaseBaseServiceImpl;

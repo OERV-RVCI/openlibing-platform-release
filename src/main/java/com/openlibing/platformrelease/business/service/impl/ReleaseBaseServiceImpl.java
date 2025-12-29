@@ -291,7 +291,8 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                 }
             }
             // 设置pypi的仓库id
-            if (dto.getReleaseMethod().contains(ReleaseMethod.REPO_PYPI.code) && !CollectionUtils.isEmpty(dto.getPypiRepoIds())) {
+            if (dto.getReleaseMethod().contains(ReleaseMethod.REPO_PYPI.code) && !CollectionUtils.isEmpty(
+                dto.getPypiRepoIds())) {
                 reviewEntity.setPypiRepoId(StringUtils.join(dto.getPypiRepoIds(), ","));
             }
 
@@ -613,13 +614,15 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
 
     private List<ReleaseCentralRepoInfoVo> getPypiRepoList(ReleaseReviewEntity reviewEntity) {
         // 根据projectId查询中心仓列表,然后根据review主表中id判断是否选中
-        LambdaQueryWrapper<ReleaseCentralRepoInfoEntity> queryWrapper = new LambdaQueryWrapper<ReleaseCentralRepoInfoEntity>().eq(
+        LambdaQueryWrapper<ReleaseCentralRepoInfoEntity> queryWrapper
+            = new LambdaQueryWrapper<ReleaseCentralRepoInfoEntity>().eq(
             ReleaseCentralRepoInfoEntity::getProjectId, reviewEntity.getProjectId());
         if (reviewEntity.getReviewStatus() == null || reviewEntity.getReviewStatus() == ReleaseStatus.SAVE.code) {
             // 新建状态只查询未删除的中心仓数据
             queryWrapper.eq(ReleaseCentralRepoInfoEntity::getDelFlag, DelFlagEnum.NO);
         }
-        List<ReleaseCentralRepoInfoEntity> releaseCentralRepoInfoEntities = releaseCentralRepoInfoDao.selectList(queryWrapper);
+        List<ReleaseCentralRepoInfoEntity> releaseCentralRepoInfoEntities = releaseCentralRepoInfoDao.selectList(
+            queryWrapper);
         ArrayList<ReleaseCentralRepoInfoVo> centralRepoInfoVos = new ArrayList<>();
         for (ReleaseCentralRepoInfoEntity centralRepoInfoEntity : releaseCentralRepoInfoEntities) {
             ReleaseCentralRepoInfoVo releaseCentralRepoInfoVo = ConvertUtils.sourceToTarget(centralRepoInfoEntity,

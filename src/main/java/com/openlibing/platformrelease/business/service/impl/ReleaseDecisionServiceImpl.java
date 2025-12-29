@@ -265,7 +265,8 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
             pypiInfo.setPassword(centralRepoInfoEntity.getPassword());
             pypiInfo.setPypiRepositoryUrl(centralRepoInfoEntity.getRepoUrl());
             try {
-                List<PyPiUploadServiceImpl.UploadResult> uploadResultList = pyPiUploadService.upload(downloadPathList, pypiInfo);
+                List<PyPiUploadServiceImpl.UploadResult> uploadResultList = pyPiUploadService.upload(downloadPathList,
+                    pypiInfo);
                 boolean isSuccess = true;
                 StringBuilder errorMsg = new StringBuilder();
                 for (PyPiUploadServiceImpl.UploadResult uploadResult : uploadResultList) {

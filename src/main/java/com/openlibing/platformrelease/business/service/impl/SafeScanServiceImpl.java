@@ -182,7 +182,8 @@ public class SafeScanServiceImpl implements SafeScanService {
 
                     // 源码扫描情况下,病毒表存的是文件名称,将压缩后的名字进行转换,要考虑到压缩失败扫描的是文件目录名称
                     String virusScaName = file.getName();
-                    if (Objects.equals(reviewEntity.getSoftwareDownloadType(), SoftwareDownloadTypeEnum.TWO.getCode())) {
+                    if (Objects.equals(reviewEntity.getSoftwareDownloadType(),
+                        SoftwareDownloadTypeEnum.TWO.getCode())) {
                         virusScaName = FileUtil.getFileNameWithoutExtFromFileName(file.getName());
                     }
                     Integer releaseReviewVirusScanId = releaseReviewVirusScanVosMapOld.get(virusScaName) != null

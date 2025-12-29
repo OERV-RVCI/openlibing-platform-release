@@ -5,7 +5,6 @@
 
 package com.openlibing.platformrelease.common.constants;
 
-import java.util.Locale;
 
 /**
  * 全局常量

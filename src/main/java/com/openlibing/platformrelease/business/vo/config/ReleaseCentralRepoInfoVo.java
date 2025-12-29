@@ -23,7 +23,7 @@ import java.time.LocalDateTime;
 @Data
 public class ReleaseCentralRepoInfoVo implements Serializable {
 
-     /**
+    /**
      * 主键ID
      */
     private Integer id;
@@ -38,10 +38,10 @@ public class ReleaseCentralRepoInfoVo implements Serializable {
      */
     private Integer repoType;
 
-     /**
+    /**
      * 仓库名称
      */
-     private String repoName;
+    private String repoName;
 
     /**
      * 仓库地址
@@ -57,23 +57,28 @@ public class ReleaseCentralRepoInfoVo implements Serializable {
      * 创建人ID
      */
     private String creatorId;
+
     /**
      * 创建人名称
      */
     private String creatorName;
+
     /**
      * 更新人ID
      */
     private String updaterId;
+
     /**
      * 更新人名称
      */
     private String updaterName;
+
     /**
      * 创建时间
      */
     @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createTime;
+
     /**
      * 更新时间
      */
