@@ -430,11 +430,11 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         for (ReleaseFieldDTO releaseFieldDTO : fieldsDTO) {
             List<ReleaseFieldItemsDTO> itemsDTO = releaseFieldDTO.getReleaseFieldItemsList();
             if (itemsDTO == null) {
-                return;
+                continue;
             }
             for (ReleaseFieldItemsDTO item : itemsDTO) {
                 if (!item.isEnableStatus()) {
-                    break;
+                    continue;
                 }
                 ReleaseFieldItemsReviewEntity releaseFieldItemsReviewEntity = new ReleaseFieldItemsReviewEntity();
                 releaseFieldItemsReviewEntity.setReviewId(reviewEntity.getId());
