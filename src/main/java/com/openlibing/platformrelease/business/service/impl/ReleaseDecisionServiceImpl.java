@@ -251,7 +251,6 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                 ReleaseMethod.REPO_PYPI.code, "", "下载校验异常");
             return false;
         }
-        // todo 根据projectId查询多个pypi仓库地址
         if (reviewEntity.getPypiRepoId() == null) {
             this.insertReleaseResult(reviewEntity.getId(), ReleaseStatus.RELEASE_FAILED.code,
                 ReleaseMethod.REPO_PYPI.code, "", "未选择Pypi发布仓库");
@@ -275,8 +274,11 @@ public class ReleaseDecisionServiceImpl implements ReleaseDecisionService {
                         isSuccess = false;
                         errorMsg.append(uploadResult.getFileName())
                             .append(":")
-                            .append(uploadResult.getError())
-                            .append("\n");
+                            .append(uploadResult.getError());
+                        if (StringUtils.isBlank(uploadResult.getError())) {
+                            errorMsg.append(uploadResult.getOutput())
+                                .append("\n");
+                        }
                     }
                 }
                 if(!isSuccess) {
