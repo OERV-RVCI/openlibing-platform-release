@@ -213,6 +213,10 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
                     return DataResult.failureMessage("必要参数不能为空");
                 }
             } else {
+                if (StringUtils.isBlank(dto.getReleaseMethod())) {
+                    return DataResult.failureMessage("请选择发布方式");
+                }
+
                 if (ReleaseStatus.IN_REVIEW.value.equals(dto.getOperation())) {
                     if (CollectionUtils.isEmpty(softwarePackageList)) {
                         return DataResult.failureMessage("请选择制品包");

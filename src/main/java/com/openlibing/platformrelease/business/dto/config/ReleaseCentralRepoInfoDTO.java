@@ -38,13 +38,13 @@ public class ReleaseCentralRepoInfoDTO implements Serializable {
     /**
      * 仓库类型(1-PYPI仓库，2-RUN仓库)
      */
-    @NotNull(message = "ID不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
+    @NotNull(message = "仓库类型不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
     private Integer repoType;
 
     /**
      * 仓库名称
      */
-    @NotNull(message = "ID不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
+    @NotNull(message = "仓库名称不能为空", groups = {CommonGroups.addData.class, CommonGroups.updateData.class})
     private String repoName;
 
     /**
@@ -62,7 +62,7 @@ public class ReleaseCentralRepoInfoDTO implements Serializable {
     /**
      * 仓库密码
      */
-    @NotBlank(message = "仓库用户名称不能为空", groups = {CommonGroups.addData.class})
+    @NotBlank(message = "仓库密码不能为空", groups = {CommonGroups.addData.class})
     private String password;
 
 }

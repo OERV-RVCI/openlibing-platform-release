@@ -902,7 +902,7 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     public DataResult<List<ReleaseCentralRepoInfoVo>> queryCentralRepoInfoList(String userId, String projectId) {
         Boolean hasPermissions = releaseReviewDao.queryHasPermissions(userId, projectId, "project_manager");
         if (!hasPermissions) {
-            return DataResult.failureMessage("No permission");
+            return DataResult.userNotAuthorized("No permission");
         }
 
         List<ReleaseCentralRepoInfoVo> releaseCentralRepoInfoVos
@@ -925,21 +925,48 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     public DataResult<Integer> addCentralRepoInfo(String userId, String projectId, ReleaseCentralRepoInfoDTO dto) {
         Boolean hasPermissions = releaseReviewDao.queryHasPermissions(userId, projectId, "project_manager");
         if (!hasPermissions) {
-            return DataResult.failureMessage("No permission");
+            return DataResult.userNotAuthorized("No permission");
         }
 
-        List<ReleaseCentralRepoInfoEntity> releaseCentralRepoInfoEntitis = releaseCentralRepoInfoDao.selectList(
-            new LambdaQueryWrapper<ReleaseCentralRepoInfoEntity>().eq(ReleaseCentralRepoInfoEntity::getDelFlag,
-                DelFlagEnum.NO.getCode()).eq(ReleaseCentralRepoInfoEntity::getProjectId, projectId));
-        if (CollectionUtils.isNotEmpty(releaseCentralRepoInfoEntitis)) {
-            Map<String, String> existingMap = releaseCentralRepoInfoEntitis.stream()
-                .collect(Collectors.toMap(ReleaseCentralRepoInfoEntity::getRepoName,
-                    ReleaseCentralRepoInfoEntity::getRepoUrl));
+        String newRepoName = dto.getRepoName();
+        String newRepoUrl = dto.getRepoUrl();
 
-            if (existingMap.containsKey(dto.getRepoName())) {
-                String errorMessage = String.format("仓库名:%s,已绑定在仓库%s：链接", dto.getRepoName(),
-                    existingMap.get(dto.getRepoName()));
-                return DataResult.failureMessage(errorMessage);
+        List<ReleaseCentralRepoInfoEntity> duplicateRepos = releaseCentralRepoInfoDao.selectList(
+            new LambdaQueryWrapper<ReleaseCentralRepoInfoEntity>()
+                .eq(ReleaseCentralRepoInfoEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                .eq(ReleaseCentralRepoInfoEntity::getProjectId, projectId)
+                .and(wrapper -> wrapper
+                    .eq(ReleaseCentralRepoInfoEntity::getRepoName, newRepoName)
+                    .or()
+                    .eq(ReleaseCentralRepoInfoEntity::getRepoUrl, newRepoUrl)
+                )
+        );
+
+        if (CollectionUtils.isNotEmpty(duplicateRepos)) {
+            // 检查仓库名重复
+            Optional<ReleaseCentralRepoInfoEntity> nameDuplicate = duplicateRepos.stream()
+                .filter(repo -> newRepoName.equals(repo.getRepoName()))
+                .findFirst();  // 使用第一条匹配的记录
+
+            if (nameDuplicate.isPresent()) {
+                ReleaseCentralRepoInfoEntity duplicateRepo = nameDuplicate.get();
+                return DataResult.paramError(
+                    String.format("仓库名【%s】已存在，对应的仓库链接为【%s】",
+                        newRepoName, duplicateRepo.getRepoUrl())
+                );
+            }
+
+            // 检查仓库链接重复
+            Optional<ReleaseCentralRepoInfoEntity> urlDuplicate = duplicateRepos.stream()
+                .filter(repo -> newRepoUrl.equals(repo.getRepoUrl()))
+                .findFirst();  // 使用第一条匹配的记录
+
+            if (urlDuplicate.isPresent()) {
+                ReleaseCentralRepoInfoEntity duplicateRepo = urlDuplicate.get();
+                return DataResult.paramError(
+                    String.format("仓库链接【%s】已存在，对应的仓库名为【%s】",
+                        newRepoUrl, duplicateRepo.getRepoName())
+                );
             }
         }
         ReleaseCentralRepoInfoEntity releaseCentralRepoInfoEntity = ConvertUtils.sourceToTarget(dto,
@@ -970,7 +997,7 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     public DataResult<Integer> deleteCentralRepoInfo(String userId, String projectId, List<Integer> idList) {
         Boolean hasPermissions = releaseReviewDao.queryHasPermissions(userId, projectId, "project_manager");
         if (!hasPermissions) {
-            return DataResult.failureMessage("No permission");
+            return DataResult.userNotAuthorized("No permission");
         }
 
         // 数据校验
@@ -985,7 +1012,7 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
             .collect(Collectors.toSet());
         List<Integer> invalidIds = idList.stream().filter(id -> !existingIds.contains(id)).toList();
         if (!invalidIds.isEmpty()) {
-            return DataResult.failureMessage("以下ID不存在或已被删除: " + invalidIds);
+            return DataResult.paramError("以下ID不存在或已被删除: " + invalidIds);
         }
 
         // 逻辑删除
@@ -1010,7 +1037,76 @@ public class ReleaseConfigServiceImpl extends ServiceImpl<ReleaseTemplateRepoDao
     public DataResult<Integer> updateCentralRepoInfo(String userId, String projectId, ReleaseCentralRepoInfoDTO dto) {
         Boolean hasPermissions = releaseReviewDao.queryHasPermissions(userId, projectId, "project_manager");
         if (!hasPermissions) {
-            return DataResult.failureMessage("No permission");
+            return DataResult.userNotAuthorized("No permission");
+        }
+
+        String repoName = dto.getRepoName();
+        String repoUrl = dto.getRepoUrl();
+        Integer id = dto.getId();
+
+        // 3. 检查要修改的记录是否存在
+        ReleaseCentralRepoInfoEntity existingEntity = releaseCentralRepoInfoDao.selectById(id);
+        if (existingEntity == null) {
+            return DataResult.paramError("该中心仓信息不存在");
+        }
+        if (!dto.getUserName().equals(existingEntity.getUserName()) && StringUtils.isBlank(dto.getPassword())) {
+            return DataResult.paramError("请输入修改后的密码");
+        }
+
+        // 检查仓库名是否重复（排除自身）
+        Long nameCount = releaseCentralRepoInfoDao.selectCount(
+            new LambdaQueryWrapper<ReleaseCentralRepoInfoEntity>()
+                .eq(ReleaseCentralRepoInfoEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                .eq(ReleaseCentralRepoInfoEntity::getProjectId, projectId)
+                .eq(ReleaseCentralRepoInfoEntity::getRepoName, repoName)
+                .ne(ReleaseCentralRepoInfoEntity::getId, id)  // 排除自身
+        );
+
+        if (nameCount > 0) {
+            // 获取重复的仓库信息
+            ReleaseCentralRepoInfoEntity duplicateRepo = releaseCentralRepoInfoDao.selectOne(
+                new LambdaQueryWrapper<ReleaseCentralRepoInfoEntity>()
+                    .eq(ReleaseCentralRepoInfoEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                    .eq(ReleaseCentralRepoInfoEntity::getProjectId, projectId)
+                    .eq(ReleaseCentralRepoInfoEntity::getRepoName, repoName)
+                    .ne(ReleaseCentralRepoInfoEntity::getId, id)
+                    .last("LIMIT 1")
+            );
+
+            if (duplicateRepo != null) {
+                return DataResult.paramError(
+                    String.format("仓库名【%s】已存在，对应的仓库链接为【%s】",
+                        repoName, duplicateRepo.getRepoUrl())
+                );
+            }
+        }
+
+        // 检查仓库链接是否重复（排除自身）
+        Long urlCount = releaseCentralRepoInfoDao.selectCount(
+            new LambdaQueryWrapper<ReleaseCentralRepoInfoEntity>()
+                .eq(ReleaseCentralRepoInfoEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                .eq(ReleaseCentralRepoInfoEntity::getProjectId, projectId)
+                .eq(ReleaseCentralRepoInfoEntity::getRepoUrl, repoUrl)
+                .ne(ReleaseCentralRepoInfoEntity::getId, id)  // 排除自身
+        );
+
+        if (urlCount > 0) {
+            // 获取重复的仓库信息
+            ReleaseCentralRepoInfoEntity duplicateRepo = releaseCentralRepoInfoDao.selectOne(
+                new LambdaQueryWrapper<ReleaseCentralRepoInfoEntity>()
+                    .eq(ReleaseCentralRepoInfoEntity::getDelFlag, DelFlagEnum.NO.getCode())
+                    .eq(ReleaseCentralRepoInfoEntity::getProjectId, projectId)
+                    .eq(ReleaseCentralRepoInfoEntity::getRepoUrl, repoUrl)
+                    .ne(ReleaseCentralRepoInfoEntity::getId, id)
+                    .last("LIMIT 1")
+            );
+
+            if (duplicateRepo != null) {
+                return DataResult.paramError(
+                    String.format("仓库链接【%s】已存在，对应的仓库名为【%s】",
+                        repoUrl, duplicateRepo.getRepoName())
+                );
+            }
         }
 
         ReleaseCentralRepoInfoEntity releaseCentralRepoInfoEntity = ConvertUtils.sourceToTarget(dto,
