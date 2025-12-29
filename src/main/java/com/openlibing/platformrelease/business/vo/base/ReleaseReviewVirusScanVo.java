@@ -1,5 +1,7 @@
 package com.openlibing.platformrelease.business.vo.base;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+
 import lombok.Data;
 
 import java.io.Serializable;
@@ -30,9 +32,11 @@ public class ReleaseReviewVirusScanVo implements Serializable {
     private String updaterName;
 
     // 创建时间
+    @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createTime;
 
     // 更新时间
+    @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime updateTime;
 
     // 评审单ID

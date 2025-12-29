@@ -111,5 +111,5 @@ public class ReleaseReviewDTO implements Serializable {
      */
     private String releaseDescription;
 
-
+    private List<Integer> pypiRepoIds;
 }

@@ -35,16 +35,6 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
     // 默认twine命令名
     private static final String DEFAULT_TWINE_COMMAND = "twine";
     
-    // PyPI仓库URL
-    @Value("${release.pypi.repository.url}")
-    public String pypiRepositoryUrl;
-
-    @Value("${release.pypi.username}")
-    private String username;
-
-    @Value("${release.pypi.password}")
-    private String password;
-
     @Value("${security.part1}")
     private String part1;
 
@@ -72,58 +62,82 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
                     success, exitCode, output, error);
         }
     }
-    
+
+    @Data
+    public static class PypiInfo {
+        private String pypiRepositoryUrl;
+        private String username;
+        private String password;
+
+        public boolean isValid() {
+            return this.password != null && this.username != null && this.pypiRepositoryUrl != null;
+        }
+
+        @Override
+        public String toString() {
+            return String.format(Locale.ROOT, "PypiInfo{pypiRepositoryUrl='%s', username='%s', password=%b}",
+                this.pypiRepositoryUrl, this.username, this.password != null);
+        }
+    }
+
     /**
      * 上传多个Python包到PyPI
      * @param packagePaths 包文件路径列表
      * @return 上传结果
      * @throws IOException 如果执行命令时发生错误
      */
-    public ArrayList<UploadResult> upload(List<String> packagePaths) throws IOException {
+    public ArrayList<UploadResult> upload(List<String> packagePaths, PypiInfo pypiInfo) throws IOException {
         Objects.requireNonNull(packagePaths, "包路径列表不能为空");
         if (packagePaths.isEmpty()) {
             throw new IllegalArgumentException("包路径列表不能为空");
+        }
+        if (!pypiInfo.isValid()) {
+            log.error("pypi仓库信息不合规,{}", pypiInfo);
+            throw new IllegalArgumentException("pypi仓库信息不合规");
         }
         ArrayList<UploadResult> uploadResultList = new ArrayList<>();
         for (String packagePath : packagePaths) {
             File file = new File(packagePath);
             log.warn("file {} exists {}", packagePath, file.exists());
-            List<String> command = buildUploadCommand(packagePath);
+            List<String> command = buildUploadCommand(packagePath, pypiInfo);
             UploadResult uploadResult = executeCommand(command);
             uploadResult.setFileName(file.getName());
             uploadResultList.add(uploadResult);
         }
         return uploadResultList;
     }
-    
+
     /**
      * 构建上传命令
      * @param packagePath 包文件路径
      * @return 命令列表
      */
-    private List<String> buildUploadCommand(String packagePath) {
+    private List<String> buildUploadCommand(String packagePath, PypiInfo pypiInfo) {
         List<String> command = new ArrayList<>();
-        
+
         // 添加twine命令
         command.add(DEFAULT_TWINE_COMMAND);
         command.add("upload");
-        
+
         // 添加仓库URL
         command.add("--repository-url");
-        command.add(pypiRepositoryUrl);
-        
+        command.add(pypiInfo.getPypiRepositoryUrl());
+
         // 添加认证信息
         // 使用用户名密码认证
         command.add("--username");
-        command.add(username);
+        command.add(pypiInfo.getUsername());
         command.add("--password");
-        String decrypted = SecurityUtil.decrypt(password, part1);
+        String decrypted = SecurityUtil.decrypt(pypiInfo.getPassword(), part1);
         command.add(decrypted);
+
+        command.add("--disable-progress-bar");
+        command.add("--verbose");
         // 添加包路径
         command.add(packagePath);
         return command;
     }
-    
+
     /**
      * 执行命令
      * @param command 命令列表

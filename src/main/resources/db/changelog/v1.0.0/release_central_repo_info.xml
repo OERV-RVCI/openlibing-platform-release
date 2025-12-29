@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.0.xsd">
+
+    <!-- 修改 -->
+    <changeSet id="20251227_add_column_001" author="lidebin">
+        <!-- 前置条件：表不存在才执行 -->
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="release_central_repo_info"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="release_central_repo_info" remarks="发布中心仓">
+            <column name="id" type="INT(32)" autoIncrement="true" remarks="主键Id">
+                <constraints primaryKey="true" primaryKeyName="pk_release_central_repo_info"/>
+            </column>
+            <column name="project_id" type="INT(32)" remarks="评审单ID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="repo_type" type="TINYINT(1)" remarks="中心仓库类型(1-PYPI)"/>
+            <column name="repo_name" type="VARCHAR(255)" remarks="中心仓库名称"/>
+            <column name="repo_url" type="VARCHAR(512)" remarks="中心仓库链接"/>
+            <column name="user_name" type="VARCHAR(255)" remarks="中心仓库用户名"/>
+            <column name="password" type="VARCHAR(512)" remarks="中心仓库类型(1-PYPI)"/>
+            <column name="del_flag" type="TINYINT(1)" remarks="删除标识(1-否，2-是)"/>
+            <column name="creator_id" type="VARCHAR(255)" remarks="创建人id"/>
+            <column name="creator_name" type="VARCHAR(255)" remarks="创建人用户名"/>
+            <column name="updater_id" type="VARCHAR(255)" remarks="更新人id"/>
+            <column name="updater_name" type="VARCHAR(255)" remarks="更新人用户名"/>
+            <column name="create_time" type="DATETIME" remarks="创建时间"/>
+            <column name="update_time" type="DATETIME" remarks="创建时间"/>
+        </createTable>
+
+        <!-- 回滚：删除表 -->
+        <rollback>
+            <dropTable tableName="release_central_repo_info" cascadeConstraints="true"/>
+        </rollback>
+    </changeSet>
+
+
+    <changeSet id="20251227_modify_column_002" author="lidebin">
+        <!-- 前置条件：表存在且字段存在 -->
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="release_central_repo_info"/>
+            <and>
+                <columnExists tableName="release_central_repo_info" columnName="create_time"/>
+                <columnExists tableName="release_central_repo_info" columnName="update_time"/>
+            </and>
+        </preConditions>
+
+        <addDefaultValue
+                tableName="release_central_repo_info"
+                columnName="create_time"
+                defaultValueComputed="CURRENT_TIMESTAMP"/>
+
+
+        <sql>
+            ALTER TABLE release_central_repo_info MODIFY COLUMN update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        </sql>
+
+
+        <!-- 回滚：修改回编辑的字段 -->
+        <rollback>
+            <dropDefaultValue
+                    tableName="release_central_repo_info"
+                    columnName="create_time"/>
+            <sql>
+                ALTER TABLE release_central_repo_info MODIFY COLUMN update_time DATETIME
+            </sql>
+        </rollback>
+    </changeSet>
+
+
+</databaseChangeLog>

@@ -88,5 +88,24 @@
         </rollback>
     </changeSet>
 
+    <changeSet id="20251226_add_column_003" author="wangxing">
+        <!-- 前置条件：表存在且字段不存在 -->
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="release_review"/>
+            <not>
+                <columnExists tableName="release_review" columnName="pypi_repo_id"/>
+            </not>
+        </preConditions>
 
+        <addColumn tableName="release_review">
+            <column name="pypi_repo_id" type="VARCHAR(512)" remarks="发布仓库的id">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+
+        <!-- 回滚：删除新增的字段 -->
+        <rollback>
+            <dropColumn tableName="release_review" columnName="pypi_repo_id"/>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>

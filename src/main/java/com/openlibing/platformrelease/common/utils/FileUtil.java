@@ -47,4 +47,11 @@ public class FileUtil {
         // 删除自身目录
         path.toFile().delete();
     }
+
+    public static String getFileNameWithoutExtFromFileName(String fileName) {
+        if (fileName.contains(".")) {
+            return fileName.substring(0, fileName.lastIndexOf("."));
+        }
+        return fileName;
+    }
 }

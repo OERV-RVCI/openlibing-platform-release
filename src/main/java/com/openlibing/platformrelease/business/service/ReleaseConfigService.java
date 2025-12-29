@@ -1,6 +1,7 @@
 package com.openlibing.platformrelease.business.service;
 
 import com.openlibing.common.pojo.response.DataResult;
+import com.openlibing.platformrelease.business.dto.config.ReleaseCentralRepoInfoDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseFieldItemsDTO;
 import com.openlibing.platformrelease.business.dto.config.ReleaseGroupDTO;
@@ -10,6 +11,7 @@ import com.openlibing.platformrelease.business.query.ReleaseFieldItemsPageQuery;
 import com.openlibing.platformrelease.business.query.RepoListQuery;
 import com.openlibing.platformrelease.business.query.UserPageQuery;
 import com.openlibing.platformrelease.business.vo.base.RepoVo;
+import com.openlibing.platformrelease.business.vo.config.ReleaseCentralRepoInfoVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseFieldItemsVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseFieldVo;
 import com.openlibing.platformrelease.business.vo.config.ReleaseGroupVo;
@@ -63,4 +65,12 @@ public interface ReleaseConfigService {
     DataResult<List<ReleaseFieldVo>> queryReleaseFieldItemsList(String userId, String projectId, Integer templateId);
 
     DataResult<List<RoleInfoEntity>> queryRepoUserRole(String userId, String projectId);
+
+    DataResult<List<ReleaseCentralRepoInfoVo>> queryCentralRepoInfoList(String userId, String projectId);
+
+    DataResult<Integer> addCentralRepoInfo(String userId, String projectId, ReleaseCentralRepoInfoDTO dto);
+
+    DataResult<Integer> deleteCentralRepoInfo(String userId, String projectId, List<Integer> idList);
+
+    DataResult<Integer> updateCentralRepoInfo(String userId, String projectId, ReleaseCentralRepoInfoDTO dto);
 }

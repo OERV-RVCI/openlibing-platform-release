@@ -106,4 +106,9 @@ public class GlobalConstant {
      * 仓库类型gitcode
      */
     public static final String GITCODE = "gitcode.com";
+
+    /**
+     * 病毒扫描发布包以及上传发布包存储路径
+     */
+    public static final String LOCAL_FOLDER = "/opt/app/openlibing/scan/";
 }
