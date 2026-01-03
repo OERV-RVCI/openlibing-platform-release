@@ -127,6 +127,11 @@ public class SundryConstantName {
 
     public static final Pattern REPO_URL_REGEX = Pattern.compile("repo.openeuler.org(/.*)");
 
+    /**
+     * 邮箱正则
+     */
+    public static final Pattern MANY_EMAIL_REGEX = Pattern.compile("\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Z|a-z]{2,}\\b");
+
     private SundryConstantName() {
         throw new IllegalStateException("enums class");
     }

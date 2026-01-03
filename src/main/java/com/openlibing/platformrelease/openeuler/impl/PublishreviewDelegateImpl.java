@@ -1111,7 +1111,14 @@ public class PublishreviewDelegateImpl implements PublishreviewDelegate {
      */
     @Override
     public MultiResponse queryReviewHistory(String reviewId) {
-        return new MultiResponse().result(publishReviewOperation.getReviewHistory(reviewId))
+        List<ReviewHistoryModel> reviewHistory = publishReviewOperation.getReviewHistory(reviewId);
+        // 邮箱匿名化
+        reviewHistory.forEach(history -> {
+            if (history != null && StringUtils.isNotBlank(history.getContent())) {
+                history.setContent(CommonUtil.anonymousEmailsInText(history.getContent()));
+            }
+        });
+        return new MultiResponse().result(reviewHistory)
                 .message("success").code(200);
     }
 
