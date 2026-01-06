@@ -965,13 +965,6 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
         // 设置邮件内容
         emailVo.setContent(content.toString());
 
-        // 获取收件人和抄送人地址并设置
-        List<String> recipientEmailAddress = platformReleaseOperation.queryEmailAddressByType("recipient", "lts");
-        emailVo.setRecipientTo(recipientEmailAddress);
-
-        List<String> carBonCopyEmailAddress = platformReleaseOperation.queryEmailAddressByType("carBonCopy", "lts");
-        emailVo.setRecipientCc(carBonCopyEmailAddress);
-
         return emailVo;
     }
 
@@ -1152,20 +1145,8 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
                 //获取邮件内容
                 EmailBO emailVo = this.getLtsTransferTestEmailBO(ltsTransferTestEmailModel.getRoundId());
                 emailVo.setContent(emailVo.getContent());//邮件内容
-                List<String> recipientList = ltsTransferTestEmailModel.getRecipientList();//收件人地址
-                if (CollectionUtils.isEmpty(recipientList)) {
-                    throw new BusinessException("recipientList is empty", 400);
-                }
-                emailVo.setRecipientTo(recipientList);
-                platformReleaseOperation.insertEmailAddress(recipientList, "recipient", "lts");//修改收件人地址
-                List<String> carBonCopyList = ltsTransferTestEmailModel.getCarBonCopyList();//抄送人地址
-                if (!CollectionUtils.isEmpty(carBonCopyList)) {
-                    emailVo.setRecipientCc(carBonCopyList);
-                    platformReleaseOperation.insertEmailAddress(carBonCopyList, "carBonCopy", "lts");//修改抄送人地址
-                } else {
-                    emailVo.setRecipientCc(null);
-                    platformReleaseOperation.removeEmailAddress("carBonCopy", "lts");//删除抄送人地址
-                }
+                emailVo.setRecipientTo(ltsTransferTestEmailModel.getRecipientList());//收件人地址
+                emailVo.setRecipientCc(ltsTransferTestEmailModel.getCarBonCopyList());//抄送人地址
                 //获取发件人信息
                 platformreleaseDelegateImpl.setAccountInfo(emailVo);
                 EmailUtil.sendEmailCustomUser(emailVo);
