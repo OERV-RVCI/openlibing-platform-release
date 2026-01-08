@@ -3,10 +3,8 @@ package com.openlibing.platformrelease.openeuler.operation;
 import com.openlibing.platformrelease.common.utils.RegexUtils;
 import com.openlibing.platformrelease.openeuler.entity.model.ResponsibilityModel;
 import com.openlibing.platformrelease.openeuler.entity.model.ReviewHistoryModel;
-import com.openlibing.platformrelease.openeuler.entity.model.TransferTestEmailAddressModel;
-import com.openlibing.platformrelease.openeuler.entity.model.TransferTestEmailHistoryModel;
 import com.openlibing.platformrelease.openeuler.enums.PublishReviewCollectionName;
-import org.apache.commons.collections4.CollectionUtils;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Sort;
@@ -15,10 +13,10 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
-import org.springframework.util.ObjectUtils;
 
-import java.text.SimpleDateFormat;
-import java.util.*;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 @Component
 public class PlatformReleaseOperation {
@@ -26,8 +24,6 @@ public class PlatformReleaseOperation {
     @Autowired
     @Qualifier("platformReleaseMongoTemplate")
     private MongoTemplate mongoTemplate;
-
-    private SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
 
     /**
      * 根据仓库名称 查询责任田名称

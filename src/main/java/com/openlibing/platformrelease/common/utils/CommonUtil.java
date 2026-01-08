@@ -1,15 +1,12 @@
 package com.openlibing.platformrelease.common.utils;
 
 import com.openlibing.platformrelease.openeuler.enums.SundryConstantName;
+
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * @description 公共工具类
- * @since: 2024/11/19 11:09
- */
 public class CommonUtil {
     /**
      * 邮箱匿名处理
@@ -27,7 +24,10 @@ public class CommonUtil {
         String username = parts[0];
         String domain = parts[1];
         // 对用户名进行匿名化处理，保留前4个字符，其余部分用 '*' 替代
-        String anonymizedUsername = username.length() > 4 ? username.substring(0, 4) + "****" : username.substring(0, 1) + "****";
+        String anonymizedUsername =
+                username.length() > 4
+                        ? username.substring(0, 4) + "****"
+                        : username.substring(0, 1) + "****";
         // 返回匿名化后的邮箱
         return anonymizedUsername + "@" + domain;
     }

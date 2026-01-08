@@ -1144,9 +1144,9 @@ public class LtsroundDelegateImpl implements LtsroundDelegate {
             try {
                 //获取邮件内容
                 EmailBO emailVo = this.getLtsTransferTestEmailBO(ltsTransferTestEmailModel.getRoundId());
-                emailVo.setContent(emailVo.getContent());//邮件内容
-                emailVo.setRecipientTo(ltsTransferTestEmailModel.getRecipientList());//收件人地址
-                emailVo.setRecipientCc(ltsTransferTestEmailModel.getCarBonCopyList());//抄送人地址
+                emailVo.setContent(emailVo.getContent());
+                emailVo.setRecipientTo(ltsTransferTestEmailModel.getRecipientList());
+                emailVo.setRecipientCc(ltsTransferTestEmailModel.getCarBonCopyList());
                 //获取发件人信息
                 platformreleaseDelegateImpl.setAccountInfo(emailVo);
                 EmailUtil.sendEmailCustomUser(emailVo);

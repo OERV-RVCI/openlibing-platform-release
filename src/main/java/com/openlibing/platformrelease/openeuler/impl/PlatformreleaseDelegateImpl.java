@@ -1549,9 +1549,9 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 }
                 EmailBO emailVo = this.getTransferTestEmailBO(transferTestEmailModel.getReviewId(), reviewInfoList,
                     true, userId);
-                emailVo.setContent(emailVo.getContent());//邮件内容
-                emailVo.setRecipientTo(transferTestEmailModel.getRecipientList());//收件人地址
-                emailVo.setRecipientCc(transferTestEmailModel.getCarBonCopyList());//抄送人地址
+                emailVo.setContent(emailVo.getContent());
+                emailVo.setRecipientTo(transferTestEmailModel.getRecipientList());
+                emailVo.setRecipientCc(transferTestEmailModel.getCarBonCopyList());
                 //获取发件人信息
                 this.setAccountInfo(emailVo);
                 EmailUtil.sendEmailCustomUser(emailVo);
@@ -3643,9 +3643,9 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                         JobStatus.EXECUTE_SUCCESS);
                 }
                 EmailBO emailVo = this.getReleaseEmailBO(transferTestEmailModel.getReviewId(), reviewInfoList);
-                emailVo.setContent(emailVo.getContent());//邮件内容
-                emailVo.setRecipientTo(transferTestEmailModel.getRecipientList());//收件人地址
-                emailVo.setRecipientCc(transferTestEmailModel.getCarBonCopyList());//抄送人地址
+                emailVo.setContent(emailVo.getContent());
+                emailVo.setRecipientTo(transferTestEmailModel.getRecipientList());
+                emailVo.setRecipientCc(transferTestEmailModel.getCarBonCopyList());
                 //获取发件人信息
                 this.setAccountInfo(emailVo);
                 EmailUtil.sendEmailCustomUser(emailVo);
