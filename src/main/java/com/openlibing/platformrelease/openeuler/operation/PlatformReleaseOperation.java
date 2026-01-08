@@ -3,10 +3,8 @@ package com.openlibing.platformrelease.openeuler.operation;
 import com.openlibing.platformrelease.common.utils.RegexUtils;
 import com.openlibing.platformrelease.openeuler.entity.model.ResponsibilityModel;
 import com.openlibing.platformrelease.openeuler.entity.model.ReviewHistoryModel;
-import com.openlibing.platformrelease.openeuler.entity.model.TransferTestEmailAddressModel;
-import com.openlibing.platformrelease.openeuler.entity.model.TransferTestEmailHistoryModel;
 import com.openlibing.platformrelease.openeuler.enums.PublishReviewCollectionName;
-import org.apache.commons.collections4.CollectionUtils;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Sort;
@@ -15,11 +13,10 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
-import org.springframework.util.ObjectUtils;
 
-import java.text.SimpleDateFormat;
-import java.util.*;
-import java.util.stream.Collectors;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 @Component
 public class PlatformReleaseOperation {
@@ -27,8 +24,6 @@ public class PlatformReleaseOperation {
     @Autowired
     @Qualifier("platformReleaseMongoTemplate")
     private MongoTemplate mongoTemplate;
-
-    private SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
 
     /**
      * 根据仓库名称 查询责任田名称
@@ -59,68 +54,6 @@ public class PlatformReleaseOperation {
             return resultMap.get("sourceCode").toString();
         } else {
             return null;
-        }
-    }
-
-    /**
-     * 根据类型（recipient-收件人,carBonCopy-抄送人） 收件人地址/抄送人地址
-     * @param emailType
-     * @return
-     */
-    public List<String> queryEmailAddressByType(String emailType, String emailSource) {
-        Criteria criteria = new Criteria();
-        criteria.and("emailType").is(emailType);
-        criteria.and("emailSource").is(emailSource);
-        criteria.and("isDelete").is(0);
-        List<TransferTestEmailAddressModel> emailAddressModelList = mongoTemplate.find(new Query(criteria), TransferTestEmailAddressModel.class,
-                PublishReviewCollectionName.RELEASE_TRANSFER_TEST_EMAIL_ADDRESS);
-        if (CollectionUtils.isNotEmpty(emailAddressModelList)) {
-            return emailAddressModelList.stream().map(TransferTestEmailAddressModel::getEmailAddress).collect(Collectors.toList());
-        }
-        return new ArrayList<>();
-    }
-
-    /**
-     * 更改收件人地址/抄送人地址
-     * @param emailAddressList
-     * @param emailType （recipient-收件人,carBonCopy-抄送人）
-     * @return
-     */
-    public void insertEmailAddress(List<String> emailAddressList, String emailType, String emailSource) {
-        if (CollectionUtils.isNotEmpty(emailAddressList)) {
-            List<TransferTestEmailAddressModel> emailAddressModelList = new ArrayList<>();
-            for (String emailAddress : emailAddressList) {
-                TransferTestEmailAddressModel emailAddressModel = new TransferTestEmailAddressModel();
-                emailAddressModel.setEmailType(emailType);
-                emailAddressModel.setEmailSource(emailSource);
-                emailAddressModel.setEmailAddress(emailAddress);
-                emailAddressModel.setCreateTime(dateFormat.format(new Date()));
-                emailAddressModel.setIsDelete(0);
-                emailAddressModelList.add(emailAddressModel);
-            }
-            this.removeEmailAddress(emailType, emailSource);
-            mongoTemplate.insert(emailAddressModelList, PublishReviewCollectionName.RELEASE_TRANSFER_TEST_EMAIL_ADDRESS);
-        }
-    }
-
-    public void removeEmailAddress(String emailType, String emailSource) {
-        Criteria criteria = new Criteria();
-        criteria.and("emailType").is(emailType);
-        criteria.and("emailSource").is(emailSource);
-        criteria.and("isDelete").is(0);
-        mongoTemplate.remove(new Query(criteria), PublishReviewCollectionName.RELEASE_TRANSFER_TEST_EMAIL_ADDRESS);
-    }
-
-    /**
-     * 新增邮件发送历史
-     * @param model
-     * @return
-     */
-    public void insertTransferTestEmailHistory(TransferTestEmailHistoryModel model) {
-        if (!ObjectUtils.isEmpty(model)) {
-            model.setCreateTime(dateFormat.format(new Date()));
-            model.setIsDelete(0);
-            mongoTemplate.insert(model, PublishReviewCollectionName.RELEASE_TRANSFER_TEST_EMAIL_HISTORY);
         }
     }
 

@@ -1215,12 +1215,6 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
             list.add(map);
             emailVo.setAttachments(list);
         }
-        //收件人地址
-        List<String> recipientEmailAddress = platformReleaseOperation.queryEmailAddressByType("recipient", "update");
-        emailVo.setRecipientTo(recipientEmailAddress);
-        //抄送人地址
-        List<String> carBonCopyEmailAddress = platformReleaseOperation.queryEmailAddressByType("carBonCopy", "update");
-        emailVo.setRecipientCc(carBonCopyEmailAddress);
         return emailVo;
     }
 
@@ -1555,33 +1549,12 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                 }
                 EmailBO emailVo = this.getTransferTestEmailBO(transferTestEmailModel.getReviewId(), reviewInfoList,
                     true, userId);
-                emailVo.setContent(emailVo.getContent());//邮件内容
-                List<String> recipientList = transferTestEmailModel.getRecipientList();//收件人地址
-                if (CollectionUtils.isEmpty(recipientList)) {
-                    throw new BusinessException("recipientList is empty", 400);
-                }
-                emailVo.setRecipientTo(recipientList);
-                platformReleaseOperation.insertEmailAddress(recipientList, "recipient", "update");//修改收件人地址
-                List<String> carBonCopyList = transferTestEmailModel.getCarBonCopyList();//抄送人地址
-                if (!CollectionUtils.isEmpty(carBonCopyList)) {
-                    emailVo.setRecipientCc(carBonCopyList);
-                    platformReleaseOperation.insertEmailAddress(carBonCopyList, "carBonCopy", "update");//修改抄送人地址
-                } else {
-                    emailVo.setRecipientCc(null);
-                    platformReleaseOperation.removeEmailAddress("carBonCopy", "update");//删除抄送人地址
-                }
+                emailVo.setContent(emailVo.getContent());
+                emailVo.setRecipientTo(transferTestEmailModel.getRecipientList());
+                emailVo.setRecipientCc(transferTestEmailModel.getCarBonCopyList());
                 //获取发件人信息
                 this.setAccountInfo(emailVo);
                 EmailUtil.sendEmailCustomUser(emailVo);
-
-                //新增邮件发送历史
-                TransferTestEmailHistoryModel emailHistoryModel = new TransferTestEmailHistoryModel();
-                emailHistoryModel.setReviewId(transferTestEmailModel.getReviewId());
-                emailHistoryModel.setTitle(emailVo.getTitle());
-                emailHistoryModel.setContent(emailVo.getContent().toString());
-                emailHistoryModel.setRecipientList(String.join(",", emailVo.getRecipientTo()));
-                emailHistoryModel.setCarBonCopyList(String.join(",", emailVo.getRecipientCc()));
-                platformReleaseOperation.insertTransferTestEmailHistory(emailHistoryModel);
 
                 executeSafeTest(reviewInfoList, userId);
             } catch (Exception e) {
@@ -3203,12 +3176,6 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
         content.append(this.getGuidanceDocument(contentNum.getAndIncrement(), jenkinsJobConfig.getJenkinsUrl()));
         content.append("</body></html>");
         emailVo.setContent(content.toString());
-        //收件人地址
-        List<String> recipientEmailAddress = platformReleaseOperation.queryEmailAddressByType("recipient", "update");
-        emailVo.setRecipientTo(recipientEmailAddress);
-        //抄送人地址
-        List<String> carBonCopyEmailAddress = platformReleaseOperation.queryEmailAddressByType("carBonCopy", "update");
-        emailVo.setRecipientCc(carBonCopyEmailAddress);
         return emailVo;
     }
 
@@ -3676,33 +3643,12 @@ public class PlatformreleaseDelegateImpl implements PlatformreleaseDelegate {
                         JobStatus.EXECUTE_SUCCESS);
                 }
                 EmailBO emailVo = this.getReleaseEmailBO(transferTestEmailModel.getReviewId(), reviewInfoList);
-                emailVo.setContent(emailVo.getContent());//邮件内容
-                List<String> recipientList = transferTestEmailModel.getRecipientList();//收件人地址
-                if (CollectionUtils.isEmpty(recipientList)) {
-                    throw new BusinessException("recipientList is empty", 400);
-                }
-                emailVo.setRecipientTo(recipientList);
-                platformReleaseOperation.insertEmailAddress(recipientList, "recipient", "update");//修改收件人地址
-                List<String> carBonCopyList = transferTestEmailModel.getCarBonCopyList();//抄送人地址
-                if (!CollectionUtils.isEmpty(carBonCopyList)) {
-                    emailVo.setRecipientCc(carBonCopyList);
-                    platformReleaseOperation.insertEmailAddress(carBonCopyList, "carBonCopy", "update");//修改抄送人地址
-                } else {
-                    emailVo.setRecipientCc(null);
-                    platformReleaseOperation.removeEmailAddress("carBonCopy", "update");//删除抄送人地址
-                }
+                emailVo.setContent(emailVo.getContent());
+                emailVo.setRecipientTo(transferTestEmailModel.getRecipientList());
+                emailVo.setRecipientCc(transferTestEmailModel.getCarBonCopyList());
                 //获取发件人信息
                 this.setAccountInfo(emailVo);
                 EmailUtil.sendEmailCustomUser(emailVo);
-
-                //新增邮件发送历史
-                TransferTestEmailHistoryModel emailHistoryModel = new TransferTestEmailHistoryModel();
-                emailHistoryModel.setReviewId(transferTestEmailModel.getReviewId());
-                emailHistoryModel.setTitle(emailVo.getTitle());
-                emailHistoryModel.setContent(emailVo.getContent().toString());
-                emailHistoryModel.setRecipientList(String.join(",", emailVo.getRecipientTo()));
-                emailHistoryModel.setCarBonCopyList(String.join(",", emailVo.getRecipientCc()));
-                platformReleaseOperation.insertTransferTestEmailHistory(emailHistoryModel);
             } catch (Exception e) {
                 log.error(e.getMessage());
             }
