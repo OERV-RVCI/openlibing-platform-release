@@ -7,6 +7,7 @@ import com.openlibing.platformrelease.business.entity.base.ReleaseReviewEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseReviewVirusScanEntity;
 import com.openlibing.platformrelease.business.entity.base.ReleaseSoftwareBuildDataEntity;
 import com.openlibing.platformrelease.business.enums.ExecuteStatusEnum;
+import com.openlibing.platformrelease.business.enums.SoftwareDownloadTypeEnum;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseReviewVirusScanDao;
 import com.openlibing.platformrelease.business.mapper.base.ReleaseSoftwareBuildDataDao;
@@ -14,6 +15,7 @@ import com.openlibing.platformrelease.business.service.ReleaseSoftwareBuildDataS
 import com.openlibing.platformrelease.business.service.SafeScanService;
 import com.openlibing.platformrelease.business.service.SoftwareDownloadService;
 import com.openlibing.platformrelease.business.vo.base.ReleaseReviewVirusScanVo;
+import com.openlibing.platformrelease.common.constants.GlobalConstant;
 import com.openlibing.platformrelease.common.constants.NumberConstant;
 import com.openlibing.platformrelease.common.exception.BusinessException;
 import com.openlibing.platformrelease.common.factory.SoftwareDownloadFactory;
@@ -73,8 +75,6 @@ public class SafeScanServiceImpl implements SafeScanService {
     @Resource
     ReleaseRepoTagHandleServiceImpl releaseRepoTagHandleService;
 
-    public static final String LOCAL_FOLDER = "/opt/app/openlibing/scan/";
-
     /**
      * 病毒扫描
      *
@@ -127,7 +127,7 @@ public class SafeScanServiceImpl implements SafeScanService {
     public boolean performVirusScan(String projectId, ReleaseReviewEntity reviewEntity,
         ReleaseReviewEntity reviewEntityOld, Boolean promiseVirusScan, List<ReleaseReviewVirusScanVo> list) {
         Integer reviewId = reviewEntity.getId();
-        String localFolder = LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
+        String localFolder = GlobalConstant.LOCAL_FOLDER + projectId + File.separator + reviewEntity.getProductName()
             + File.separator + reviewEntity.getProductVersion();
 
         try {
@@ -142,7 +142,7 @@ public class SafeScanServiceImpl implements SafeScanService {
             }
 
             // 防止路径穿越校验
-            if (!validatePathDir(localFolder, LOCAL_FOLDER)) {
+            if (!validatePathDir(localFolder, GlobalConstant.LOCAL_FOLDER)) {
                 throw new BusinessException("dir check fail", 400);
             }
 
@@ -154,6 +154,7 @@ public class SafeScanServiceImpl implements SafeScanService {
                 List<String> downloadUrlList = downloadService.softwareDownload(projectId, reviewEntity, localFolder);
 
                 if (CollectionUtils.isEmpty(downloadUrlList)) {
+                    log.error("{}软件列表下载为空", reviewEntity.getId());
                     throw new BusinessException("没有可扫描的文件", 400);
                 }
                 Map<String, ReleaseReviewVirusScanVo> releaseReviewVirusScanVosMapOld = releaseReviewVirusScanDao
@@ -179,8 +180,14 @@ public class SafeScanServiceImpl implements SafeScanService {
                     // 防止超长存入数据库
                     cleanedScanDetails = StringUtil.truncateByBytesOfUTF8(cleanedScanDetails, 500);
 
-                    Integer releaseReviewVirusScanId = releaseReviewVirusScanVosMapOld.get(file.getName()) != null
-                        ? releaseReviewVirusScanVosMapOld.get(file.getName()).getId() : null;
+                    // 源码扫描情况下,病毒表存的是文件名称,将压缩后的名字进行转换,要考虑到压缩失败扫描的是文件目录名称
+                    String virusScaName = file.getName();
+                    if (Objects.equals(reviewEntity.getSoftwareDownloadType(),
+                        SoftwareDownloadTypeEnum.TWO.getCode())) {
+                        virusScaName = FileUtil.getFileNameWithoutExtFromFileName(file.getName());
+                    }
+                    Integer releaseReviewVirusScanId = releaseReviewVirusScanVosMapOld.get(virusScaName) != null
+                        ? releaseReviewVirusScanVosMapOld.get(virusScaName).getId() : null;
 
                     releaseReviewVirusScanDao.update(new LambdaUpdateWrapper<ReleaseReviewVirusScanEntity>()
                         .eq(ReleaseReviewVirusScanEntity::getId, releaseReviewVirusScanId)
@@ -280,7 +287,7 @@ public class SafeScanServiceImpl implements SafeScanService {
      * @return
      */
     public static Boolean validatePathDir(String path, String tempDirPath) {
-        if (System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("windows")) {
+        if (System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("")) {
             return true;
         }
         try {

@@ -187,4 +187,6 @@ public class ReleaseReviewEntity extends BaseEntity {
      */
     private Integer releaseTagStatus;
 
+    private String pypiRepoId;
+
 }
