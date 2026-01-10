@@ -123,16 +123,6 @@ public final class PublishReviewCollectionName {
     public static final String SOFTWARE_REPO_MANAGE = "software_repo_manage";
 
     /**
-     * 发布转测邮箱地址表
-     */
-    public static final String RELEASE_TRANSFER_TEST_EMAIL_ADDRESS = "release_transfer_test_email_address";
-
-    /**
-     * 发布转测邮件历史表
-     */
-    public static final String RELEASE_TRANSFER_TEST_EMAIL_HISTORY = "release_transfer_test_email_history";
-
-    /**
      * 发布版本信息
      */
     public static final String RELEASE_VERSION_INFO = "release_version_info";
