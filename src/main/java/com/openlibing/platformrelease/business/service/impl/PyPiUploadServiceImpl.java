@@ -100,7 +100,8 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
             File file = new File(packagePath);
             log.warn("file {} exists {}", packagePath, file.exists());
             List<String> command = buildUploadCommand(packagePath, pypiInfo);
-            UploadResult uploadResult = executeCommand(command);
+            String decrypted = SecurityUtil.decrypt(pypiInfo.getPassword(), part1);
+            UploadResult uploadResult = executeCommand(command, pypiInfo.username, decrypted);
             uploadResult.setFileName(file.getName());
             uploadResultList.add(uploadResult);
         }
@@ -123,15 +124,11 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
         command.add("--repository-url");
         command.add(pypiInfo.getPypiRepositoryUrl());
 
-        // 添加认证信息
-        // 使用用户名密码认证
-        command.add("--username");
-        command.add(pypiInfo.getUsername());
-        command.add("--password");
-        String decrypted = SecurityUtil.decrypt(pypiInfo.getPassword(), part1);
-        command.add(decrypted);
-
+        // 不打印进度条
         command.add("--disable-progress-bar");
+        // 非交互模式
+        command.add("--non-interactive");
+        // 开启详细信息模式
         command.add("--verbose");
         // 添加包路径
         command.add(packagePath);
@@ -144,19 +141,21 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
      * @return 执行结果
      * @throws IOException 如果执行命令时发生错误
      */
-    private UploadResult executeCommand(List<String> command) throws IOException {
+    private UploadResult executeCommand(List<String> command, String username, String password) throws IOException {
         ProcessBuilder processBuilder = new ProcessBuilder(command);
         processBuilder.redirectErrorStream(false);
         // 设置Python编码环境变量，确保twine使用UTF-8输出，避免Windows系统上的GBK编码错误
         processBuilder.environment().put("PYTHONIOENCODING", "utf-8");
+        // 通过设置临时环境变量防止命令行中暴露密码
+        processBuilder.environment().put("TWINE_USERNAME", username);
+        processBuilder.environment().put("TWINE_PASSWORD", password);
 
-        Process process = processBuilder.start();
-        
-        // 读取输出
-        String output = readStream(process.getInputStream());
-        String error = readStream(process.getErrorStream());
-        
         try {
+            Process process = processBuilder.start();
+
+            // 读取输出
+            String output = readStream(process.getInputStream());
+            String error = readStream(process.getErrorStream());
             int exitCode = process.waitFor();
             UploadResult uploadResult = new UploadResult(exitCode, output, error);
             log.info("上传结果:{}, output:{}, error:{}", uploadResult.success, output, error);
@@ -164,6 +163,9 @@ public class PyPiUploadServiceImpl implements PyPiUploadService {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("命令执行被中断: " + e.getMessage(), e);
+        } finally {
+            // 清理临时环境变量
+            processBuilder.environment().clear();
         }
     }
     
