@@ -558,7 +558,7 @@ public class PublishreviewDelegateImpl implements PublishreviewDelegate {
      * @param projectName    项目名
      * @param versionNum     版本号
      */
-    public void creatIssue(String reviewId, String projectName, String versionNum) {
+    public void creatIssue(String reviewId, String projectName, String versionNum) throws BusinessException {
         try {
             PublishConfig publishConfig = openEulerJenkinsOperation.queryPublishConfigByProjectId(projectName);
             String publicityIssueOwner = publishConfig.getPublicityIssueOwner();
@@ -593,6 +593,10 @@ public class PublishreviewDelegateImpl implements PublishreviewDelegate {
             }
             String responseString = response.body().string();
             JsonObject jsonObject = new Gson().fromJson(responseString, JsonObject.class);
+            if (response.code() != 200) {
+                String errorMessage = jsonObject.get("error_message").getAsString();
+                throw new BusinessException("atomgit创建issue异常:" + errorMessage, 400);
+            }
             // 提取 html_url 的值
             String issueHtmlUrl = jsonObject.get("html_url").getAsString();
             String replacedUrl = issueHtmlUrl.replace("gitcode", "atomgit");
@@ -600,9 +604,12 @@ public class PublishreviewDelegateImpl implements PublishreviewDelegate {
             Update update = new Update();
             update.set("publicityIssueAddress", replacedUrl);
             publishReviewOperation.updateReviewInfo(queryCheck, update);
-        } catch (IOException |
-                BusinessException e) {
+        } catch (IOException e) {
             log.error("创建Issue失败: ", e);
+            throw new BusinessException(e.getMessage(), 400);
+        } catch (BusinessException e) {
+            log.error("创建Issue失败: ", e);
+            throw new BusinessException(e.getErrorMessage(), 400);
         }
     }
 
