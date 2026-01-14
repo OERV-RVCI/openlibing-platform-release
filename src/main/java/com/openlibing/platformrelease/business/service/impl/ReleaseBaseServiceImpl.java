@@ -55,6 +55,7 @@ import com.openlibing.platformrelease.common.constants.NumberConstant;
 import com.openlibing.platformrelease.common.page.PageData;
 import com.openlibing.platformrelease.common.utils.ConvertUtils;
 import com.openlibing.platformrelease.common.utils.EmailUtil;
+import com.openlibing.platformrelease.common.utils.SecurityManagerUtil;
 import com.openlibing.platformrelease.openeuler.entity.bo.EmailBO;
 
 import jakarta.annotation.Resource;
@@ -831,36 +832,42 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
             log.info("----- send email: review items is empty -----");
             return;
         }
+        // 获取评审人邮箱信息
+        List<String> reviewerIds = fieldItemsReviewEntityList.stream()
+            .map(ReleaseFieldItemsReviewEntity::getReviewerId)
+            .distinct()
+            .collect(Collectors.toList());
+        if (CollectionUtils.isEmpty(reviewerIds)) {
+            log.info("----- send email: reviewer ids is empty -----");
+            return;
+        }
+        List<OpenLiBingUserInfoEntity> openLiBingUserInfoEntities = userBasicInfoDao.queryByIds(reviewerIds);
+        if (CollectionUtils.isEmpty(openLiBingUserInfoEntities)) {
+            log.info("----- send email: reviewer is empty -----");
+            return;
+        }
+        List<String> reviewerEmails = openLiBingUserInfoEntities.stream()
+            .filter(item -> StringUtils.isNotBlank(item.getUserEmail()))
+            .map(OpenLiBingUserInfoEntity::getUserEmail)   // no second stream()
+            .distinct()
+            .collect(Collectors.toList());
+        if (CollectionUtils.isEmpty(reviewerEmails)) {
+            log.info("----- send email: reviewer email is empty -----");
+            return;
+        }
         CompletableFuture.runAsync(() -> {
-            // 获取评审人邮箱信息
-            List<String> reviewerIds = fieldItemsReviewEntityList.stream()
-                .map(ReleaseFieldItemsReviewEntity::getReviewerId)
-                .distinct()
-                .collect(Collectors.toList());
-            if (CollectionUtils.isEmpty(reviewerIds)) {
-                log.info("----- send email: reviewer ids is empty -----");
-                return;
-            }
-            List<OpenLiBingUserInfoEntity> openLiBingUserInfoEntities = userBasicInfoDao.queryByIds(reviewerIds);
-            if (CollectionUtils.isEmpty(openLiBingUserInfoEntities)) {
-                log.info("----- send email: reviewer is empty -----");
-                return;
-            }
-            List<String> reviewerEmails = openLiBingUserInfoEntities.stream()
-                .filter(item -> StringUtils.isNotBlank(item.getUserEmail()))
-                .map(OpenLiBingUserInfoEntity::getUserEmail)   // no second stream()
-                .distinct()
-                .collect(Collectors.toList());
-            if (CollectionUtils.isEmpty(reviewerEmails)) {
-                log.info("----- send email: reviewer email is empty -----");
-                return;
-            }
             // 拼接邮件内容
             String emailContent = getEmailContent(reviewEntity);
             try {
                 // 组装邮件验证码信息并发送
                 EmailBO emailBO = commonService.getEmailAccount();
-                emailBO.setRecipientTo(reviewerEmails); // 设置主送人信息为用户提供的邮箱地址
+                // 解密收件人邮箱信息
+                List<String> reviewerEmailList=new ArrayList<>();
+                for (String reviewerEmail : reviewerEmails) {
+                    String decryptEmail = SecurityManagerUtil.decrypt(reviewerEmail);
+                    reviewerEmailList.add(decryptEmail);
+                }
+                emailBO.setRecipientTo(reviewerEmailList); // 设置主送人信息为用户提供的邮箱地址
                 emailBO.setTitle("openLiBing-发布评审");
                 // 设置邮件内容，包括登录账号、平台信息和验证码，通过html格式化
                 emailBO.setContent(emailContent);
@@ -886,26 +893,15 @@ public class ReleaseBaseServiceImpl extends ServiceImpl<ReleaseGroupDao, Release
         content.append(
             "<tr bgcolor=\"#CCEEFF\" align=\"center\">"
                 + "<td><b>申请人</b></td>"
-                + "<td><b>申请人联系方式</b></td>"
                 + "<td><b>产品名称</b></td>"
                 + "<td><b>版本号</b></td>"
                 + "<td><b>申请时间</b></td>"
                 + "<td><b>查看</b></td>"
                 + "</tr>");
         String creatorName = reviewEntity.getCreatorName();
-        String creatorEmail = "";
-        if (StringUtils.isNotBlank(reviewEntity.getCreatorId())) {
-            OpenLiBingUserInfoEntity openLiBingUserInfoEntity = userBasicInfoDao.queryById(reviewEntity.getCreatorId());
-            if (openLiBingUserInfoEntity != null) {
-                creatorName = openLiBingUserInfoEntity.getUserName();
-                creatorEmail = openLiBingUserInfoEntity.getUserEmail();
-            }
-        }
-
         content.append(
             "<tr bgcolor=\"#F2F4FC\" align=\"center\">"
                 + "<td>" + creatorName + "</td>"
-                + "<td>" + creatorEmail + "</td>"
                 + "<td>" + reviewEntity.getProductName() + "</td>"
                 + "<td>" + reviewEntity.getProductVersion()
                 + "</td>" + "<td>" + reviewEntity.getCreateTime() + "</td>"
