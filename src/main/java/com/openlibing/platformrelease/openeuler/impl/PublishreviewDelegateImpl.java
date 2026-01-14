@@ -595,9 +595,10 @@ public class PublishreviewDelegateImpl implements PublishreviewDelegate {
             JsonObject jsonObject = new Gson().fromJson(responseString, JsonObject.class);
             // 提取 html_url 的值
             String issueHtmlUrl = jsonObject.get("html_url").getAsString();
+            String replacedUrl = issueHtmlUrl.replace("gitcode", "atomgit");
             Query queryCheck = Query.query(Criteria.where("_id").is(reviewId));
             Update update = new Update();
-            update.set("publicityIssueAddress", issueHtmlUrl);
+            update.set("publicityIssueAddress", replacedUrl);
             publishReviewOperation.updateReviewInfo(queryCheck, update);
         } catch (IOException |
                 BusinessException e) {
